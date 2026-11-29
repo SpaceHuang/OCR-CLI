@@ -223,6 +223,105 @@ pub fn register(request: RegisterRequest<'_>) -> Result<RegisterOutcome, Registr
     }
 }
 
+/// Resolves the install source for one custom model profile (§7.4/D-13):
+/// - remote entry → the expanded manifest rides the pinned HTTPS sources
+///   (download path, consent gate first);
+/// - local entry → the recorded `--assets` dir must still exist with EVERY
+///   file hitting its pinned hash (TOFU re-verification); a missing or
+///   changed file is `asset_source_changed` — NEVER a network fallback;
+/// - explicit `--assets` overrides the recorded dir (same pin check);
+/// - `--assets` on a remote entry is rejected (it has nothing to copy).
+///
+/// # Errors
+///
+/// [`RegistrationError`] `asset_source_changed` / `unknown_model`.
+pub fn resolve_install_source(
+    cache_root: &Path,
+    model: &ocrx_inference_api::ModelId,
+    profile: &ocrx_inference_api::ProfileId,
+    explicit_assets: Option<&Path>,
+) -> Result<ocrx_inference_api::ModelManifest, RegistrationError> {
+    let registry = CustomRegistry::new(cache_root);
+    let entry = registry.get(model.as_str()).ok_or_else(|| RegistrationError {
+        kind: kind::UNKNOWN_MODEL.to_owned(),
+        message: format!("model '{}' is not registered", model.as_str()),
+        cause: "the user registry has no entry with this id".to_owned(),
+        suggestion: "ocrx model register <manifest> registers the model".to_owned(),
+    })?;
+    let assets_dir = match (&entry.source_assets_dir, explicit_assets) {
+        (None, None) => {
+            // Remote entry: the download path (network allowed, consent-gated).
+            return super::expand::expand(
+                &entry.effective_manifest,
+                &entry.revision,
+                None,
+            )?
+            .into_iter()
+            .find(|manifest| manifest.profile == *profile)
+            .ok_or_else(|| RegistrationError {
+                kind: kind::MANIFEST_FIELD.to_owned(),
+                message: format!("profile '{}' is not declared", profile.as_str()),
+                cause: String::new(),
+                suggestion: "ocrx model list shows the declared profiles".to_owned(),
+            });
+        }
+        (Some(_), Some(explicit)) => explicit.to_path_buf(),
+        (Some(recorded), None) => PathBuf::from(recorded),
+        (None, Some(_)) => {
+            return Err(RegistrationError {
+                kind: kind::ASSET_SOURCE_CHANGED.to_owned(),
+                message: format!(
+                    "model '{}' is a REMOTE registration — --assets does not apply",
+                    model.as_str()
+                ),
+                cause: "remote models reinstall by pinned-HTTPS download".to_owned(),
+                suggestion: "drop --assets (the download rides the consent gate)".to_owned(),
+            });
+        }
+    };
+    let expanded = super::expand::expand(
+        &entry.effective_manifest,
+        &entry.revision,
+        Some(&assets_dir),
+    )?;
+    let manifest = expanded
+        .into_iter()
+        .find(|manifest| manifest.profile == *profile)
+        .ok_or_else(|| RegistrationError {
+            kind: kind::MANIFEST_FIELD.to_owned(),
+            message: format!("profile '{}' is not declared", profile.as_str()),
+            cause: String::new(),
+            suggestion: "ocrx model list shows the declared profiles".to_owned(),
+        })?;
+    // D-13: EVERY local source file must exist AND hit its pinned hash.
+    for asset in &manifest.assets {
+        let ocrx_inference_api::AssetSource::Local { dir, file } = &asset.source else {
+            continue;
+        };
+        let path = Path::new(dir).join(file);
+        if !file_matches_pin(&path, &asset.sha256, asset.byte_len) {
+            return Err(RegistrationError {
+                kind: kind::ASSET_SOURCE_CHANGED.to_owned(),
+                message: format!(
+                    "local source for '{}/{}' is unavailable",
+                    model.as_str(),
+                    profile.as_str()
+                ),
+                cause: format!(
+                    "recorded dir: {} (file missing or hash changed: {file})",
+                    dir
+                ),
+                suggestion: "local models reinstall from local files only - never \
+                     fall back to network; provide the matching files: \
+                     ocrx model install --model <id> <profile> --assets <dir> \
+                     (requirement D-13)"
+                    .to_owned(),
+            });
+        }
+    }
+    Ok(manifest)
+}
+
 /// `ocrx model unregister <id> [--force]` (§7.3): deletes the registry
 /// entry; installed files block unless `--force`, which removes the entry
 /// AND every revision directory of the id (including orphans left by

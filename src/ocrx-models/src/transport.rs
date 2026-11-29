@@ -16,6 +16,23 @@ pub trait Transport {
     /// Returns [`InferenceError::Transport`] for failures;
     /// implementations must refuse non-HTTPS URLs.
     fn download(&self, url: &str, destination: &Path) -> Result<(), InferenceError>;
+
+    /// Downloads AND reports the effective (post-redirect) URL, SANITIZED
+    /// to `scheme://host/path` (requirement D-23③: the raw effective URL —
+    /// whose query often carries signatures — lives only in transport
+    /// memory and never enters any output face). The default keeps the
+    /// plain face (no tracking) for fakes and local copies.
+    ///
+    /// # Errors
+    ///
+    /// Same categories as [`Transport::download`].
+    fn download_tracked(
+        &self,
+        url: &str,
+        destination: &Path,
+    ) -> Result<Option<String>, InferenceError> {
+        self.download(url, destination).map(|()| None)
+    }
 }
 
 /// HTTPS-only curl production transport (same frozen flags as the legacy
@@ -83,6 +100,47 @@ impl Transport for CurlTransport {
                 output.status.code()
             )))
         }
+    }
+
+    fn download_tracked(
+        &self,
+        url: &str,
+        destination: &Path,
+    ) -> Result<Option<String>, InferenceError> {
+        // D-23③: `--write-out "%{url_effective}"` reports the FINAL
+        // (post-redirect) URL on stdout; the sanitized form is the only
+        // value that leaves this function — signatures in the query are
+        // stripped here (B.0 credential exception).
+        if !url.starts_with("https://") {
+            return Err(InferenceError::Transport(format!(
+                "non-HTTPS asset source refused: {url}"
+            )));
+        }
+        if let Some(parent) = destination.parent() {
+            std::fs::create_dir_all(parent).map_err(|error| {
+                InferenceError::Transport(format!("unable to create destination: {error}"))
+            })?;
+        }
+        let destination_str = destination
+            .to_str()
+            .ok_or_else(|| InferenceError::Transport("destination path is not UTF-8".into()))?;
+        let mut command = curl_download_command(url, destination_str);
+        command.arg("--write-out").arg("\n%{url_effective}");
+        let output = command
+            .output()
+            .map_err(|error| InferenceError::Transport(error.to_string()))?;
+        if !output.status.success() {
+            return Err(InferenceError::Transport(format!(
+                "curl failed with status {:?}",
+                output.status.code()
+            )));
+        }
+        let effective = String::from_utf8_lossy(&output.stdout)
+            .lines()
+            .rev()
+            .find(|line| line.starts_with("http"))
+            .map(str::to_owned);
+        Ok(effective.as_deref().map(crate::custom::manifest::redact_url))
     }
 }
 

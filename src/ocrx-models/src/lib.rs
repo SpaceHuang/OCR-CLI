@@ -239,6 +239,40 @@ impl ModelManagerImpl {
             observer,
             progress_interval: None,
             handle_signals: true,
+            origin: None,
+        })
+    }
+
+    /// C2 face for a RESOLVED manifest (requirement custom-ocr-model
+    /// Â§7.4): the CLI expands + source-resolves custom manifests itself
+    /// (explicit --assets vs the recorded local dir, D-13) and drives the
+    /// SAME transaction with the custom receipt additive fields (D-9).
+    #[allow(clippy::too_many_arguments)]
+    pub fn install_reported_for_manifest(
+        &mut self,
+        manifest: &ocrx_inference_api::ModelManifest,
+        offline: bool,
+        non_interactive: bool,
+        license_accepted: bool,
+        interaction: &mut dyn ocrx_inference_api::InstallInteraction,
+        observer: Option<install::InstallObserver<'_>>,
+    ) -> Result<install::InstallRunReport, ocrx_inference_api::InferenceError> {
+        let policy = ocrx_inference_api::InstallPolicy {
+            offline,
+            non_interactive,
+            license_accepted,
+        };
+        install::install_with_report(install::InstallContext {
+            manifest,
+            cache_root: &self.cache_root,
+            policy,
+            transport: self.transport.as_ref(),
+            interaction,
+            available_bytes: self.available_bytes,
+            observer,
+            progress_interval: None,
+            handle_signals: true,
+            origin: Some("custom"),
         })
     }
 }

@@ -171,7 +171,7 @@ fn print_register_summary(
 
 /// B.0 failure face for the custom-model commands. Exit codes:
 /// manifest/binding/conflict = 4, registry IO = 5 (§10.4).
-fn exit_registration_error(
+pub(crate) fn exit_registration_error(
     error: &ocrx_models::custom::RegistrationError,
     report_json: bool,
 ) -> ! {

@@ -158,6 +158,11 @@ pub struct InstallContext<'a> {
     /// Register a best-effort signal handler that purges THIS transaction's
     /// `.part` files before exiting (plan D-7; the CLI enables it).
     pub handle_signals: bool,
+    /// D-9 conditional-additive origin (requirement custom-ocr-model):
+    /// `Some("custom")` adds `origin`/`provenance_url` (+ per-asset
+    /// sanitized effective URLs) to the receipt; `None` (builtin) keeps
+    /// the receipt byte-identical (G2).
+    pub origin: Option<&'a str>,
 }
 
 /// Emits an event when an observer is attached.
@@ -266,7 +271,12 @@ pub fn install_with_report(
     if verify_content(cache_root, manifest).is_ok() {
         let receipt_path = receipt_path(cache_root, manifest)?;
         if !receipt_path.is_file() {
-            write_receipt(cache_root, manifest)?;
+            write_receipt(
+                cache_root,
+                manifest,
+                context.origin,
+                &std::collections::BTreeMap::new(),
+            )?;
         }
         let verify = verify_report_for(cache_root, manifest, observer)?;
         emit(observer, InstallEvent::Done);
@@ -383,6 +393,11 @@ pub fn install_with_report(
     let mut download_report = DownloadReport::default();
     let mut verify_report = VerifyReport::default();
     let mut transferred_any_asset = false;
+    // D-23③: per-role sanitized effective URLs (the raw form lives only
+    // in transport memory; only the redacted face is stored here).
+    let effective_urls = std::sync::Arc::new(std::sync::Mutex::new(
+        std::collections::BTreeMap::<String, String>::new(),
+    ));
     // The ticker observes the in-flight `.part` from its own thread, so the
     // whole download loop runs inside a scope that outlives every ticker.
     let result = std::thread::scope(|scope| {
@@ -429,9 +444,17 @@ pub fn install_with_report(
                     );
                 });
                 let outcome = match &descriptor.source {
-                    ocrx_inference_api::AssetSource::Https(url) => {
-                        transport.download(url, part)
-                    }
+                    ocrx_inference_api::AssetSource::Https(url) => transport
+                        .download_tracked(url, part)
+                        .map(|effective| {
+                            // D-23③: keep only the sanitized effective URL.
+                            if let Some(sanitized) = effective {
+                                effective_urls
+                                    .lock()
+                                    .expect("effective-url mutex")
+                                    .insert(role.as_str().to_owned(), sanitized);
+                            }
+                        }),
                     // D-13: local assets ride LocalCopyTransport through the
                     // SAME staging/hash/transaction pipeline — only the fetch
                     // differs (file copy, zero network).
@@ -497,7 +520,12 @@ pub fn install_with_report(
         }
         return Err(error);
     }
-    write_receipt(cache_root, manifest)?;
+    write_receipt(
+        cache_root,
+        manifest,
+        context.origin,
+        &effective_urls.lock().expect("effective-url mutex").clone(),
+    )?;
     // Aggregate rate over the whole run (0 when nothing transferred).
     let elapsed_secs = started.elapsed().as_secs_f64();
     download_report.downloaded = transferred_any_asset;
@@ -871,6 +899,10 @@ struct ReceiptAsset<'a> {
     /// Untagged [`AssetSource`]: builtin (Https) serializes as the plain
     /// URL string — the receipt face stays byte-identical (G2).
     source_url: &'a ocrx_inference_api::AssetSource,
+    /// D-23③ conditional-additive: the SANITIZED post-redirect URL
+    /// (`scheme://host/path`); omitted for builtin receipts.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    effective_url: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -883,11 +915,26 @@ struct ReceiptFile<'a> {
     assets: Vec<ReceiptAsset<'a>>,
     runtime_binding: &'a ocrx_inference_api::BindingRequirement,
     adapter_binding: &'a ocrx_inference_api::AdapterRequirement,
+    /// D-9 conditional-additive (custom models only): audit origin.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    origin: Option<&'a str>,
+    /// D-9 conditional-additive (custom only): declared-but-NOT-verified
+    /// provenance URL.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    provenance_url: Option<&'a str>,
 }
 
 /// Writes the deterministic receipt JSON (stable field order via the
-/// serde struct declaration; assets keep manifest order).
-fn write_receipt(cache_root: &Path, manifest: &ModelManifest) -> Result<(), InferenceError> {
+/// serde struct declaration; assets keep manifest order). Custom models
+/// add `origin`/`provenance_url`/per-asset sanitized `effective_url`
+/// (D-9/D-23③); builtin receipts stay byte-identical (all additive
+/// fields omitted, G2).
+fn write_receipt(
+    cache_root: &Path,
+    manifest: &ModelManifest,
+    origin: Option<&str>,
+    effective_urls: &std::collections::BTreeMap<String, String>,
+) -> Result<(), InferenceError> {
     let path = receipt_path(cache_root, manifest)?;
     let file = ReceiptFile {
         schema_version: 1,
@@ -907,10 +954,17 @@ fn write_receipt(cache_root: &Path, manifest: &ModelManifest) -> Result<(), Infe
                     ocrx_inference_api::AssetScope::Revision => "revision",
                 },
                 source_url: &asset.source,
+                effective_url: if origin.is_some() {
+                    effective_urls.get(asset.role.as_str()).cloned()
+                } else {
+                    None
+                },
             })
             .collect(),
         runtime_binding: &manifest.runtime_binding,
         adapter_binding: &manifest.adapter_binding,
+        origin,
+        provenance_url: origin.map(|_| manifest.provenance.url.as_str()),
     };
     let json = serde_json::to_string(&file)
         .map_err(|error| InferenceError::InvalidManifest(error.to_string()))?;
@@ -1064,6 +1118,7 @@ mod tests {
             observer: None,
             progress_interval: None,
             handle_signals: false,
+            origin: None,
         }
     }
 
@@ -1427,6 +1482,7 @@ mod tests {
             observer: Some(observer),
             progress_interval: None,
             handle_signals: false,
+            origin: None,
         }
     }
 

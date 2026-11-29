@@ -28,6 +28,94 @@ impl ocrx_inference_api::InstallInteraction for TrustedInstallInteraction {
         Ok(true)
     }
 }
+
+/// The custom-model consent gate (requirement §8/B-13/B-13b, D-8/D-21):
+/// mode-aware per-asset source display (remote = the DECLARED initial
+/// request URL + a redirect disclosure; local = the actual copy dir +
+/// zero-network statement), declared-not-verified license/provenance, and
+/// the native-parsing residual-risk note. Terminal-only: declining aborts
+/// with zero download (the installer treats a declined proposal as `Offline`).
+struct CustomInstallInteraction {
+    manifest: ocrx_inference_api::ModelManifest,
+}
+
+impl CustomInstallInteraction {
+    fn new(manifest: &ocrx_inference_api::ModelManifest) -> Self {
+        Self {
+            manifest: manifest.clone(),
+        }
+    }
+}
+
+impl ocrx_inference_api::InstallInteraction for CustomInstallInteraction {
+    fn confirm_download(
+        &mut self,
+        _proposals: &[ocrx_inference_api::DownloadProposal],
+    ) -> Result<bool, ocrx_inference_api::InferenceError> {
+        let manifest = &self.manifest;
+        let local = manifest
+            .assets
+            .iter()
+            .all(|asset| !asset.source.is_remote());
+        let total: u64 = manifest.assets.iter().map(|asset| asset.byte_len).sum();
+        println!("This is a CUSTOM model. ocrx did not vet its weights, license, or source.");
+        println!(
+            "  model     : {} (adapter={}, rev={})",
+            manifest.model.as_str(),
+            manifest.adapter_binding.adapter.as_str(),
+            manifest.source_revision
+        );
+        println!(
+            "  files     : {} - {} bytes total",
+            manifest.assets.len(),
+            total
+        );
+        for asset in &manifest.assets {
+            match &asset.source {
+                ocrx_inference_api::AssetSource::Https(url) => println!(
+                    "    {}  {url}",
+                    asset.relative_path
+                ),
+                ocrx_inference_api::AssetSource::Local { dir, file } => println!(
+                    "    {}  local copy from {}",
+                    asset.relative_path,
+                    Path::new(dir).join(file).display()
+                ),
+            }
+        }
+        if local {
+            println!("  source    : local directory - files are COPIED, no network access occurs");
+        }
+        println!(
+            "  license   : {} (declared, NOT verified)",
+            manifest.license_id
+        );
+        if manifest.provenance.url.is_empty() {
+            println!("  provenance: (none - local import)");
+        } else {
+            println!(
+                "  provenance: {} (declared, NOT verified)",
+                manifest.provenance.url
+            );
+        }
+        if local {
+            println!("  integrity : sha256 pinned from these exact files (TOFU) - re-verified after copy");
+        } else {
+            println!("  integrity : sha256 pinned - verified after download");
+            println!("  note      : URLs above are the initial request URLs; the downloader follows HTTPS");
+            println!("              redirects - the final host may differ and is recorded in the receipt");
+            println!("              as a redacted effective URL (scheme://host/path, credentials stripped).");
+        }
+        println!("              weights are parsed by the native llama.cpp runtime in-process.");
+        println!("              only install models from sources you trust.");
+        print!("Download and install? [y/N] ");
+        use std::io::Write as _;
+        let _ = std::io::stdout().flush();
+        let mut answer = String::new();
+        let _ = std::io::stdin().read_line(&mut answer);
+        Ok(matches!(answer.trim().to_ascii_lowercase().as_str(), "y" | "yes"))
+    }
+}
 mod platform_paths;
 use platform_paths::home_dir;
 
@@ -69,6 +157,9 @@ enum CliCommand {
         assets: Option<String>,
         /// register/unregister override (§7.2-7/§7.3).
         force: bool,
+        /// D-18: the single-shot explicit accept bit (custom non-interactive
+        /// install); never persisted, never env-fed.
+        license_accepted: bool,
     },
     Skill {
         action: String,
@@ -1101,6 +1192,7 @@ fn parse_command(args: &[&str]) -> Result<CliCommand, String> {
                 manifest: None,
                 assets: None,
                 force: false,
+                license_accepted: false,
             })
         }
         ["model", action, rest @ ..]
@@ -1128,6 +1220,16 @@ fn parse_model_command(action: &str, args: &[&str]) -> Result<CliCommand, String
     let mut profile = None;
     let mut offline = false;
     let mut non_interactive = false;
+    // D-18/D-13: the explicit single-shot accept bit and the local
+    // reinstall source — install only.
+    let install_only_flag = |action: &str, flag: &str| -> Result<(), String> {
+        if action != "install" {
+            return Err(format!("model {action} does not support {flag}"));
+        }
+        Ok(())
+    };
+    let mut license_accepted = false;
+    let mut assets = None;
     // C2/D-4: `--report json` is the machine-readable face; exactly the
     // recommend and install subcommands accept it (plan §6 阶段 2 — the
     // list/info/verify and --progress/--model-profile bans stay frozen).
@@ -1138,6 +1240,16 @@ fn parse_model_command(action: &str, args: &[&str]) -> Result<CliCommand, String
         match args[index] {
             flag @ ("--offline" | "--non-interactive") if action == "remove" => {
                 return Err(format!("model {action} does not support {flag}"));
+            }
+            "--license-accepted" => {
+                install_only_flag(action, "--license-accepted")?;
+                license_accepted = true;
+            }
+            "--assets" => {
+                install_only_flag(action, "--assets")?;
+                index += 1;
+                let value = required_value(args, index, "--assets")?;
+                assets = Some(value.to_owned());
             }
             "--model" => {
                 index += 1;
@@ -1184,8 +1296,9 @@ fn parse_model_command(action: &str, args: &[&str]) -> Result<CliCommand, String
         non_interactive,
         report_json,
         manifest: None,
-        assets: None,
+        assets,
         force: false,
+        license_accepted,
     })
 }
 
@@ -1244,6 +1357,7 @@ fn parse_custom_model_command(action: &str, args: &[&str]) -> Result<CliCommand,
         manifest,
         assets,
         force,
+        license_accepted: false,
     })
 }
 
@@ -1268,7 +1382,7 @@ fn classify_install_error(
         ),
         E::LicenseRequired => (
             4,
-            "license",
+            "license_required",
             "model install blocked: license acceptance required".to_owned(),
         ),
         E::InstallLocked(_) => (4, "lock", format!("model install failed: {error}")),
@@ -1598,6 +1712,7 @@ fn main() {
             non_interactive,
             report_json,
             assets,
+            license_accepted,
             ..
         } => {
             if action != "install" && assets.is_some() {
@@ -1614,7 +1729,7 @@ fn main() {
             // D-14: the cache root resolves through the single entry
             // (default_cache_root reads OCRX_MODEL_CACHE).
             let cache_root = ocrx_inference::default_cache_root();
-            let mut composed = compose::compose(Some(cache_root));
+            let mut composed = compose::compose(Some(cache_root.clone()));
             match action.as_str() {
                 "verify" => {
                     // T072: verify = content + registry binding via the
@@ -1656,6 +1771,101 @@ fn main() {
                         .unwrap_or_else(|_| unreachable!("pinned model id"));
                     let profile_id = ocrx_inference_api::ProfileId::new(&profile)
                         .unwrap_or_else(|_| unreachable!("profile parsed by CLI"));
+                    // D-8/D-18/D-13 custom branch: the source is resolved
+                    // FIRST (explicit --assets vs the recorded local dir,
+                    // zero-network failure faces), then the consent gate
+                    // decides (interactive B-13/B-13b rendering, or the
+                    // explicit accept bit in non-interactive mode — the
+                    // manager policy gate raises `license_required` BEFORE
+                    // any network when the bit is missing). Builtins keep
+                    // the trusted-accept wiring byte-identical (D-18).
+                    if composed.inference.manager().is_custom(&model) {
+                        let custom_manifest = match
+                            ocrx_models::custom::transaction::resolve_install_source(
+                                &cache_root,
+                                &model,
+                                &profile_id,
+                                assets.as_deref().map(PathBuf::from).as_deref(),
+                            ) {
+                            Ok(manifest) => manifest,
+                            Err(error) => {
+                                crate::custom_commands::exit_registration_error(
+                                    &error,
+                                    report_json,
+                                )
+                            }
+                        };
+                        let mut interaction: Box<
+                            dyn ocrx_inference_api::InstallInteraction,
+                        > = if non_interactive {
+                            Box::new(ocrx_inference_api::NonInteractive)
+                        } else {
+                            Box::new(CustomInstallInteraction::new(&custom_manifest))
+                        };
+                        let progress_closure =
+                            |event: &ocrx_models::install::InstallEvent<'_>| {
+                                eprint_install_progress(event);
+                            };
+                        let observer: Option<
+                            ocrx_models::install::InstallObserver<'_>,
+                        > = if report_json {
+                            let observer: &(
+                                dyn Fn(&ocrx_models::install::InstallEvent<'_>)
+                                    + Send
+                                    + Sync
+                            ) = &progress_closure;
+                            Some(observer)
+                        } else {
+                            None
+                        };
+                        match composed.inference.manager_mut().install_reported_for_manifest(
+                            &custom_manifest,
+                            offline,
+                            non_interactive,
+                            license_accepted,
+                            interaction.as_mut(),
+                            observer,
+                        ) {
+                            Ok(report) => {
+                                let revision = custom_manifest.source_revision.clone();
+                                println!(
+                                    "model={selected} profile={profile} revision={revision} status=installed"
+                                );
+                                if report_json {
+                                    println!(
+                                        "{}",
+                                        serde_json::to_string(&report).unwrap_or_else(|_| unreachable!("run report serializes"))
+                                    );
+                                }
+                            }
+                            Err(error) => {
+                                if is_unknown_model_error(&error) {
+                                    exit_unknown_model(&selected, report_json);
+                                }
+                                let (code, kind, message) = classify_install_error(&error);
+                                if report_json {
+                                    println!(
+                                        "{}",
+                                        ocrx_output::ErrorReport {
+                                            code,
+                                            kind: kind.to_owned(),
+                                            message,
+                                            cause: Some(error.to_string()),
+                                            suggestion: (!license_accepted)
+                                                .then(|| "run interactively, or add --license-accepted for this one invocation (never persisted)".to_owned()),
+                                        }
+                                        .to_json()
+                                    );
+                                } else {
+                                    eprintln!("{message}");
+                                }
+                                std::process::exit(i32::from(code));
+                            }
+                        }
+                        // The custom face ends here (the builtin face below
+                        // keeps its frozen wiring).
+                        return;
+                    }
                     let mut interaction = TrustedInstallInteraction;
                     let progress_closure = |event: &ocrx_models::install::InstallEvent<'_>| {
                         eprint_install_progress(event);
@@ -4421,7 +4631,7 @@ mod tests {
         let table: [(E, u8, &str); 6] = [
             (E::Offline, 5, "offline"),
             (E::InsufficientDisk("no space".into()), 5, "disk"),
-            (E::LicenseRequired, 4, "license"),
+            (E::LicenseRequired, 4, "license_required"),
             (E::InstallLocked("locked".into()), 4, "lock"),
             (E::HashMismatch("bad hash".into()), 4, "hash"),
             (E::Transport("curl died".into()), 4, "transport"),
@@ -4731,6 +4941,167 @@ model=ovisocr3
             entry.effective_manifest.projector.sha256.as_deref(),
             Some(ocrx_models::custom::test_sha256(b"mmproj-bytes-12").as_str())
         );
+        let _ = std::fs::remove_dir_all(&cache);
+    }
+
+    fn local_register_fixture(cache: &std::path::Path) -> std::path::PathBuf {
+        let assets_dir = cache.join("gguf");
+        std::fs::create_dir_all(&assets_dir).unwrap();
+        std::fs::write(assets_dir.join("mmproj-F16.gguf"), b"mmproj-bytes-12").unwrap();
+        std::fs::write(assets_dir.join("ft-Q5.gguf"), b"model-bytes!").unwrap();
+        let manifest = r#"{
+            "schema_version": 1,
+            "model": "consent-ft",
+            "display_name": "Consent Fixture",
+            "family": "Ovis",
+            "adapter": "ovisocr2",
+            "license_id": "apache-2.0",
+            "provenance": { "provider": "self", "url": "" },
+            "projector": { "file": "mmproj-F16.gguf" },
+            "profiles": { "balanced": { "file": "ft-Q5.gguf", "quantization": "Q5_K_M" } }
+        }"#;
+        let path = cache.join("consent.json");
+        std::fs::write(&path, manifest).unwrap();
+        let output = run_cli_with_cache(
+            &[
+                "model",
+                "register",
+                path.to_str().unwrap(),
+                "--assets",
+                assets_dir.to_str().unwrap(),
+            ],
+            cache,
+        );
+        assert!(output.status.success(), "fixture register");
+        assets_dir
+    }
+
+    #[test]
+    fn cli_custom_install_requires_explicit_consent_and_never_downloads() {
+        // V5/D-19 first leg: non-interactive without the accept bit ->
+        // `license_required` exit 4 BEFORE any transfer (zero network by
+        // construction - the policy gate fires first).
+        let cache =
+            std::env::temp_dir().join(format!("ocrx-consent-no-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&cache);
+        local_register_fixture(&cache);
+        // The register transaction already copies+installs; remove the
+        // profile so install has PENDING assets and the policy gate is
+        // actually exercised (the idempotent short circuit must not mask
+        // the consent gate).
+        let output = run_cli_with_cache(
+            &["model", "remove", "--model", "consent-ft", "balanced"],
+            &cache,
+        );
+        assert!(output.status.success(), "remove");
+        let output = run_cli_with_cache(
+            &[
+                "model", "install", "--model", "consent-ft", "balanced",
+                "--non-interactive",
+            ],
+            &cache,
+        );
+        assert_eq!(output.status.code(), Some(4));
+        assert!(String::from_utf8(output.stdout).unwrap().is_empty());
+        let stderr = String::from_utf8(output.stderr).unwrap();
+        assert!(stderr.contains("license"), "stderr: {stderr}");
+        // --report json face: schema-v1 failure object with the fix hint.
+        let output = run_cli_with_cache(
+            &[
+                "model", "install", "--model", "consent-ft", "balanced",
+                "--non-interactive", "--report", "json",
+            ],
+            &cache,
+        );
+        assert_eq!(output.status.code(), Some(4));
+        let stdout = String::from_utf8(output.stdout).unwrap();
+        assert!(stdout.contains("\"kind\":\"license_required\""), "{stdout}");
+        let _ = std::fs::remove_dir_all(&cache);
+    }
+
+    #[test]
+    fn cli_custom_install_with_the_accept_bit_installs_and_audits_the_receipt() {
+        // V5/D-18: the accepted-then-successful command contract, plus the
+        // D-9/D-23 receipt face and the D-13 local reinstall matrix.
+        let cache =
+            std::env::temp_dir().join(format!("ocrx-consent-ok-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&cache);
+        let assets_dir = local_register_fixture(&cache);
+        let output = run_cli_with_cache(
+            &[
+                "model", "install", "--model", "consent-ft", "balanced",
+                "--non-interactive", "--license-accepted",
+            ],
+            &cache,
+        );
+        assert!(output.status.success(), "accept-bit install: {output:?}");
+        let stdout = String::from_utf8(output.stdout).unwrap();
+        assert!(stdout.contains("status=installed"), "{stdout}");
+        // The receipt carries the custom-only additive fields.
+        let registry = ocrx_models::custom::registry::CustomRegistry::new(&cache);
+        let entry = registry.get("consent-ft").unwrap();
+        let receipt_path = cache
+            .join("ocrx")
+            .join("models")
+            .join("consent-ft")
+            .join(&entry.revision)
+            .join("balanced")
+            .join("install-receipt.json");
+        let receipt = std::fs::read_to_string(&receipt_path).unwrap();
+        assert!(receipt.contains("\"origin\":\"custom\""), "{receipt}");
+        assert!(receipt.contains("\"provenance_url\":"));
+        assert!(
+            receipt.contains("\"source_url\":{\"dir\":"),
+            "local source shape: {receipt}"
+        );
+        assert!(!receipt.contains("effective_url"), "local install: no URL");
+        // D-13 reinstall matrix: explicit --assets AND the recorded dir
+        // (implicit) both succeed; a changed source fails with
+        // asset_source_changed and zero network.
+        let output = run_cli_with_cache(
+            &["model", "remove", "--model", "consent-ft", "balanced"],
+            &cache,
+        );
+        assert!(output.status.success(), "remove");
+        let output = run_cli_with_cache(
+            &[
+                "model", "install", "--model", "consent-ft", "balanced",
+                "--non-interactive", "--license-accepted", "--assets",
+                assets_dir.to_str().unwrap(),
+            ],
+            &cache,
+        );
+        assert!(output.status.success(), "explicit --assets reinstall");
+        let output = run_cli_with_cache(
+            &["model", "remove", "--model", "consent-ft", "balanced"],
+            &cache,
+        );
+        assert!(output.status.success());
+        let output = run_cli_with_cache(
+            &[
+                "model", "install", "--model", "consent-ft", "balanced",
+                "--non-interactive", "--license-accepted",
+            ],
+            &cache,
+        );
+        assert!(output.status.success(), "implicit recorded-dir reinstall");
+        // Tamper the source -> asset_source_changed (B-16).
+        std::fs::write(assets_dir.join("ft-Q5.gguf"), b"TAMPERED").unwrap();
+        let output = run_cli_with_cache(
+            &["model", "remove", "--model", "consent-ft", "balanced"],
+            &cache,
+        );
+        assert!(output.status.success());
+        let output = run_cli_with_cache(
+            &[
+                "model", "install", "--model", "consent-ft", "balanced",
+                "--non-interactive", "--license-accepted",
+            ],
+            &cache,
+        );
+        assert_eq!(output.status.code(), Some(4));
+        let stderr = String::from_utf8(output.stderr).unwrap();
+        assert!(stderr.contains("kind=asset_source_changed"), "{stderr}");
         let _ = std::fs::remove_dir_all(&cache);
     }
 
@@ -5880,6 +6251,7 @@ model=ovisocr3
                 manifest: None,
                 assets: None,
                 force: false,
+                license_accepted: false,
             })
         );
         assert_eq!(
