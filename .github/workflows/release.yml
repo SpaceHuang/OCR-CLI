@@ -308,9 +308,14 @@ jobs:
       - name: install pnpm (plugin toolchain parity)
         run: npm install -g pnpm@9
 
-      - name: install plugin toolchain (frozen lockfile)
+      # --no-frozen-lockfile is REQUIRED until the first publish completes:
+      # the unpublished @ocrx/* optionalDependencies cannot enter
+      # pnpm-lock.yaml (the very mismatch this run just demonstrated).
+      # After the three packages exist on the registry, regenerate the
+      # lockfile (pnpm install) and restore --frozen-lockfile.
+      - name: install plugin toolchain (no frozen lockfile)
         working-directory: plugins/ocrx-dsh
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --no-frozen-lockfile
 
       - name: pack the plugin with content assertions
         env:
