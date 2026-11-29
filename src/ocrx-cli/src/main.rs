@@ -1117,12 +1117,22 @@ fn eprint_install_progress(event: &ocrx_models::install::InstallEvent<'_>) {
         E::LockAcquired { pid } => eprintln!("install lock-acquired pid={pid}"),
         E::DownloadStart {
             role,
-            url,
+            source,
             byte_len,
             attempt,
-        } => eprintln!(
-            "install download-start role={role} url={url} bytes={byte_len} attempt={attempt}"
-        ),
+        } => {
+            // Mode-aware progress face (D-21): remote shows the pinned URL;
+            // local copies show the source path and carry no URL at all.
+            let source_face = match source {
+                ocrx_inference_api::AssetSource::Https(url) => format!("url={url}"),
+                ocrx_inference_api::AssetSource::Local { dir, file } => {
+                    format!("local_copy={}", Path::new(dir).join(file).display())
+                }
+            };
+            eprintln!(
+                "install download-start role={role} {source_face} bytes={byte_len} attempt={attempt}"
+            );
+        }
         E::DownloadProgress {
             role,
             bytes,

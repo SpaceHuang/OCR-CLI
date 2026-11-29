@@ -6,6 +6,7 @@
 //! (§12 architecture check: `ocrx-inference`/`ocrx-scan` stay unaware of
 //! user models — they only ever see manifest v2 and adapter ids).
 
+pub mod expand;
 pub mod manifest;
 pub mod registry;
 

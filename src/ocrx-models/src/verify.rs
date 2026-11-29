@@ -121,7 +121,7 @@ mod tests {
     use crate::builtin::ovisocr2::ovisocr2_manifest;
     use ocrx_inference_api::{
         AdapterId, AdapterRequirement, AssetDescriptor, AssetProvenance, AssetScope,
-        BindingRequirement, ModelId, ProfileId, RuntimeId,
+        AssetSource, BindingRequirement, ModelId, ProfileId, RuntimeId,
     };
 
     struct AcceptAll;
@@ -159,7 +159,7 @@ mod tests {
                     relative_path: "model.gguf".into(),
                     sha256: "0".repeat(64),
                     byte_len: 12,
-                    source_url: "https://example.invalid/model.gguf".into(),
+                    source: AssetSource::Https("https://example.invalid/model.gguf".into()),
                 },
                 AssetDescriptor {
                     role: AssetRole::new("mmproj").unwrap(),
@@ -168,7 +168,7 @@ mod tests {
                     relative_path: "mmproj.gguf".into(),
                     sha256: "0".repeat(64),
                     byte_len: 9,
-                    source_url: "https://example.invalid/mmproj.gguf".into(),
+                    source: AssetSource::Https("https://example.invalid/mmproj.gguf".into()),
                 },
             ],
             runtime_binding: BindingRequirement {

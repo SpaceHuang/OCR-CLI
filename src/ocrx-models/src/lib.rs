@@ -17,7 +17,7 @@ pub mod transport;
 pub mod verify;
 
 pub use catalog::ModelCatalogV2;
-pub use transport::{CurlTransport, FakeTransport};
+pub use transport::{CurlTransport, FakeTransport, LocalCopyTransport};
 
 /// Resolves the platform-standard default model cache root (frozen WP.1
 /// rule): Windows `%LOCALAPPDATA%` (falling back to
@@ -300,7 +300,7 @@ impl ocrx_inference_api::ModelManager for ModelManagerImpl {
                     .unwrap_or(false);
             items.push(ocrx_inference_api::InstallPlanItem {
                 role: asset.role.clone(),
-                url: asset.source_url.clone(),
+                url: asset.source.as_https_url().unwrap_or_default().to_owned(),
                 byte_len: asset.byte_len,
                 cached,
             });

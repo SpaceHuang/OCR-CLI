@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use super::{kind, RegistrationError, RESERVED_MODEL_IDS, REGISTERED_ADAPTERS, SourceMode};
+use super::{kind, RegistrationError, REGISTERED_ADAPTERS, SourceMode};
 
 /// One user-declared asset (the `projector` and every `profiles` value).
 /// Remote manifests must pin all three faces (sha256/size_bytes/source_url);

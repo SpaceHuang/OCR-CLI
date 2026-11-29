@@ -21,8 +21,9 @@ pub mod service;
 pub mod task;
 
 pub use asset::{
-    AdapterRequirement, AssetDescriptor, AssetProvenance, AssetScope, BindingRequirement,
-    DownloadProposal, InstallInteraction, InstallPolicy, ModelManifest, NonInteractive,
+    AdapterRequirement, AssetDescriptor, AssetProvenance, AssetScope, AssetSource,
+    BindingRequirement, DownloadProposal, InstallInteraction, InstallPolicy, ModelManifest,
+    NonInteractive,
 };
 pub use backend::{
     BackendHandle, BackendOutput, EncodedTask, ImagePlacement, NativeFinishReason, ProtocolAdapter,

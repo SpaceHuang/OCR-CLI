@@ -43,7 +43,9 @@ pub enum InstallEvent<'a> {
     },
     DownloadStart {
         role: &'a str,
-        url: &'a str,
+        /// The pinned source face (mode-aware, D-21): the CLI renders the
+        /// URL for remote downloads and a local-copy line for local assets.
+        source: &'a ocrx_inference_api::AssetSource,
         byte_len: u64,
         attempt: u32,
     },
@@ -309,7 +311,7 @@ pub fn install_with_report(
             .filter_map(|role| {
                 manifest.asset(role).map(|asset| DownloadProposal {
                     role: role.clone(),
-                    url: asset.source_url.clone(),
+                    url: asset.source.as_https_url().unwrap_or_default().to_owned(),
                     byte_len: asset.byte_len,
                     license_id: manifest.license_id.clone(),
                 })
@@ -408,7 +410,7 @@ pub fn install_with_report(
                     observer,
                     InstallEvent::DownloadStart {
                         role: role.as_str(),
-                        url: &descriptor.source_url,
+                        source: &descriptor.source,
                         byte_len: descriptor.byte_len,
                         attempt,
                     },
@@ -426,7 +428,18 @@ pub fn install_with_report(
                         ticker_stop,
                     );
                 });
-                let outcome = transport.download(&descriptor.source_url, part);
+                let outcome = match &descriptor.source {
+                    ocrx_inference_api::AssetSource::Https(url) => {
+                        transport.download(url, part)
+                    }
+                    // D-13: local assets ride LocalCopyTransport through the
+                    // SAME staging/hash/transaction pipeline — only the fetch
+                    // differs (file copy, zero network).
+                    ocrx_inference_api::AssetSource::Local { dir, file } => {
+                        crate::transport::LocalCopyTransport
+                            .copy(Path::new(dir), file, part)
+                    }
+                };
                 stop.store(true, std::sync::atomic::Ordering::SeqCst);
                 let _ = ticker.join();
                 match outcome {
@@ -841,7 +854,9 @@ struct ReceiptAsset<'a> {
     sha256: &'a str,
     byte_len: u64,
     scope: &'a str,
-    source_url: &'a str,
+    /// Untagged [`AssetSource`]: builtin (Https) serializes as the plain
+    /// URL string — the receipt face stays byte-identical (G2).
+    source_url: &'a ocrx_inference_api::AssetSource,
 }
 
 #[derive(Serialize)]
@@ -877,7 +892,7 @@ fn write_receipt(cache_root: &Path, manifest: &ModelManifest) -> Result<(), Infe
                     ocrx_inference_api::AssetScope::Profile => "profile",
                     ocrx_inference_api::AssetScope::Revision => "revision",
                 },
-                source_url: &asset.source_url,
+                source_url: &asset.source,
             })
             .collect(),
         runtime_binding: &manifest.runtime_binding,
@@ -944,7 +959,9 @@ mod tests {
                     relative_path: "model.gguf".into(),
                     sha256: ocrx_primitives::sha256(b"model-bytes"),
                     byte_len: 11,
-                    source_url: "https://example.invalid/model.gguf".into(),
+                    source: ocrx_inference_api::AssetSource::Https(
+                        "https://example.invalid/model.gguf".into(),
+                    ),
                 },
                 AssetDescriptor {
                     role: AssetRole::new("mmproj").unwrap(),
@@ -953,7 +970,9 @@ mod tests {
                     relative_path: "mmproj.gguf".into(),
                     sha256: ocrx_primitives::sha256(b"mmproj-bytes"),
                     byte_len: 12,
-                    source_url: "https://example.invalid/mmproj.gguf".into(),
+                    source: ocrx_inference_api::AssetSource::Https(
+                        "https://example.invalid/mmproj.gguf".into(),
+                    ),
                 },
             ],
             runtime_binding: BindingRequirement {

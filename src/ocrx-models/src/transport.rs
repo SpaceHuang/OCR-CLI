@@ -171,6 +171,65 @@ impl Transport for FakeTransport {
     }
 }
 
+/// Local copy transport (requirement D-13, review BLOCK-1 revision): serves
+/// pinned local sources through the SAME staging/hash/transaction pipeline
+/// as remote downloads — only the fetch differs (plain file copy, ZERO
+/// network). Integrity rides the pinned sha256 like every other asset.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct LocalCopyTransport;
+
+impl LocalCopyTransport {
+    /// Copies `dir/file` onto the staged `destination` path.
+    ///
+    /// # Errors
+    ///
+    /// [`InferenceError::MissingAsset`] when the source file is absent;
+    /// [`InferenceError::Transport`] for copy failures.
+    pub fn copy(&self, dir: &Path, file: &str, destination: &Path) -> Result<(), InferenceError> {
+        let source = dir.join(file);
+        if !source.is_file() {
+            return Err(InferenceError::MissingAsset(
+                source.to_string_lossy().into_owned(),
+            ));
+        }
+        if let Some(parent) = destination.parent() {
+            std::fs::create_dir_all(parent)
+                .map_err(|error| InferenceError::Transport(error.to_string()))?;
+        }
+        std::fs::copy(&source, destination)
+            .map(|_| ())
+            .map_err(|error| InferenceError::Transport(format!("local copy failed: {error}")))
+    }
+}
+
+#[cfg(test)]
+mod local_copy_tests {
+    use super::*;
+
+    #[test]
+    fn local_copy_serves_files_with_zero_network_semantics() {
+        let root =
+            std::env::temp_dir().join(format!("ocrx-local-copy-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join("model.gguf"), b"gguf-bytes").unwrap();
+        let destination = root.join("staged").join("model.gguf.part");
+        LocalCopyTransport
+            .copy(&root, "model.gguf", &destination)
+            .unwrap();
+        assert_eq!(std::fs::read(&destination).unwrap(), b"gguf-bytes");
+        // Missing source → MissingAsset naming the resolved path.
+        let error = LocalCopyTransport
+            .copy(&root, "absent.gguf", &destination)
+            .unwrap_err();
+        assert!(
+            matches!(error, InferenceError::MissingAsset(ref path) if path.contains("absent.gguf")),
+            "{error:?}"
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

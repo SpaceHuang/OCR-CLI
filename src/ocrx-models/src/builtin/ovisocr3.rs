@@ -12,7 +12,7 @@
 
 use ocrx_inference_api::{
     AdapterId, AdapterRequirement, AssetDescriptor, AssetProvenance, AssetRole, AssetScope,
-    BindingRequirement, InferenceError, ModelId, ModelManifest, ProfileId, RuntimeId,
+    AssetSource, BindingRequirement, InferenceError, ModelId, ModelManifest, ProfileId, RuntimeId,
 };
 
 /// Frozen community revision (michalland/OvisOCR3-GGUF, spike O3-T01).
@@ -94,7 +94,7 @@ pub fn ovisocr3_manifest(profile: &str) -> Result<ModelManifest, InferenceError>
             relative_path: "model.gguf".to_owned(),
             sha256: asset.sha256.to_owned(),
             byte_len: asset.bytes,
-            source_url: format!("{base}/{}", asset.file),
+            source: AssetSource::Https(format!("{base}/{}", asset.file)),
         },
         AssetDescriptor {
             role: AssetRole::new("mmproj")
@@ -104,7 +104,7 @@ pub fn ovisocr3_manifest(profile: &str) -> Result<ModelManifest, InferenceError>
             relative_path: "mmproj.gguf".to_owned(),
             sha256: OVISOCR3_MMPROJ_SHA256.to_owned(),
             byte_len: OVISOCR3_MMPROJ_BYTES,
-            source_url: format!("{base}/{OVISOCR3_MMPROJ_FILE}"),
+            source: AssetSource::Https(format!("{base}/{OVISOCR3_MMPROJ_FILE}")),
         },
     ];
     let manifest = ModelManifest {
@@ -162,13 +162,16 @@ mod tests {
             assert_eq!(model.byte_len, expected.bytes);
             assert_eq!(model.scope, AssetScope::Profile);
             assert_eq!(model.relative_path, "model.gguf");
-            assert!(model.source_url.ends_with(expected.file));
+            assert!(model
+                .source
+                .as_https_url()
+                .is_some_and(|url| url.ends_with(expected.file)));
             let mmproj = manifest.asset(&AssetRole::new("mmproj").unwrap()).unwrap();
             assert_eq!(mmproj.sha256, OVISOCR3_MMPROJ_SHA256);
             assert_eq!(mmproj.byte_len, OVISOCR3_MMPROJ_BYTES);
             assert_eq!(mmproj.scope, AssetScope::Revision);
             assert_eq!(
-                mmproj.source_url,
+                mmproj.source.as_https_url().unwrap(),
                 format!("{}/{}", ovisocr3_url_base(), OVISOCR3_MMPROJ_FILE)
             );
             // D-4 GO branch: the runtime pin stays frozen at 0.1.161.
@@ -220,7 +223,7 @@ mod tests {
             let manifest = ovisocr3_manifest(profile).unwrap();
             let mmproj = manifest.asset(&AssetRole::new("mmproj").unwrap()).unwrap();
             assert_eq!(
-                mmproj.source_url,
+                mmproj.source.as_https_url().unwrap(),
                 format!("{}/{}", ovisocr3_url_base(), OVISOCR3_MMPROJ_FILE)
             );
         }
