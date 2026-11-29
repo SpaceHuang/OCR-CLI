@@ -222,12 +222,10 @@ fn parse_scan_args(args: &[&str]) -> Result<ScanOptions, String> {
             "--model" => {
                 index += 1;
                 let model = required_value(args, index, "--model")?;
-                // O3-T16: the scan gate opens to the registered models
-                // (DEFAULT_MODEL unchanged; unknown ids share the frozen
-                // error spelling).
-                if !SUPPORTED_MODELS.contains(&model) {
-                    return Err(format!("unsupported model: {model}"));
-                }
+                // §10.1: syntax validation only — the layered directory
+                // (builtin ⊕ custom registry) resolves at execution time;
+                // `SUPPORTED_MODELS` stays for help/diagnostics.
+                validate_model_selector(model)?;
                 model.clone_into(&mut options.model);
                 options.model_explicit = true;
             }
@@ -884,7 +882,77 @@ fn layered_unknown_model_message(model: &str) -> String {
             ids.join(", ")
         }
     };
-    format!("unknown model '{model}' — builtin: ovisocr2, ovisocr3; custom: {custom_face}; see \"ocrx model register --help\"")
+    format!(
+        "unknown model '{model}' — builtin: {}; custom: {custom_face}; see \"ocrx model register --help\"",
+        SUPPORTED_MODELS.join(", ")
+    )
+}
+
+/// Whether the error is the layered-catalog unknown-model category (§10.1).
+fn is_unknown_model_error(error: &ocrx_inference_api::InferenceError) -> bool {
+    matches!(
+        error,
+        ocrx_inference_api::InferenceError::UnsupportedModel(_)
+    )
+}
+
+/// Emits the layered unknown-model face (human stderr, or the schema-v1
+/// failure object for `--report json`) and exits 4 (§10.1/B-10).
+fn exit_unknown_model(selected: &str, report_json: bool) -> ! {
+    let message = layered_unknown_model_message(selected);
+    if report_json {
+        println!(
+            "{}",
+            ocrx_output::ErrorReport {
+                code: 4,
+                kind: "unknown_model".to_owned(),
+                message: message.clone(),
+                cause: Some(format!("'{selected}' is in neither the builtin catalog nor the user registry")),
+                suggestion: Some("see \"ocrx model register --help\"".to_owned()),
+            }
+            .to_json()
+        );
+    } else {
+        eprintln!("{message}");
+    }
+    std::process::exit(4);
+}
+
+/// Resolves the SUCCESS-face revision from the layered manifest (D-16:
+/// never a builtin-id match — custom revisions derive from the effective
+/// manifest hash; builtin values are the same constants).
+fn layered_revision(
+    manager: &ocrx_models::ModelManagerImpl,
+    model: &ocrx_inference_api::ModelId,
+    profile: &ocrx_inference_api::ProfileId,
+) -> String {
+    manager
+        .manifest(model, profile)
+        .map(|manifest| manifest.source_revision)
+        .unwrap_or_default()
+}
+
+/// §10.1 parse-layer selector rule: SYNTAX only — the layered directory
+/// (builtin ⊕ user registry) resolves at execution time, so unknown-but
+/// well-formed ids reach the layered unknown-model face instead of a
+/// parser rejection. `auto` stays reserved (the implicit-default keyword).
+fn validate_model_selector(value: &str) -> Result<(), String> {
+    let charset_ok = !value.is_empty()
+        && value.len() <= 32
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-');
+    if value == "auto" {
+        return Err(format!(
+            "invalid model selector: {value} (auto is the reserved profile keyword)"
+        ));
+    }
+    if !charset_ok {
+        return Err(format!(
+            "invalid model selector: {value} (ids are [a-z0-9-], length 1-32)"
+        ));
+    }
+    Ok(())
 }
 
 /// Resolves the adapter a model's execution semantics derive from (D-6)
@@ -999,9 +1067,9 @@ fn parse_command(args: &[&str]) -> Result<CliCommand, String> {
                         let Some(&value) = rest.get(index) else {
                             return Err("unsupported or incomplete command: doctor".to_owned());
                         };
-                        if !SUPPORTED_MODELS.contains(&value) {
-                            return Err(format!("unsupported model: {value}"));
-                        }
+                        // §10.1: syntax validation only (layered resolution
+                        // at execution time).
+                        validate_model_selector(value)?;
                         model = Some(value.to_owned());
                     }
                     _ => return Err("unsupported or incomplete command: doctor".to_owned()),
@@ -1059,9 +1127,9 @@ fn parse_model_command(action: &str, args: &[&str]) -> Result<CliCommand, String
             "--model" => {
                 index += 1;
                 let value = required_value(args, index, "--model")?;
-                if !SUPPORTED_MODELS.contains(&value) {
-                    return Err(format!("unsupported model: {value}"));
-                }
+                // §10.1: syntax validation only (layered resolution at
+                // execution time).
+                validate_model_selector(value)?;
                 model = Some(value.to_owned());
             }
             "--report" => {
@@ -1237,16 +1305,24 @@ fn main() {
             // The resolver only reads model_explicit/profile; build the
             // minimal probe face from the parse results.
             let (selected, resolved_profile) = match model {
-                Some(explicit) => (explicit, None),
+                Some(ref explicit) => (explicit.clone(), None),
                 None => match resolve_implicit_default_pair(false, "auto", snapshot.memory_gb) {
                     Some(Ok(pair)) => (pair.0, Some(pair.1)),
                     Some(Err(_)) | None => (DEFAULT_MODEL.to_owned(), None),
                 },
             };
-            let cache_root = std::env::var_os("OCRX_MODEL_CACHE")
-                .filter(|value| !value.is_empty())
-                .map(PathBuf::from)
-                .unwrap_or_else(ocrx_inference::default_cache_root);
+            // D-14: the cache root resolves through the single entry.
+            let cache_root = ocrx_inference::default_cache_root();
+            // §10.1: an explicit selector must resolve in the layered
+            // directory (builtin ⊕ user registry) — otherwise the layered
+            // unknown-model face (B-10).
+            if model.is_some() {
+                let model_id = ocrx_inference_api::ModelId::new(&selected)
+                    .unwrap_or_else(|_| unreachable!("validated selector"));
+                if ocrx_models::catalog::layered_adapter(&cache_root, &model_id).is_err() {
+                    exit_unknown_model(&selected, json);
+                }
+            }
             let diagnostics = doctor_diagnostics_from_snapshot(
                 &snapshot,
                 &cache_root,
@@ -1360,6 +1436,11 @@ fn main() {
             }
             if action == "list" {
                 if narrowed {
+                    // §10.1: the selector must resolve in the layered
+                    // directory (unknown ids get the layered face).
+                    if composed.inference.manager().adapter_of(&model).is_err() {
+                        exit_unknown_model(model.as_str(), false);
+                    }
                     // Explicit selector: list exactly that model's line
                     // (frozen shape on creation, SS83 item 8).
                     println!("model={}", model.as_str());
@@ -1437,15 +1518,9 @@ fn main() {
             // O3-T09: the selector defaults to the historical DEFAULT_MODEL
             // so the default success strings stay byte-identical.
             let selected = model.unwrap_or_else(|| DEFAULT_MODEL.to_owned());
-            let revision = match selected.as_str() {
-                "ovisocr2" => ocrx_inference::builtin::OVISOCR2_REVISION,
-                "ovisocr3" => ocrx_inference::builtin::ovisocr3::OVISOCR3_REVISION,
-                other => unreachable!("model selector validated by the CLI parser: {other}"),
-            };
-            let cache_root = std::env::var_os("OCRX_MODEL_CACHE")
-                .filter(|value| !value.is_empty())
-                .map(PathBuf::from)
-                .unwrap_or_else(ocrx_inference::default_cache_root);
+            // D-14: the cache root resolves through the single entry
+            // (default_cache_root reads OCRX_MODEL_CACHE).
+            let cache_root = ocrx_inference::default_cache_root();
             let mut composed = compose::compose(Some(cache_root));
             match action.as_str() {
                 "verify" => {
@@ -1456,10 +1531,20 @@ fn main() {
                     let profile_id = ocrx_inference_api::ProfileId::new(&profile)
                         .unwrap_or_else(|_| unreachable!("profile parsed by CLI"));
                     match composed.inference.manager().verify(&model, &profile_id) {
-                        Ok(()) => println!(
-                            "model={selected} profile={profile} revision={revision} status=installed"
-                        ),
+                        Ok(()) => {
+                            // D-16: the display revision reads from the
+                            // resolved manifest (success path only — error
+                            // faces keep their frozen spellings).
+                            let revision =
+                                layered_revision(composed.inference.manager(), &model, &profile_id);
+                            println!(
+                                "model={selected} profile={profile} revision={revision} status=installed"
+                            );
+                        }
                         Err(error) => {
+                            if is_unknown_model_error(&error) {
+                                exit_unknown_model(&selected, false);
+                            }
                             eprintln!("model verification failed: {error:?}");
                             std::process::exit(4);
                         }
@@ -1501,6 +1586,8 @@ fn main() {
                         observer,
                     ) {
                         Ok(report) => {
+                            let revision =
+                                layered_revision(composed.inference.manager(), &model, &profile_id);
                             println!(
                                 "model={selected} profile={profile} revision={revision} status=installed"
                             );
@@ -1513,6 +1600,9 @@ fn main() {
                             }
                         }
                         Err(error) => {
+                            if is_unknown_model_error(&error) {
+                                exit_unknown_model(&selected, report_json);
+                            }
                             let (code, kind, message) = classify_install_error(&error);
                             if report_json {
                                 println!(
@@ -1545,6 +1635,9 @@ fn main() {
                             println!("model={selected} profile={profile} status=removed")
                         }
                         Err(error) => {
+                            if is_unknown_model_error(&error) {
+                                exit_unknown_model(&selected, false);
+                            }
                             eprintln!("model removal failed: {error:?}");
                             std::process::exit(9);
                         }
@@ -2751,12 +2844,13 @@ fn doctor_diagnostics_from_snapshot(
     // O3-T21/D-11: the readiness face derives its ladder and installed
     // overview from the SELECTED model's frozen catalog entries — the
     // no-flag shape (default model) stays byte-identical.
-    let catalog = ocrx_inference::ModelCatalogV2::builtin();
     let model_id =
         ocrx_inference_api::ModelId::new(model).unwrap_or_else(|_| unreachable!("validated id"));
-    let profiles = catalog
-        .profiles(&model_id)
-        .unwrap_or_else(|_| unreachable!("doctor model gate validated by the CLI parser"));
+    // Layered (D-16/D-11): the readiness face resolves profiles through the
+    // builtin ⊕ custom directory — the unreachable!() on unknown ids is
+    // gone (the caller guards resolvability; corrupt entries degrade).
+    let profiles = ocrx_models::catalog::layered_profiles(cache_root, &model_id)
+        .unwrap_or_default();
     let profile_names: Vec<&str> = profiles
         .iter()
         .map(ocrx_inference_api::ProfileId::as_str)
@@ -2765,9 +2859,16 @@ fn doctor_diagnostics_from_snapshot(
     // recomputing with the single-model ladder produced a profile that
     // contradicted the scan's resolved pair at 6-7 GiB (review BLOCK-1).
     let recommended_profile = resolved_profile.map(ToOwned::to_owned).unwrap_or_else(|| {
-        ocrx_inference::recommend::recommend_profile(&profile_names, snapshot.memory_gb)
-            .map(|profile| profile.to_string())
-            .unwrap_or_else(|_| "unavailable".to_owned())
+        // Layered auto resolution (D-20 for custom models; the frozen
+        // memory ladder for builtins).
+        ocrx_models::catalog::layered_resolve_profile(
+            cache_root,
+            &model_id,
+            "auto",
+            snapshot.memory_gb,
+        )
+        .map(|profile| profile.to_string())
+        .unwrap_or_else(|_| "unavailable".to_owned())
     });
     let recommended_device = if snapshot.metal_available {
         "metal"
@@ -2784,16 +2885,16 @@ fn doctor_diagnostics_from_snapshot(
         .iter()
         .copied()
         .filter(|profile| {
-            catalog
-                .manifest(
-                    &model_id,
-                    &ocrx_inference_api::ProfileId::new(*profile).expect("checked id is valid"),
-                )
-                .ok()
-                .and_then(|manifest| {
-                    ocrx_inference::verify::is_installed(cache_root, &manifest).ok()
-                })
-                .unwrap_or(false)
+            ocrx_models::catalog::layered_manifest(
+                cache_root,
+                &model_id,
+                &ocrx_inference_api::ProfileId::new(*profile).expect("checked id is valid"),
+            )
+            .ok()
+            .and_then(|manifest| {
+                ocrx_inference::verify::is_installed(cache_root, &manifest).ok()
+            })
+            .unwrap_or(false)
         })
         .map(ToOwned::to_owned)
         .collect();
@@ -2801,7 +2902,10 @@ fn doctor_diagnostics_from_snapshot(
         platform: platform_paths::detect().as_str().to_owned(),
         backend: ocrx_inference_api::BackendId::new(recommended_device)
             .unwrap_or_else(|_| ocrx_inference_api::BackendId::new("cpu").expect("cpu is valid")),
-        image_token_limit: default_max_image_tokens(model),
+        // D-6: the budget derives from the model's ADAPTER default.
+        image_token_limit: default_max_image_tokens(
+            &resolve_model_adapter(model).unwrap_or_else(|| model.to_owned()),
+        ),
         memory_gb: snapshot.memory_gb,
         metal_available: snapshot.metal_available,
         cpu_available: snapshot.cpu_available,
@@ -3523,7 +3627,12 @@ mod tests {
                 layout_regions: None,
             })
         );
-        assert!(parse_scan_args(&["input.pdf", "--model", "other"]).is_err());
+        // §10.1: "other" is well-formed ([a-z0-9-]) — it passes the parse
+        // gate and resolves at the layered execution face; malformed ids
+        // still reject.
+        assert!(parse_scan_args(&["input.pdf", "--model", "other"]).is_ok());
+        assert!(parse_scan_args(&["input.pdf", "--model", "qwen3.8"]).is_err());
+        assert!(parse_scan_args(&["input.pdf", "--model", "auto"]).is_err());
     }
 
     #[test]
@@ -4129,11 +4238,20 @@ mod tests {
 
     #[test]
     fn cli_parameter_error_has_no_stdout_and_stable_exit_code() {
+        // §10.1: "other" is well-formed — it reaches the execution face
+        // and fails with the layered unknown-model message (exit 4, still
+        // zero stdout). Malformed selectors keep the usage face (exit 2).
         let output = run_cli(&["scan", "input.pdf", "--model", "other"]);
-        assert_eq!(output.status.code(), Some(2));
+        assert_eq!(output.status.code(), Some(4));
         assert!(output.stdout.is_empty());
         let stderr = String::from_utf8(output.stderr).unwrap();
-        assert!(stderr.contains("ovisocr2") || stderr.contains("model"));
+        assert!(
+            stderr.contains("unknown model 'other'") && stderr.contains("model"),
+            "stderr: {stderr}"
+        );
+        let output = run_cli(&["scan", "input.pdf", "--model", "qwen3.8"]);
+        assert_eq!(output.status.code(), Some(2));
+        assert!(output.stdout.is_empty());
     }
 
     #[test]
@@ -4172,9 +4290,16 @@ mod tests {
             }
             other => panic!("{other:?}"),
         }
-        // Unknown selector: scan-family error spelling (D-6).
+        // §10.1: syntax-only parse — well-formed unknown ids REACH the
+        // execution face (layered resolution); malformed ones reject.
+        match parse_command(&["model", "list", "--model", "my-custom-ft"]).unwrap() {
+            CliCommand::Model { model, .. } => assert_eq!(model.as_deref(), Some("my-custom-ft")),
+            other => panic!("{other:?}"),
+        }
         let error = parse_command(&["model", "list", "--model", "qwen3.8"]).unwrap_err();
-        assert_eq!(error, "unsupported model: qwen3.8");
+        assert_eq!(error, "invalid model selector: qwen3.8 (ids are [a-z0-9-], length 1-32)");
+        let error = parse_command(&["model", "list", "--model", "auto"]).unwrap_err();
+        assert!(error.contains("auto is the reserved profile keyword"));
         // Profile-required actions still require a profile under a selector.
         let error = parse_command(&["model", "install", "--model", "ovisocr3"]).unwrap_err();
         assert_eq!(error, "model install requires a profile");
@@ -4302,14 +4427,23 @@ model=ovisocr3
             let stderr = String::from_utf8(output.stderr).unwrap();
             assert!(stderr.is_empty(), "{args:?} stderr={stderr}");
         }
-        // Unknown selector: no stdout, scan-family error on stderr, exit 2.
+        // §10.1: malformed selector = usage face (exit 2); well-formed
+        // unknown ids hit the layered list face (exit 4, no stdout).
         let output = run_cli_with_cache(&["model", "list", "--model", "qwen3.8"], &cache);
         assert_eq!(output.status.code(), Some(2));
         assert!(output.stdout.is_empty());
         assert!(
             String::from_utf8(output.stderr)
                 .unwrap()
-                .contains("unsupported model: qwen3.8")
+                .contains("invalid model selector: qwen3.8")
+        );
+        let output = run_cli_with_cache(&["model", "list", "--model", "my-unknown-ft"], &cache);
+        assert_eq!(output.status.code(), Some(4));
+        assert!(output.stdout.is_empty());
+        assert!(
+            String::from_utf8(output.stderr)
+                .unwrap()
+                .contains("unknown model 'my-unknown-ft'")
         );
         let _ = std::fs::remove_dir_all(&cache);
     }
@@ -4413,14 +4547,24 @@ model=ovisocr3
 
     #[test]
     fn scan_model_error_shares_the_frozen_error_spelling() {
-        // D-6: scan and the model family share the same unsupported-model
-        // error shape (no stdout, exit 2).
+        // §10.1: malformed ids reject at the parse face (exit 2, usage
+        // family); well-formed unknown ids reach the execution face and
+        // fail with the layered unknown-model message (exit 4, B-10).
         let output = run_cli(&["scan", "input.pdf", "--model", "qwen3.8"]);
         assert_eq!(output.status.code(), Some(2));
         assert!(output.stdout.is_empty());
         let stderr = String::from_utf8(output.stderr).unwrap();
         assert!(
-            stderr.contains("unsupported model: qwen3.8"),
+            stderr.contains("invalid model selector: qwen3.8"),
+            "stderr: {stderr}"
+        );
+        let output = run_cli(&["scan", "input.pdf", "--model", "my-unknown-ft"]);
+        assert_eq!(output.status.code(), Some(4), "layered unknown-model face");
+        let stderr = String::from_utf8(output.stderr).unwrap();
+        assert!(
+            stderr.contains("unknown model 'my-unknown-ft'")
+                && stderr.contains("builtin: ovisocr2, ovisocr3")
+                && stderr.contains("custom: (none registered)"),
             "stderr: {stderr}"
         );
     }
@@ -4434,8 +4578,11 @@ model=ovisocr3
         assert_eq!(parsed.model, "ovisocr2");
         let parsed = parse_scan_args(&["input.pdf"]).unwrap();
         assert_eq!(parsed.model, DEFAULT_MODEL);
+        // §10.1: syntax-only — well-formed unknown ids pass the parse gate.
+        let parsed = parse_scan_args(&["input.pdf", "--model", "my-custom-ft"]).unwrap();
+        assert_eq!(parsed.model, "my-custom-ft");
         let error = parse_scan_args(&["input.pdf", "--model", "qwen3.8"]).unwrap_err();
-        assert_eq!(error, "unsupported model: qwen3.8");
+        assert_eq!(error, "invalid model selector: qwen3.8 (ids are [a-z0-9-], length 1-32)");
     }
 
     #[test]
@@ -5202,13 +5349,21 @@ model=ovisocr3
                 && stdout.contains("\"recommended_profile\":\"balanced\""),
             "stdout: {stdout}"
         );
-        // Unknown selector: frozen error spelling, exit 2.
+        // §10.1: malformed selector rejects at parse (exit 2); a
+        // well-formed unknown id reaches the layered face (exit 4, B-10).
         let output = run_cli(&["doctor", "--model", "qwen3.8"]);
         assert_eq!(output.status.code(), Some(2));
         assert!(
             String::from_utf8(output.stderr)
                 .unwrap()
-                .contains("unsupported model: qwen3.8")
+                .contains("invalid model selector: qwen3.8")
+        );
+        let output = run_cli(&["doctor", "--model", "my-unknown-ft"]);
+        assert_eq!(output.status.code(), Some(4));
+        assert!(
+            String::from_utf8(output.stderr)
+                .unwrap()
+                .contains("unknown model 'my-unknown-ft'")
         );
     }
 
@@ -5228,8 +5383,13 @@ model=ovisocr3
             }
             other => panic!("{other:?}"),
         }
+        // §10.1: syntax-only parse; well-formed unknown ids pass.
+        match parse_command(&["doctor", "--model", "my-custom-ft"]).unwrap() {
+            CliCommand::Doctor { model, .. } => assert_eq!(model.as_deref(), Some("my-custom-ft")),
+            other => panic!("{other:?}"),
+        }
         let error = parse_command(&["doctor", "--model", "qwen3.8"]).unwrap_err();
-        assert_eq!(error, "unsupported model: qwen3.8");
+        assert_eq!(error, "invalid model selector: qwen3.8 (ids are [a-z0-9-], length 1-32)");
         let error = parse_command(&["doctor", "--report", "text"]).unwrap_err();
         assert!(error.contains("doctor"), "error: {error}");
     }

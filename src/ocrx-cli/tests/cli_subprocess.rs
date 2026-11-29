@@ -198,11 +198,12 @@ fn cli_model_install_report_json_failure_is_a_single_stdout_object() {
 
 #[test]
 fn cli_parameter_error_has_no_stdout_and_stable_exit_code() {
-    let output = run_cli(&["scan", "input.pdf", "--model", "other"]);
+    // §10.1: malformed selector = usage face (exit 2, no stdout).
+    let output = run_cli(&["scan", "input.pdf", "--model", "qwen3.8"]);
     assert_eq!(output.status.code(), Some(2));
     assert!(output.stdout.is_empty());
     let stderr = String::from_utf8(output.stderr).unwrap();
-    assert!(stderr.contains("ovisocr2") || stderr.contains("model"));
+    assert!(stderr.contains("invalid model selector"), "stderr: {stderr}");
 }
 
 #[test]
