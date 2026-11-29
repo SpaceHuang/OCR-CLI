@@ -13,6 +13,28 @@ import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
+/** Locates npm's cli entry across platforms: Windows setup-node nests it
+ * under <nodeDir>/node_modules/npm, POSIX under <nodeDir>/lib/node_modules/npm.
+ * Returns null when neither layout exists (caller falls back to PATH npm). */
+function findNpmCli() {
+  const nodeDir = path.dirname(process.execPath);
+  const candidates =
+    process.platform === 'win32'
+      ? [path.join(nodeDir, 'node_modules', 'npm', 'bin', 'npm-cli.js')]
+      : [
+          path.join(nodeDir, 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+          path.join(nodeDir, 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+        ];
+  for (const candidate of candidates) {
+    try {
+      if (statSync(candidate).isFile()) return candidate;
+    } catch {
+      // keep looking
+    }
+  }
+  return null;
+}
+
 function fail(message) {
   console.error(`pack-plugin: ${message}`);
   process.exit(1);
@@ -102,19 +124,13 @@ function main() {
   cpSync(licenseSource, path.join(stage, 'LICENSE'));
 
   // 3. Pack through npm's own node entry (no cmd.exe path mangling).
-  const npmCli = path.join(
-    path.dirname(process.execPath),
-    'node_modules',
-    'npm',
-    'bin',
-    'npm-cli.js',
-  );
   mkdirSync(outDir, { recursive: true });
-  const pack = spawnSync(
-    process.execPath,
-    [npmCli, 'pack', stage, '--pack-destination', outDir, '--json'],
-    { encoding: 'utf8', windowsHide: true },
-  );
+  const npmCli = findNpmCli();
+  const pack = npmCli
+    ? spawnSync(process.execPath, [npmCli, 'pack', stage, '--pack-destination', outDir, '--json'],
+        { encoding: 'utf8', windowsHide: true })
+    : spawnSync('npm', ['pack', stage, '--pack-destination', outDir, '--json'],
+        { encoding: 'utf8', shell: process.platform === 'win32' });
   if (pack.status !== 0) fail(`npm pack failed: ${pack.stderr}`);
   rmSync(stage, { recursive: true, force: true });
   let tgzPath = null;
