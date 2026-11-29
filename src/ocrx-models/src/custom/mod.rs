@@ -6,9 +6,11 @@
 //! (§12 architecture check: `ocrx-inference`/`ocrx-scan` stay unaware of
 //! user models — they only ever see manifest v2 and adapter ids).
 
+pub mod check;
 pub mod expand;
 pub mod manifest;
 pub mod registry;
+pub mod transaction;
 
 /// Failure-object `kind` vocabulary (requirement §11.2). The registration
 /// and custom-model faces share the scan/install failure-object schema v1
@@ -35,6 +37,10 @@ pub mod kind {
     pub const REGISTRY_CORRUPT: &str = "registry_corrupt";
     pub const UNKNOWN_MODEL: &str = "unknown_model";
     pub const MODEL_NOT_INSTALLED: &str = "model_not_installed";
+    /// §7.3: installed files block `unregister` until `model remove` or
+    /// `--force`. (Extension kind — the DSH error-mapping table adds one
+    /// entry, §13.4.)
+    pub const UNREGISTER_BLOCKED: &str = "unregister_blocked";
     pub const RUNTIME_LOAD_FAILED: &str = "runtime_load_failed";
 }
 

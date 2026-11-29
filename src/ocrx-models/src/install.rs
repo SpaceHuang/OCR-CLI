@@ -588,19 +588,32 @@ impl SignalPurgeGuard {
     }
 }
 
-/// Advisory revision-level install lock (upstream hardening): `create_new`
-/// means a holder is detected atomically; a lock whose recorded PID is no
-/// longer alive is reclaimed. The holder PID is written into the file so a
-/// crashed process's lock is distinguishable from a live one.
-struct InstallLock {
+/// Advisory lock (upstream hardening): `create_new` means a holder is
+/// detected atomically; a lock whose recorded PID is no longer alive is
+/// reclaimed. The holder PID is written into the file so a crashed
+/// process's lock is distinguishable from a live one. Shared by the
+/// install transaction (`.install.lock`) and the register/unregister
+/// registry transaction (`registry.lock`, requirement §7.1) — the same
+/// advisory-lock family.
+pub(crate) struct InstallLock {
     path: std::path::PathBuf,
     owner: String,
-    file: std::fs::File,
+    // NOTE: no open file handle is retained — on Windows an open handle
+    // blocks the Drop-time `remove_file`, leaving a stale lock that the
+    // SAME process then cannot re-acquire (the holder PID is still alive).
+    // The lock semantics ride the file's existence, not the handle.
 }
 
 impl InstallLock {
     fn acquire(directory: &std::path::Path) -> Result<Self, InferenceError> {
-        let path = directory.join(".install.lock");
+        Self::acquire_named(directory, ".install.lock")
+    }
+
+    pub(crate) fn acquire_named(
+        directory: &std::path::Path,
+        file_name: &str,
+    ) -> Result<Self, InferenceError> {
+        let path = directory.join(file_name);
         let create = || {
             std::fs::OpenOptions::new()
                 .write(true)
@@ -640,7 +653,8 @@ impl InstallLock {
             .map_err(|_| InferenceError::InstallLocked(path.to_string_lossy().into_owned()))?;
         file.flush()
             .map_err(|_| InferenceError::InstallLocked(path.to_string_lossy().into_owned()))?;
-        Ok(Self { path, owner, file })
+        drop(file);
+        Ok(Self { path, owner })
     }
 }
 
