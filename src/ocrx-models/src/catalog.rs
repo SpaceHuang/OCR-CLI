@@ -71,6 +71,30 @@ pub fn layered_manifest(
         .ok_or_else(|| InferenceError::UnsupportedProfile(profile.to_string()))
 }
 
+/// The adapter id a model's execution semantics derive from (D-6/D-16):
+/// builtin manifests report their own adapter binding (no hardcoded
+/// coincidence); custom models read the registry entry's declared adapter.
+///
+/// # Errors
+///
+/// [`InferenceError::UnsupportedModel`] for ids in neither layer.
+pub fn layered_adapter(
+    cache_root: &Path,
+    model: &ModelId,
+) -> Result<String, InferenceError> {
+    if is_builtin(model) {
+        let builtin = ModelCatalogV2::builtin();
+        let profiles = builtin.profiles(model)?;
+        let manifest = builtin
+            .manifest(model, profiles.first().expect("builtin models have profiles"))?;
+        return Ok(manifest.adapter_binding.adapter.as_str().to_owned());
+    }
+    CustomRegistry::new(cache_root)
+        .get(model.as_str())
+        .map(|entry| entry.effective_manifest.adapter)
+        .ok_or_else(|| InferenceError::UnsupportedModel(model.to_string()))
+}
+
 /// The layered profile selection: builtin keeps the frozen memory ladder;
 /// custom `auto` resolves to the first DECLARED entry of the fixed
 /// vocabulary (D-20, never the JSON order, never the memory ladder) with

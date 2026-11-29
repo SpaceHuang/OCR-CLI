@@ -12,8 +12,6 @@ use std::path::{Path, PathBuf};
 
 use ocrx_inference_api::{InferenceError, ModelId};
 
-use crate::catalog::ModelCatalogV2;
-use crate::recommend::recommend_profile;
 use crate::verify;
 
 /// One planned download asset (manifest order).

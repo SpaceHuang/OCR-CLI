@@ -47,8 +47,8 @@ pub struct ScanOcrConfig {
 impl Default for ScanOcrConfig {
     fn default() -> Self {
         // The default face stays the historical (default-model) pack.
-        let pack = crate::ocr::prompt::pack_for(
-            &ocrx_inference_api::ModelId::new("ovisocr2").expect("built-in id is valid"),
+        let pack = crate::ocr::prompt::pack_for_adapter(
+            &ocrx_inference_api::AdapterId::new("ovisocr2").expect("built-in adapter is valid"),
         );
         Self {
             dpi: 300,

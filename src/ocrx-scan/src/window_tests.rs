@@ -250,13 +250,13 @@ fn config(compatibility: &ScanCompatibility) -> WindowConfig<'_> {
         keep_pages: false,
         column_split_enabled: true,
         max_output_tokens: 16_384,
-        prompt: crate::ocr::prompt::pack_for(
-            &ocrx_inference_api::ModelId::new("ovisocr2").expect("built-in id is valid"),
+        prompt: crate::ocr::prompt::pack_for_adapter(
+            &ocrx_inference_api::AdapterId::new("ovisocr2").expect("built-in adapter is valid"),
         )
         .prompt,
         boundary_samples_out: None,
-        ladder: crate::ladder_for_model(
-            &ocrx_inference_api::ModelId::new("ovisocr2").expect("built-in id is valid"),
+        ladder: crate::ladder_for_adapter(
+            &ocrx_inference_api::AdapterId::new("ovisocr2").expect("built-in adapter is valid"),
         ),
         base_image_tokens: 1024,
     }
@@ -265,8 +265,8 @@ fn config(compatibility: &ScanCompatibility) -> WindowConfig<'_> {
 fn config_with_ladder<'a>(compatibility: &'a ScanCompatibility, model: &str) -> WindowConfig<'a> {
     WindowConfig {
         structure_identity_slot: None,
-        ladder: crate::ladder_for_model(
-            &ocrx_inference_api::ModelId::new(model).expect("built-in id is valid"),
+        ladder: crate::ladder_for_adapter(
+            &ocrx_inference_api::AdapterId::new(model).expect("test adapter is valid"),
         ),
         ..config(compatibility)
     }
@@ -372,8 +372,8 @@ fn reread_gate_off_never_constructs_the_pipeline() {
     let captured = session.core.captured.borrow();
     assert!(
         captured.iter().all(|r| r.prompt
-            == crate::ocr::prompt::pack_for(
-                &ocrx_inference_api::ModelId::new("ovisocr2").unwrap()
+            == crate::ocr::prompt::pack_for_adapter(
+                &ocrx_inference_api::AdapterId::new("ovisocr2").unwrap()
             )
             .prompt),
         "off path must never issue a reread request"
@@ -484,8 +484,8 @@ fn reread_gate_skip_leaves_artifacts_untouched() {
     let captured = session.core.captured.borrow();
     assert!(
         captured.iter().all(|r| r.prompt
-            == crate::ocr::prompt::pack_for(
-                &ocrx_inference_api::ModelId::new("ovisocr2").unwrap()
+            == crate::ocr::prompt::pack_for_adapter(
+                &ocrx_inference_api::AdapterId::new("ovisocr2").unwrap()
             )
             .prompt),
         "skipped pages never issue reread requests"

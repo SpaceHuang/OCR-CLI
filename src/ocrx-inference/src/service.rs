@@ -5,7 +5,7 @@
 //! decode per submit.
 
 use ocrx_inference_api::{
-    BackendHandle, BackendId, DECODE_GENERATION, InferenceError, InferenceService,
+    AdapterId, BackendHandle, BackendId, DECODE_GENERATION, InferenceError, InferenceService,
     InferenceSession, ModelDisplayMeta, ModelId, ModelIdentity, ModelManifest, PrepareRequest,
     PreparedInference, ProtocolAdapter, RuntimeTelemetry, StaticInferenceIdentity, StepProfile,
     TaskRequest, TaskResponse,
@@ -117,7 +117,7 @@ impl InferenceService for InferenceServiceImpl {
         binding::check_binding(
             &manifest,
             &registry::runtime_identity(),
-            &registry::adapter_identity_for(&manifest.model)?,
+            &registry::adapter_identity_for_adapter(&manifest.adapter_binding.adapter)?,
         )?;
         // 3. Device selection: explicit-unavailable fails here, before any
         // asset work.
@@ -150,7 +150,7 @@ impl InferenceService for InferenceServiceImpl {
         let mut batch_depth = self
             .devices
             .window_depth(self.devices.vram_bytes(&requested_backend))
-            .min(batch_depth_floor_for(&request.model));
+            .min(batch_depth_floor_for(&manifest.adapter_binding.adapter));
         let asset_paths = self.manager.required_asset_paths(&manifest)?;
         let path_of = |role: &str| -> Result<std::path::PathBuf, InferenceError> {
             asset_paths
@@ -201,7 +201,7 @@ impl InferenceService for InferenceServiceImpl {
                 batch_depth = self
                     .devices
                     .window_depth(None)
-                    .min(batch_depth_floor_for(&request.model));
+                    .min(batch_depth_floor_for(&manifest.adapter_binding.adapter));
                 load(&actual_backend, batch_depth)?
             }
             Err(error) => return Err(error),
@@ -262,24 +262,27 @@ impl InferenceService for InferenceServiceImpl {
         Ok(StaticInferenceIdentity {
             model: Self::model_identity(model, &manifest)?,
             runtime: registry::runtime_identity(),
-            // O3-T12: per-model adapter identity (the same mapping the
-            // binding check uses — the pre-compare can never disagree with
-            // the binding gate about which adapter serves a model).
-            adapter: registry::adapter_identity_for(model)?,
+            // O3-T12/D-16: the adapter identity keys off the manifest's
+            // adapter binding (the same mapping the binding check uses —
+            // the pre-compare can never disagree with the binding gate
+            // about which adapter serves a model).
+            adapter: registry::adapter_identity_for_adapter(&manifest.adapter_binding.adapter)?,
             decode_generation: DECODE_GENERATION,
         })
     }
 }
 
-/// The per-model window-depth floor (O3-T26 production finding): the
-/// qwen35 architecture is a hybrid attention+SSM model whose multi-slot
-/// window decode is unsafe on the frozen pin — batched slots intermittently
-/// produce empty generations, while single-stream decode is byte-stable.
-/// OvisOCR3 therefore runs with a serial floor (window of 1); OvisOCR2 has
-/// no floor and keeps its device-tiered depth unchanged.
+/// The per-ADAPTER window-depth floor (O3-T26 production finding; D-6
+/// adapter-keyed derivation): the qwen35 architecture is a hybrid
+/// attention+SSM model whose multi-slot window decode is unsafe on the
+/// frozen pin — batched slots intermittently produce empty generations,
+/// while single-stream decode is byte-stable. The ovisocr3 adapter
+/// therefore runs with a serial floor (window of 1); ovisocr2 has no floor
+/// and keeps its device-tiered depth unchanged. User models inherit the
+/// floor of their DECLARED adapter (custom-ocr-model requirement §9.1).
 #[must_use]
-fn batch_depth_floor_for(model: &ModelId) -> usize {
-    match model.as_str() {
+fn batch_depth_floor_for(adapter: &AdapterId) -> usize {
+    match adapter.as_str() {
         "ovisocr3" => 1,
         _ => usize::MAX,
     }
@@ -612,14 +615,22 @@ mod tests {
     }
 
     #[test]
-    fn batch_depth_floor_is_per_model() {
-        // O3-T26 production finding: the hybrid-SSM qwen35 architecture
-        // (ovisocr3) runs with a serial window floor (1) — multi-slot batch
-        // decode is unsafe on the frozen pin; ovisocr2 keeps the device
-        // tier (no floor).
-        assert_eq!(batch_depth_floor_for(&ModelId::new("ovisocr3").unwrap()), 1);
+    fn batch_depth_floor_is_per_adapter() {
+        // O3-T26 production finding + D-6 adapter-keyed derivation: the
+        // hybrid-SSM qwen35 architecture (ovisocr3 adapter) runs with a
+        // serial window floor (1) — multi-slot batch decode is unsafe on
+        // the frozen pin; ovisocr2 keeps the device tier (no floor). A
+        // user model inherits its DECLARED adapter's floor.
         assert_eq!(
-            batch_depth_floor_for(&ModelId::new("ovisocr2").unwrap()),
+            batch_depth_floor_for(&AdapterId::new("ovisocr3").unwrap()),
+            1
+        );
+        assert_eq!(
+            batch_depth_floor_for(&AdapterId::new("ovisocr2").unwrap()),
+            usize::MAX
+        );
+        assert_eq!(
+            batch_depth_floor_for(&AdapterId::new("future-arch").unwrap()),
             usize::MAX
         );
     }

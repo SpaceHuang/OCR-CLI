@@ -373,7 +373,9 @@ fn parse_scan_args(args: &[&str]) -> Result<ScanOptions, String> {
         Some(
             options
                 .max_image_tokens
-                .unwrap_or_else(|| default_max_image_tokens(&options.model)),
+                .unwrap_or_else(|| {
+                    default_max_image_tokens(&resolve_model_adapter(&options.model).unwrap_or_else(|| options.model.clone()))
+                }),
         ),
         options.max_output_tokens,
         options.context_size,
@@ -430,8 +432,8 @@ fn resolve_implicit_default_selection_or_exit(options: &ScanOptions) -> (String,
     }
 }
 
-fn default_max_image_tokens(model: &str) -> u32 {
-    if model == "ovisocr3" { 2048 } else { 1024 }
+fn default_max_image_tokens(adapter: &str) -> u32 {
+    if adapter == "ovisocr3" { 2048 } else { 1024 }
 }
 
 /// Resolves the X1.1 multi-input set: directories expand to their `*.pdf`
@@ -868,14 +870,38 @@ fn validate_numeric_options(
     Ok(())
 }
 
+/// §10.1 layered unknown-model face: names the builtin set, the registered
+/// custom set, and the registration entry point (B-10).
+fn layered_unknown_model_message(model: &str) -> String {
+    let registry = ocrx_models::custom::registry::CustomRegistry::new(
+        &ocrx_models::default_cache_root(),
+    );
+    let custom_face = {
+        let ids: Vec<String> = registry.list().iter().map(|e| e.model.clone()).collect();
+        if ids.is_empty() {
+            "(none registered)".to_owned()
+        } else {
+            ids.join(", ")
+        }
+    };
+    format!("unknown model '{model}' — builtin: ovisocr2, ovisocr3; custom: {custom_face}; see \"ocrx model register --help\"")
+}
+
+/// Resolves the adapter a model's execution semantics derive from (D-6)
+/// through the layered catalog, without composing a full runtime.
+fn resolve_model_adapter(model: &str) -> Option<String> {
+    let id = ocrx_inference_api::ModelId::new(model).ok()?;
+    ocrx_models::catalog::layered_adapter(&ocrx_models::default_cache_root(), &id).ok()
+}
+
 /// BLOCK-2: the model-dependent half of the numeric gate — the context
 /// must fit the image/output/prompt budget of the RESOLVED model. Runs
 /// after the D-50 default resolution (the pre-parse gate used the
 /// unresolved model's budget and rejected legal fallback configurations).
 fn validate_context_gate(options: &ScanOptions) -> Result<(), String> {
-    let image_budget = options
-        .max_image_tokens
-        .unwrap_or_else(|| default_max_image_tokens(&options.model));
+    let image_budget = options.max_image_tokens.unwrap_or_else(|| {
+        default_max_image_tokens(&resolve_model_adapter(&options.model).unwrap_or_else(|| options.model.clone()))
+    });
     let output_budget = options.max_output_tokens.unwrap_or(16_384);
     let context_budget = options.context_size.unwrap_or(20_480);
     let required = image_budget
@@ -2094,13 +2120,26 @@ fn run_scan_via_application(options: ScanOptions) -> ! {
     let window_depth = resolve_window_depth(&options.device);
     let pdfium_dir = pdfium_library_from_environment();
     let mut composed = compose::compose(None);
+    // D-6/D-16: the adapter the execution semantics derive from resolves
+    // through the LAYERED catalog (builtin ⊕ user registry); unknown ids
+    // fail here with the layered unknown-model face (§10.1).
+    let selected_model = ocrx_inference_api::ModelId::new(&options.model)
+        .unwrap_or_else(|_| unreachable!("model selector validated by the CLI parser"));
+    let resolved_adapter = match composed.inference.manager().adapter_of(&selected_model) {
+        Ok(adapter) => adapter,
+        Err(error) => {
+            eprintln!("{}", layered_unknown_model_message(&options.model));
+            let _ = error;
+            std::process::exit(4);
+        }
+    };
     let app_options = ocrx_scan::DocumentOptions {
         pdf_mode: options.pdf_mode.clone(),
         quality_tier: options.quality_tier.clone(),
         dpi: options.dpi.unwrap_or(300),
         max_image_tokens: options
             .max_image_tokens
-            .unwrap_or_else(|| default_max_image_tokens(&options.model)),
+            .unwrap_or_else(|| default_max_image_tokens(&resolved_adapter)),
         max_output_tokens: options.max_output_tokens.unwrap_or(16_384),
         context_size: options.context_size.unwrap_or(20_480),
         resume: options.resume,
@@ -2110,6 +2149,7 @@ fn run_scan_via_application(options: ScanOptions) -> ! {
         requested_profile: options.profile.clone(),
         requested_device: options.device.clone(),
         model: options.model.clone(),
+        adapter: resolved_adapter.clone(),
         install: ocrx_inference_api::InstallPolicy {
             offline: options.offline,
             non_interactive: options.non_interactive,
@@ -4464,8 +4504,9 @@ model=ovisocr3
                 .filter(|prompt| !prompt.is_empty())
                 .collect();
             assert!(!prompts.is_empty(), "no prompts captured for {model}");
-            let pack =
-                ocrx_scan::ocr::prompt::pack_for(&ocrx_inference_api::ModelId::new(model).unwrap());
+            let pack = ocrx_scan::ocr::prompt::pack_for_adapter(
+                &ocrx_inference_api::AdapterId::new(model).unwrap(),
+            );
             for prompt in &prompts {
                 assert_eq!(
                     *prompt, pack.prompt,

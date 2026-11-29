@@ -3,7 +3,7 @@
 //! binding. Pure data — no loading, no installation, no dynamic discovery.
 
 use ocrx_inference_api::{
-    AdapterId, AdapterIdentity, BindingVerifier, InferenceError, ModelId, ModelManifest, RuntimeId,
+    AdapterId, AdapterIdentity, BindingVerifier, InferenceError, ModelManifest, RuntimeId,
     RuntimeIdentity,
 };
 
@@ -55,32 +55,32 @@ pub fn adapter_identity() -> AdapterIdentity {
     }
 }
 
-/// The registered adapter identity for one model id (D-3 per-model
-/// mapping). Unknown model ids are themselves a binding mismatch: the
-/// registry cannot verify a pairing it never declared.
+/// The registered adapter identity for one ADAPTER id (D-16, custom-model
+/// requirement): identity resolution keys off the manifest's adapter
+/// binding — never the model id — so user models verify against the same
+/// whitelist + frozen version as builtins. Unknown adapters are strictly
+/// rejected: the registry cannot verify a pairing it never declared.
 ///
 /// # Errors
 ///
-/// [`InferenceError::IncompatibleBinding`] for an unregistered model.
+/// [`InferenceError::IncompatibleBinding`] for an unregistered adapter.
 ///
 /// # Panics
 ///
 /// Never: the frozen adapter ids are compile-time constants validated by
 /// tests.
-pub fn adapter_identity_for(model: &ModelId) -> Result<AdapterIdentity, InferenceError> {
-    let adapter = match model.as_str() {
-        "ovisocr2" => REGISTRY_ADAPTER_ID,
-        "ovisocr3" => REGISTRY_ADAPTER_ID_OVISOCR3,
-        other => {
-            return Err(InferenceError::IncompatibleBinding(format!(
-                "model id {other} is not registered"
-            )));
-        }
-    };
-    Ok(AdapterIdentity {
-        adapter: AdapterId::new(adapter).expect("frozen adapter id is valid"),
-        version: REGISTRY_ADAPTER_VERSION.to_owned(),
-    })
+pub fn adapter_identity_for_adapter(
+    adapter: &AdapterId,
+) -> Result<AdapterIdentity, InferenceError> {
+    match adapter.as_str() {
+        REGISTRY_ADAPTER_ID | REGISTRY_ADAPTER_ID_OVISOCR3 => Ok(AdapterIdentity {
+            adapter: adapter.clone(),
+            version: REGISTRY_ADAPTER_VERSION.to_owned(),
+        }),
+        other => Err(InferenceError::IncompatibleBinding(format!(
+            "adapter id {other} is not registered"
+        ))),
+    }
 }
 
 /// Binding verification backed by the static registry (RBLK-9): pure data
@@ -91,10 +91,12 @@ pub struct RegistryVerifier;
 
 impl BindingVerifier for RegistryVerifier {
     fn verify_binding(&self, manifest: &ModelManifest) -> Result<(), InferenceError> {
+        // D-16: identity resolution keys off the manifest's adapter
+        // binding — custom models verify like builtins.
         crate::binding::check_binding(
             manifest,
             &runtime_identity(),
-            &adapter_identity_for(&manifest.model)?,
+            &adapter_identity_for_adapter(&manifest.adapter_binding.adapter)?,
         )
     }
 }
@@ -132,18 +134,19 @@ mod tests {
         let adapter = adapter_identity();
         assert_eq!(adapter.adapter.as_str(), "ovisocr2");
         assert_eq!(adapter.version, "0.1.0");
-        // D-3: the per-model mapping resolves each registered model.
+        // D-16: the adapter-keyed mapping resolves each registered
+        // adapter (custom models verify identically).
         assert_eq!(
-            adapter_identity_for(&ModelId::new("ovisocr2").unwrap())
+            adapter_identity_for_adapter(&AdapterId::new("ovisocr2").unwrap())
                 .unwrap()
                 .adapter
                 .as_str(),
             "ovisocr2"
         );
-        let ovisocr3 = adapter_identity_for(&ModelId::new("ovisocr3").unwrap()).unwrap();
+        let ovisocr3 = adapter_identity_for_adapter(&AdapterId::new("ovisocr3").unwrap()).unwrap();
         assert_eq!(ovisocr3.adapter.as_str(), "ovisocr3");
         assert_eq!(ovisocr3.version, "0.1.0");
-        assert!(adapter_identity_for(&ModelId::new("qwen3.8").unwrap()).is_err());
+        assert!(adapter_identity_for_adapter(&AdapterId::new("qwen3-vl").unwrap()).is_err());
     }
 
     #[test]
@@ -165,16 +168,18 @@ mod tests {
 
     #[test]
     fn verifier_rejects_every_wrong_pairing_in_the_error_matrix() {
-        // C1: ovisocr3 assets x ovisocr2 adapter, wrong runtime identity,
-        // wrong adapter version — each lands on IncompatibleBinding.
+        // C1 + D-16 semantic shift: binding identity keys off the
+        // manifest's DECLARED adapter, so "ovisocr3 assets x declared
+        // ovisocr2 adapter" is now a CONSISTENT binding (the asset/adapter
+        // cross-check is the P1 GGUF-arch structural defense, requirement
+        // §5.2 — the binding layer no longer claims it). What the binding
+        // layer still rejects: unknown adapter bindings, wrong runtime
+        // identity, wrong adapter version.
         let mut cross_adapter =
             ocrx_models::builtin::ovisocr3::ovisocr3_manifest("quality").unwrap();
         cross_adapter.adapter_binding.adapter =
             ocrx_inference_api::AdapterId::new("ovisocr2").unwrap();
-        assert!(matches!(
-            RegistryVerifier.verify_binding(&cross_adapter),
-            Err(InferenceError::IncompatibleBinding(field)) if field == "adapter id"
-        ));
+        assert_eq!(RegistryVerifier.verify_binding(&cross_adapter), Ok(()));
         let mut wrong_runtime =
             ocrx_models::builtin::ovisocr3::ovisocr3_manifest("quality").unwrap();
         wrong_runtime.runtime_binding.sys_version = "0.1.160".to_owned();
@@ -189,12 +194,27 @@ mod tests {
             RegistryVerifier.verify_binding(&wrong_version),
             Err(InferenceError::IncompatibleBinding(field)) if field == "adapter version"
         ));
-        // An unregistered model id is itself a binding mismatch.
+        // D-16: an unknown MODEL id is no longer a binding mismatch — the
+        // adapter binding is the identity source (custom model ids verify
+        // like builtins; the unknown-id face lives in the layered catalog).
         let mut unknown = crate::builtin_test_manifest();
         unknown.model = ocrx_inference_api::ModelId::new("qwen3.8").unwrap();
+        assert_eq!(RegistryVerifier.verify_binding(&unknown), Ok(()));
+    }
+
+    #[test]
+    fn verifier_accepts_a_custom_model_with_a_registered_adapter_binding() {
+        // D-16 discriminator: a user model id is unknown to the registry,
+        // but its manifest declares ovisocr2 — binding verification keys
+        // off the ADAPTER id and must accept it.
+        let mut custom = crate::builtin_test_manifest();
+        custom.model = ocrx_inference_api::ModelId::new("my-ft").unwrap();
+        assert_eq!(RegistryVerifier.verify_binding(&custom), Ok(()));
+        // An unregistered adapter binding is strictly rejected.
+        custom.adapter_binding.adapter = ocrx_inference_api::AdapterId::new("qwen3-vl").unwrap();
         assert!(matches!(
-            RegistryVerifier.verify_binding(&unknown),
-            Err(InferenceError::IncompatibleBinding(_))
+            RegistryVerifier.verify_binding(&custom),
+            Err(InferenceError::IncompatibleBinding(field)) if field.contains("qwen3-vl")
         ));
     }
 

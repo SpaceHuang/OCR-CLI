@@ -19,13 +19,23 @@ pub mod verify;
 pub use catalog::ModelCatalogV2;
 pub use transport::{CurlTransport, FakeTransport, LocalCopyTransport};
 
-/// Resolves the platform-standard default model cache root (frozen WP.1
-/// rule): Windows `%LOCALAPPDATA%` (falling back to
+/// Resolves the model cache root through the SINGLE resolution entry
+/// (requirement D-14, custom-ocr-model §10.1): `OCRX_MODEL_CACHE` overrides
+/// only the root; without it the platform-standard default applies (frozen
+/// WP.1 rule: Windows `%LOCALAPPDATA%` (falling back to
 /// `%USERPROFILE%\AppData\Local`), macOS `$HOME/Library/Caches`, and a
 /// temp-dir root for service accounts without a home — never the current
-/// directory. `OCRX_MODEL_CACHE` overrides only the root.
+/// directory). Every face — register/check/model/doctor/scan — MUST
+/// resolve through this function so a cache-root override is visible to
+/// the whole product (the historical scan-path fork is the bug this fixes,
+/// requirement appendix A-A6).
 #[must_use]
 pub fn default_cache_root() -> std::path::PathBuf {
+    if let Some(override_root) =
+        std::env::var_os("OCRX_MODEL_CACHE").filter(|value| !value.is_empty())
+    {
+        return std::path::PathBuf::from(override_root);
+    }
     if cfg!(target_os = "windows") {
         if let Some(local) = std::env::var_os("LOCALAPPDATA") {
             return std::path::PathBuf::from(local);
@@ -101,6 +111,27 @@ impl ModelManagerImpl {
     #[must_use]
     pub fn is_custom(&self, model: &ocrx_inference_api::ModelId) -> bool {
         !catalog::is_builtin(model) && self.registry().get(model.as_str()).is_some()
+    }
+
+    /// The adapter id a model's execution semantics derive from (D-6/D-16):
+    /// custom models read their manifest's declared adapter; builtins map
+    /// 1:1 (documented coincidence — the builtin ovisocr2's adapter IS
+    /// ovisocr2, requirement D-6; a drift guard test pins it).
+    ///
+    /// # Errors
+    ///
+    /// [`UnsupportedModel`] for ids in neither layer.
+    pub fn adapter_of(
+        &self,
+        model: &ocrx_inference_api::ModelId,
+    ) -> Result<String, ocrx_inference_api::InferenceError> {
+        if catalog::is_builtin(model) {
+            return Ok(model.as_str().to_owned());
+        }
+        self.registry()
+            .get(model.as_str())
+            .map(|entry| entry.effective_manifest.adapter)
+            .ok_or_else(|| ocrx_inference_api::InferenceError::UnsupportedModel(model.to_string()))
     }
 
     /// Layered profile resolution: builtin catalog ⊕ user registry (§10.1).
@@ -709,6 +740,32 @@ mod tests {
             manager.resolve_profile(&model, "reference", 8),
             Err(ocrx_inference_api::InferenceError::UnsupportedProfile(_))
         ));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn builtin_adapter_of_is_the_documented_one_to_one_coincidence() {
+        // D-6: "内置 ovisocr2 的 adapter 恰为 ovisocr2" — the 1:1 mapping
+        // adapter_of relies on must never drift from the builtin manifests'
+        // real adapter bindings.
+        let root =
+            std::env::temp_dir().join(format!("ocrx-manager-adapter-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let manager = manager_at(&root);
+        for model in ["ovisocr2", "ovisocr3"] {
+            let id = ocrx_inference_api::ModelId::new(model).unwrap();
+            assert_eq!(manager.adapter_of(&id).unwrap(), model);
+            let manifest = manager
+                .manifest(
+                    &id,
+                    &manager.profiles(&id).unwrap()[0],
+                )
+                .unwrap();
+            assert_eq!(manifest.adapter_binding.adapter.as_str(), model);
+        }
+        assert!(manager
+            .adapter_of(&ocrx_inference_api::ModelId::new("ghost").unwrap())
+            .is_err());
         let _ = std::fs::remove_dir_all(&root);
     }
 
