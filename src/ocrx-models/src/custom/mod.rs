@@ -122,6 +122,14 @@ pub const REGISTERED_ADAPTERS: [&str; 2] = ["ovisocr2", "ovisocr3"];
 /// catalog ids plus the `auto` selector keyword.
 pub const RESERVED_MODEL_IDS: [&str; 3] = ["ovisocr2", "ovisocr3", "auto"];
 
+/// Test-only sha256 spelling for cross-crate fixture assertions (the CLI
+/// crate does not depend on ocrx-primitives). `#[doc(hidden)]`: not part
+/// of the public API surface.
+#[doc(hidden)]
+pub fn test_sha256(bytes: &[u8]) -> String {
+    ocrx_primitives::sha256(bytes)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

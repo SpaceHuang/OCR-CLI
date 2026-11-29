@@ -106,6 +106,8 @@ impl CheckReport {
 /// local file-presence face when `assets_dir` is set). Zero side effects:
 /// no registry read/write, no cache writes, no network.
 #[allow(clippy::too_many_lines)] // the judgment table IS the deliverable
+#[allow(unused_assignments)] // the push! macro writes `failed` in branches
+// rustc cannot statically prove are read
 pub fn check_manifest(
     manifest_bytes: &[u8],
     assets_dir: Option<&Path>,

@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 use ocrx_models::recommend as model_recommend;
 
 mod compose;
+mod custom_commands;
 
 use ocrx_inference_api::{DeviceManager as _, ModelManager as _};
 
@@ -62,6 +63,12 @@ enum CliCommand {
         non_interactive: bool,
         /// C2/D-4: machine-readable face, accepted on recommend/install only.
         report_json: bool,
+        /// check/register: the positional manifest path (§5.4/§7.2).
+        manifest: Option<String>,
+        /// register/install: the local assets directory (§7.2/D-13).
+        assets: Option<String>,
+        /// register/unregister override (§7.2-7/§7.3).
+        force: bool,
     },
     Skill {
         action: String,
@@ -1091,7 +1098,15 @@ fn parse_command(args: &[&str]) -> Result<CliCommand, String> {
                 offline: false,
                 non_interactive: false,
                 report_json: false,
+                manifest: None,
+                assets: None,
+                force: false,
             })
+        }
+        ["model", action, rest @ ..]
+            if matches!(*action, "check" | "register" | "unregister") =>
+        {
+            parse_custom_model_command(action, rest)
         }
         ["model", action, rest @ ..]
             if matches!(
@@ -1168,6 +1183,67 @@ fn parse_model_command(action: &str, args: &[&str]) -> Result<CliCommand, String
         offline,
         non_interactive,
         report_json,
+        manifest: None,
+        assets: None,
+        force: false,
+    })
+}
+
+/// §7.2/§5.4/§7.3: the custom-model command faces (`model check`,
+/// `model register`, `model unregister`). Positional argument = the
+/// manifest path (check/register) or the model id (unregister).
+fn parse_custom_model_command(action: &str, args: &[&str]) -> Result<CliCommand, String> {
+    let mut manifest = None;
+    let mut assets = None;
+    let mut force = false;
+    let mut report_json = false;
+    let mut index = 0;
+    while index < args.len() {
+        match args[index] {
+            "--assets" => {
+                index += 1;
+                let value = required_value(args, index, "--assets")?;
+                assets = Some(value.to_owned());
+            }
+            "--force" => force = true,
+            "--report" => {
+                index += 1;
+                let value = required_value(args, index, "--report")?;
+                if value != "json" {
+                    return Err(format!("unsupported model report format: {value}"));
+                }
+                report_json = true;
+            }
+            value if !value.starts_with('-') => {
+                if manifest.is_some() {
+                    return Err(format!("unexpected model argument: {value}"));
+                }
+                manifest = Some(value.to_owned());
+            }
+            other => return Err(format!("unsupported model flag: {other}")),
+        }
+        index += 1;
+    }
+    if action == "unregister" {
+        // The positional argument is the model ID (selector rules apply).
+        if let Some(id) = &manifest {
+            validate_model_selector(id)?;
+        } else {
+            return Err("model unregister requires a model id".to_owned());
+        }
+    } else if manifest.is_none() {
+        return Err(format!("model {action} requires a manifest path"));
+    }
+    Ok(CliCommand::Model {
+        action: action.to_owned(),
+        model: None,
+        profile: None,
+        offline: false,
+        non_interactive: false,
+        report_json,
+        manifest,
+        assets,
+        force,
     })
 }
 
@@ -1348,11 +1424,22 @@ fn main() {
         }
         CliCommand::Model {
             action,
+            manifest,
+            assets,
+            force,
+            report_json,
+            ..
+        } if action == "check" || action == "register" || action == "unregister" => {
+            custom_commands::run(&action, manifest, assets, force, report_json);
+        }
+        CliCommand::Model {
+            action,
             model,
             profile,
             offline: _,
             non_interactive: _,
             report_json,
+            ..
         } if action == "list" || action == "info" || action == "recommend" => {
             // T071: everything flows through the production ModelManager
             // (compose root); the default output strings stay byte-identical
@@ -1510,7 +1597,13 @@ fn main() {
             offline,
             non_interactive,
             report_json,
+            assets,
+            ..
         } => {
+            if action != "install" && assets.is_some() {
+                eprintln!("model {action} does not support --assets");
+                std::process::exit(2);
+            }
             let Some(profile) = profile else {
                 eprintln!("model {action} requires a profile");
                 std::process::exit(2);
@@ -2973,6 +3066,9 @@ fn print_help(topic: Option<&str>) {
         Some("doctor") => println!("ocrx doctor [--report json] [--model ovisocr2|ovisocr3]"),
         Some("model") => {
             println!("ocrx model list [--model ovisocr2|ovisocr3]");
+            println!("ocrx model check MANIFEST.json [--assets DIR] [--report json]");
+            println!("ocrx model register MANIFEST.json [--assets DIR] [--force] [--report json]");
+            println!("ocrx model unregister MODEL_ID [--force]");
             println!("ocrx model info [--model ovisocr2|ovisocr3] [PROFILE]");
             println!("ocrx model recommend [--model ovisocr2|ovisocr3]");
             println!(
@@ -4448,6 +4544,196 @@ model=ovisocr3
         let _ = std::fs::remove_dir_all(&cache);
     }
 
+    fn custom_model_fixture(model: &str) -> String {
+        format!(
+            r#"{{
+            "schema_version": 1,
+            "model": "{model}",
+            "display_name": "CLI Fixture {model}",
+            "family": "Ovis",
+            "adapter": "ovisocr2",
+            "license_id": "apache-2.0",
+            "provenance": {{ "provider": "p", "url": "" }},
+            "projector": {{ "file": "mmproj-F16.gguf", "sha256": "{}", "size_bytes": 12, "source_url": "https://e.invalid/mmproj.gguf" }},
+            "profiles": {{
+                "balanced": {{ "file": "ft-Q5.gguf", "sha256": "{}", "size_bytes": 11, "quantization": "Q5_K_M", "source_url": "https://e.invalid/ft-Q5.gguf" }}
+            }}
+        }}"#,
+            "a".repeat(64),
+            "b".repeat(64),
+        )
+    }
+
+    #[test]
+    fn cli_custom_register_list_unregister_round_trip() {
+        // V2 skeleton: register (remote, zero download) → the model joins
+        // `model list` after the builtin rows → unregister removes it.
+        let cache =
+            std::env::temp_dir().join(format!("ocrx-custom-roundtrip-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&cache);
+        let fixture_dir = cache.join("fixtures");
+        std::fs::create_dir_all(&fixture_dir).unwrap();
+        let manifest_path = fixture_dir.join("round-ft.json");
+        std::fs::write(&manifest_path, custom_model_fixture("round-ft")).unwrap();
+        // check: pass + zero side effects.
+        let output = run_cli_with_cache(
+            &["model", "check", manifest_path.to_str().unwrap()],
+            &cache,
+        );
+        assert!(output.status.success(), "check pass");
+        assert!(
+            String::from_utf8(output.stdout).unwrap().contains('✓'),
+            "text face shows the table"
+        );
+        assert!(
+            !cache.join("ocrx").join("registry").exists(),
+            "zero writes"
+        );
+        // register: summary + entry.
+        let output = run_cli_with_cache(
+            &["model", "register", manifest_path.to_str().unwrap()],
+            &cache,
+        );
+        assert!(output.status.success(), "register");
+        let stdout = String::from_utf8(output.stdout).unwrap();
+        assert!(stdout.contains("registering round-ft (adapter=ovisocr2)"));
+        assert!(stdout.contains("source=remote"));
+        assert!(stdout.contains("loadability is NOT checked"));
+        // list appends the custom row after the builtin rows (D-11).
+        let output = run_cli_with_cache(&["model", "list"], &cache);
+        let stdout = String::from_utf8(output.stdout).unwrap();
+        assert_eq!(
+            stdout,
+            "model=ovisocr2\nmodel=ovisocr3\nmodel=round-ft\n",
+            "custom row appends: {stdout}"
+        );
+        // Idempotent re-register is a success.
+        let output = run_cli_with_cache(
+            &["model", "register", manifest_path.to_str().unwrap()],
+            &cache,
+        );
+        assert!(output.status.success());
+        assert!(
+            String::from_utf8(output.stdout)
+                .unwrap()
+                .contains("already registered")
+        );
+        // unregister + list back to builtin-only.
+        let output = run_cli_with_cache(&["model", "unregister", "round-ft"], &cache);
+        assert!(output.status.success());
+        let output = run_cli_with_cache(&["model", "list"], &cache);
+        assert_eq!(
+            String::from_utf8(output.stdout).unwrap(),
+            "model=ovisocr2\nmodel=ovisocr3\n"
+        );
+        let _ = std::fs::remove_dir_all(&cache);
+    }
+
+    #[test]
+    fn cli_custom_register_rejection_faces_carry_kind_and_zero_state() {
+        // V3: the B-01/B-07 faces + --report json machine object.
+        let cache =
+            std::env::temp_dir().join(format!("ocrx-custom-reject-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&cache);
+        let fixture_dir = cache.join("fixtures");
+        std::fs::create_dir_all(&fixture_dir).unwrap();
+        let bad_adapter = custom_model_fixture("bad-ft")
+            .replace("\"adapter\": \"ovisocr2\"", "\"adapter\": \"qwen3-vl\"");
+        let path = fixture_dir.join("bad.json");
+        std::fs::write(&path, bad_adapter).unwrap();
+        let output = run_cli_with_cache(&["model", "check", path.to_str().unwrap()], &cache);
+        assert_eq!(output.status.code(), Some(4));
+        assert!(String::from_utf8(output.stdout).unwrap().contains('✗'));
+        // register refusal: kind + fix annotations on stderr, zero state.
+        let output = run_cli_with_cache(
+            &["model", "register", path.to_str().unwrap()],
+            &cache,
+        );
+        assert_eq!(output.status.code(), Some(4));
+        let stderr = String::from_utf8(output.stderr).unwrap();
+        assert!(stderr.contains("kind=incompatible_binding"), "{stderr}");
+        assert!(stderr.contains("fix  :"), "three-part face");
+        // --report json face: the schema-v1 failure object on stdout.
+        let output = run_cli_with_cache(
+            &["model", "register", path.to_str().unwrap(), "--report", "json"],
+            &cache,
+        );
+        assert_eq!(output.status.code(), Some(4));
+        let stdout = String::from_utf8(output.stdout).unwrap();
+        assert!(stdout.contains("\"kind\":\"incompatible_binding\""), "{stdout}");
+        assert!(stdout.contains("\"code\":4"));
+        // id conflict with the builtin catalog (B-07).
+        let builtin_id = custom_model_fixture("ovisocr2");
+        let path = fixture_dir.join("builtin.json");
+        std::fs::write(&path, builtin_id).unwrap();
+        let output = run_cli_with_cache(&["model", "register", path.to_str().unwrap()], &cache);
+        assert_eq!(output.status.code(), Some(4));
+        assert!(
+            String::from_utf8(output.stderr)
+                .unwrap()
+                .contains("kind=model_id_conflict")
+        );
+        let _ = std::fs::remove_dir_all(&cache);
+    }
+
+    #[test]
+    fn cli_custom_local_register_pins_and_copies_in_one_transaction() {
+        // Path B (§7.0): --assets registers + TOFU pins + copies in ONE
+        // transaction, zero network.
+        let cache =
+            std::env::temp_dir().join(format!("ocrx-custom-local-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&cache);
+        let assets_dir = cache.join("gguf");
+        std::fs::create_dir_all(&assets_dir).unwrap();
+        std::fs::write(assets_dir.join("mmproj-F16.gguf"), b"mmproj-bytes-12").unwrap();
+        std::fs::write(assets_dir.join("ft-Q5.gguf"), b"model-bytes!").unwrap();
+        let manifest = r#"{
+            "schema_version": 1,
+            "model": "local-ft",
+            "display_name": "Local CLI Fixture",
+            "family": "Ovis",
+            "adapter": "ovisocr2",
+            "license_id": "apache-2.0",
+            "provenance": { "provider": "self", "url": "" },
+            "projector": { "file": "mmproj-F16.gguf" },
+            "profiles": { "balanced": { "file": "ft-Q5.gguf", "quantization": "Q5_K_M" } }
+        }"#;
+        let path = cache.join("local.json");
+        std::fs::write(&path, manifest).unwrap();
+        let output = run_cli_with_cache(
+            &[
+                "model",
+                "register",
+                path.to_str().unwrap(),
+                "--assets",
+                assets_dir.to_str().unwrap(),
+            ],
+            &cache,
+        );
+        assert!(output.status.success(), "local register");
+        let stdout = String::from_utf8(output.stdout).unwrap();
+        assert!(stdout.contains("pinned sha256") && stdout.contains("(from file)"));
+        assert!(stdout.contains("source=local"));
+        assert!(stdout.contains("hashes are now pinned"));
+        // The B-14 face: both files copied into the revision layout.
+        let registry = ocrx_models::custom::registry::CustomRegistry::new(&cache);
+        let entry = registry.get("local-ft").unwrap();
+        let revision_dir = cache
+            .join("ocrx")
+            .join("models")
+            .join("local-ft")
+            .join(&entry.revision);
+        assert!(revision_dir.join("mmproj-F16.gguf").is_file());
+        assert!(revision_dir.join("balanced").join("ft-Q5.gguf").is_file());
+        // TOFU: the entry pins the COMPUTED hash (the sha256 of the exact
+        // source bytes) — never a placeholder.
+        assert_eq!(
+            entry.effective_manifest.projector.sha256.as_deref(),
+            Some(ocrx_models::custom::test_sha256(b"mmproj-bytes-12").as_str())
+        );
+        let _ = std::fs::remove_dir_all(&cache);
+    }
+
     #[test]
     fn cli_model_info_default_and_selector_golden() {
         let cache = std::env::temp_dir().join(format!("ocrx-model-info-{}", std::process::id()));
@@ -5591,6 +5877,9 @@ model=ovisocr3
                 offline: false,
                 non_interactive: false,
                 report_json: false,
+                manifest: None,
+                assets: None,
+                force: false,
             })
         );
         assert_eq!(
