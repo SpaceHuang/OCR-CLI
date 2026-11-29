@@ -1,7 +1,7 @@
 {
   "name": "@ocrx/dsh",
-  "version": "0.1.0",
-  "description": "OvisOCR (ocrx) tools for DeepSeek Harness: offline PDF→Markdown scanning, diagnostics, model queries and a consent-gated model installer.",
+  "version": "0.2.0",
+  "description": "OvisOCR (ocrx) tools for DeepSeek Harness: offline PDF\u2192Markdown scanning, diagnostics, model queries and a consent-gated model installer.",
   "license": "SEE LICENSE IN LICENSE",
   "keywords": [
     "dsh-plugin",
@@ -44,8 +44,8 @@
     }
   },
   "optionalDependencies": {
-    "@ocrx/ocrx-win32-x64": "0.1.0",
-    "@ocrx/ocrx-darwin-arm64": "0.1.0"
+    "@ocrx/ocrx-win32-x64": "0.2.0",
+    "@ocrx/ocrx-darwin-arm64": "0.2.0"
   },
   "peerDependencies": {
     "@deepseek-ai/dsh": "*"

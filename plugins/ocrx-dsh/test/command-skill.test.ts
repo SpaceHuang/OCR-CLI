@@ -23,7 +23,7 @@ test('/ocrx prints the status overview with source, switches and trust model', a
   const command = createOcrxCommand(env());
   const result = await command.handler({ rawInput: '' });
   assert.equal(result.kind, 'success');
-  assert.match(result.text, /@ocrx\/dsh v0\.1\.0/);
+  assert.match(result.text, /@ocrx\/dsh v\d+\.\d+\.\d+/);
   assert.match(result.text, /source: config/);
   assert.match(result.text, /scan, doctor, model, model_install/);
   assert.match(result.text, /full user file permissions/, '信任模型声明（§11.1.2）');

@@ -5,12 +5,11 @@
 // ONLY: installed_profiles covers exactly one resolved model and does not
 // see custom cache overrides — never pre-gate ocrx_scan with it.
 import { locateBinary } from '../binary.js';
+import { pluginVersion } from '../version.js';
 import { LIMITS, runBinary } from '../run.js';
 import { defineTool, textResult, type ToolDefinition } from '../toolkit.js';
 import { resolveRunFace, runEnv } from '../exec-face.js';
 import type { ToolEnv } from './scan-env.js';
-
-const PLUGIN_VERSION = '0.1.0';
 
 export function createDoctorTool(env: ToolEnv): ToolDefinition {
   return defineTool({
@@ -81,7 +80,7 @@ export function createDoctorTool(env: ToolEnv): ToolDefinition {
         doctor,
         plugin: {
           name: '@ocrx/dsh',
-          version: PLUGIN_VERSION,
+          version: pluginVersion(),
           binary_path: location?.path ?? null,
           binary_source: location?.source ?? null,
           bundled_version: locateBinary(env.config.command).bundledVersion,

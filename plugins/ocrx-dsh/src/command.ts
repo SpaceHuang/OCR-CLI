@@ -3,6 +3,7 @@
 // intentionally offers NO model-install action — installation always
 // happens in a conversation turn via ocrx_model_install (consent gate).
 import { locateBinary } from './binary.js';
+import { pluginVersion } from './version.js';
 import { LIMITS, runBinary } from './run.js';
 import { resolveRunFace, runEnv } from './exec-face.js';
 import type { ToolEnv } from './tools/scan-env.js';
@@ -19,7 +20,6 @@ export interface CommandDefinition {
   }): Promise<{ kind: 'success' | 'error'; text: string }> | { kind: 'success' | 'error'; text: string };
 }
 
-const PLUGIN_VERSION = '0.1.0';
 const TRUST_MODEL =
   'Trust model: ocrx tools run with your full user file permissions (no harness sandbox); ' +
   'they can write any output directory and read any input path. Trusting these tools equals ' +
@@ -40,7 +40,7 @@ export function createOcrxCommand(env: ToolEnv): CommandDefinition {
       const { location, bundledVersion } = locateBinary(env.config.command);
       const lines = [
         'OvisOCR (ocrx) — offline PDF → Markdown for this harness.',
-        `Plugin: @ocrx/dsh v${PLUGIN_VERSION} (tools: ${toolSwitchSummary(env)}).`,
+        `Plugin: @ocrx/dsh v${pluginVersion()} (tools: ${toolSwitchSummary(env)}).`,
         `Binary: ${location ? `${location.path} (source: ${location.source})` : 'NOT FOUND — reinstall the plugin or set the ocrx command config'}`,
         bundledVersion ? `Bundled platform package: v${bundledVersion}.` : 'Bundled platform package: not resolvable (PATH/config binary in use).',
         'ocrx CLI version: run "/ocrx doctor" (requires the C3 version face).',
