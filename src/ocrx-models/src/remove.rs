@@ -16,6 +16,58 @@ use crate::cache::asset_cache_path;
 use crate::catalog::ModelCatalogV2;
 use crate::verify::is_installed;
 
+/// Catalog seam for removal: builtin-only (`ModelCatalogV2`) and layered
+/// (builtin ⊕ user registry) implementations both feed the same semantics.
+pub trait ModelResolver {
+    /// Resolves the model's declared profiles.
+    ///
+    /// # Errors
+    ///
+    /// Unsupported-model categories.
+    fn profiles(&self, model: &ModelId) -> Result<Vec<ProfileId>, InferenceError>;
+
+    /// Resolves one profile's manifest.
+    ///
+    /// # Errors
+    ///
+    /// Unsupported model/profile categories.
+    fn manifest(&self, model: &ModelId, profile: &ProfileId)
+    -> Result<ModelManifest, InferenceError>;
+}
+
+impl ModelResolver for ModelCatalogV2 {
+    fn profiles(&self, model: &ModelId) -> Result<Vec<ProfileId>, InferenceError> {
+        ModelCatalogV2::profiles(self, model)
+    }
+
+    fn manifest(
+        &self,
+        model: &ModelId,
+        profile: &ProfileId,
+    ) -> Result<ModelManifest, InferenceError> {
+        ModelCatalogV2::manifest(self, model, profile)
+    }
+}
+
+/// Layered resolver: builtin catalog ⊕ the cache-root user registry.
+pub struct LayeredResolver<'a> {
+    pub cache_root: &'a Path,
+}
+
+impl ModelResolver for LayeredResolver<'_> {
+    fn profiles(&self, model: &ModelId) -> Result<Vec<ProfileId>, InferenceError> {
+        crate::catalog::layered_profiles(self.cache_root, model)
+    }
+
+    fn manifest(
+        &self,
+        model: &ModelId,
+        profile: &ProfileId,
+    ) -> Result<ModelManifest, InferenceError> {
+        crate::catalog::layered_manifest(self.cache_root, model, profile)
+    }
+}
+
 /// Installed-state predicate (the real check is `verify::is_installed`
 /// bound to the removal's cache root; tests inject a cheap fake so
 /// shared-asset semantics stay offline).
@@ -28,19 +80,19 @@ pub type InstalledPredicate<'a> = &'a dyn Fn(&ModelManifest) -> Result<bool, Inf
 /// Returns [`InferenceError::UnsupportedProfile`] for profiles outside the
 /// catalog and cache-layout errors while resolving paths.
 pub fn remove_profile(
-    catalog: &ModelCatalogV2,
     cache_root: &Path,
     model: &ModelId,
     profile: &ProfileId,
 ) -> Result<RemoveReport, InferenceError> {
     let installed: InstalledPredicate<'_> =
         &|manifest: &ModelManifest| installed_at(cache_root, manifest);
-    remove_profile_with(catalog, cache_root, model, profile, installed)
+    let resolver = LayeredResolver { cache_root };
+    remove_profile_with(&resolver, cache_root, model, profile, installed)
 }
 
 /// Testable core: same semantics with an injectable installed predicate.
 pub fn remove_profile_with(
-    catalog: &ModelCatalogV2,
+    catalog: &dyn ModelResolver,
     cache_root: &Path,
     model: &ModelId,
     profile: &ProfileId,
@@ -120,7 +172,7 @@ fn installed_at(cache_root: &Path, manifest: &ModelManifest) -> Result<bool, Inf
 /// Whether any *other* profile of the same revision still uses the shared
 /// asset (checked by that profile's real install state).
 fn shared_asset_still_used(
-    catalog: &ModelCatalogV2,
+    catalog: &dyn ModelResolver,
     model: &ModelId,
     profile: &ProfileId,
     manifest: &ModelManifest,
@@ -252,7 +304,7 @@ mod tests {
         let catalog = ModelCatalogV2::builtin();
         let model = ModelId::new("ovisocr2").unwrap();
         assert!(matches!(
-            remove_profile(&catalog, &root, &model, &ProfileId::new("draft").unwrap()),
+            remove_profile(&root, &model, &ProfileId::new("draft").unwrap()),
             Err(InferenceError::UnsupportedProfile(_))
         ));
         let _ = std::fs::remove_dir_all(&root);

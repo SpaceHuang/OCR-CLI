@@ -106,14 +106,14 @@ impl InferenceService for InferenceServiceImpl {
         // 1. Resolve the catalog (auto → concrete profile via the frozen
         // memory rule, shared with static_identity).
         let snapshot = self.devices.snapshot();
-        let profile = self.manager.catalog().resolve_profile(
+        let profile = self.manager.resolve_profile(
             &request.model,
             &request.requested_profile,
             snapshot.memory_gb,
         )?;
         // 2. Manifest + binding verification (registry-backed, same port
         // semantics as `model verify`).
-        let manifest = self.manager.catalog().manifest(&request.model, &profile)?;
+        let manifest = self.manager.manifest(&request.model, &profile)?;
         binding::check_binding(
             &manifest,
             &registry::runtime_identity(),
@@ -257,9 +257,8 @@ impl InferenceService for InferenceServiceImpl {
         let snapshot = self.devices.snapshot();
         let profile =
             self.manager
-                .catalog()
                 .resolve_profile(model, requested_profile, snapshot.memory_gb)?;
-        let manifest = self.manager.catalog().manifest(model, &profile)?;
+        let manifest = self.manager.manifest(model, &profile)?;
         Ok(StaticInferenceIdentity {
             model: Self::model_identity(model, &manifest)?,
             runtime: registry::runtime_identity(),

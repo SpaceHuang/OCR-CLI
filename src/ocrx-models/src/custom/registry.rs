@@ -228,6 +228,89 @@ fn registry_io(path: &Path, error: std::io::Error) -> RegistrationError {
     )
 }
 
+/// Builds a well-formed registry entry for tests across the crate (the
+/// manager layering tests register synthetic models through the real
+/// store).
+#[cfg(test)]
+pub(crate) mod test_support {
+    use super::*;
+
+    /// A synthetic remote-mode entry with tiny pinned assets per profile.
+    ///
+    /// # Panics
+    ///
+    /// Never for test vocabulary inputs: ids/profiles are checked literals.
+    pub fn entry(
+        model: &str,
+        adapter: &str,
+        profiles: &[(&str, &str)],
+        local_dir: Option<&str>,
+    ) -> RegistryEntry {
+        let mut profiles_json = String::new();
+        for (index, (name, quant)) in profiles.iter().enumerate() {
+            if index > 0 {
+                profiles_json.push(',');
+            }
+            let pin = if local_dir.is_some() {
+                format!(
+                    r#""file": "{model}-{name}.gguf", "sha256": "{}", "size_bytes": {}"#,
+                    hash_for(&format!("{model}-{name}")),
+                    11 + index
+                )
+            } else {
+                format!(
+                    r#""file": "{model}-{name}.gguf", "sha256": "{}", "size_bytes": {}, "source_url": "https://e.invalid/{model}-{name}.gguf""#,
+                    hash_for(&format!("{model}-{name}")),
+                    11 + index
+                )
+            };
+            profiles_json.push_str(&format!(r#""{name}": {{ {pin}, "quantization": "{quant}" }}"#));
+        }
+        let provenance_url = if local_dir.is_some() { "" } else { "https://e.invalid" };
+        let projector_pin = if local_dir.is_some() {
+            format!(
+                r#""file": "{model}-mmproj.gguf", "sha256": "{}", "size_bytes": 12"#,
+                hash_for(&format!("{model}-mmproj"))
+            )
+        } else {
+            format!(
+                r#""file": "{model}-mmproj.gguf", "sha256": "{}", "size_bytes": 12, "source_url": "https://e.invalid/{model}-mmproj.gguf""#,
+                hash_for(&format!("{model}-mmproj"))
+            )
+        };
+        let json = format!(
+            r#"{{
+            "schema_version": 1,
+            "model": "{model}",
+            "display_name": "{model} display",
+            "family": "Ovis",
+            "adapter": "{adapter}",
+            "license_id": "apache-2.0",
+            "provenance": {{ "provider": "fixture", "url": "{provenance_url}" }},
+            "projector": {{ {projector_pin} }},
+            "profiles": {{ {profiles_json} }}
+        }}"#
+        );
+        let manifest = UserManifest::parse(json.as_bytes()).expect("test fixture is valid");
+        let (revision, full) = derive_revision(&manifest).expect("fixture derives");
+        RegistryEntry {
+            schema_version: RegistryEntry::SCHEMA_VERSION,
+            model: manifest.model.clone(),
+            registered_at_epoch_ms: 1_700_000_000_000,
+            source_manifest_path: "fixture.json".to_owned(),
+            source_mode: if local_dir.is_some() { "local" } else { "remote" }.to_owned(),
+            source_assets_dir: local_dir.map(str::to_owned),
+            effective_manifest: manifest,
+            effective_manifest_sha256: full,
+            revision,
+        }
+    }
+
+    fn hash_for(seed: &str) -> String {
+        ocrx_primitives::sha256(seed.as_bytes())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

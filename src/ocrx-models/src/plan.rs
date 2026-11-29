@@ -66,19 +66,20 @@ impl InstallPlan {
     /// Unknown model, memory below the profile floor, or cache-layout
     /// rejection.
     pub fn resolve(request: PlanRequest<'_>) -> Result<Self, InferenceError> {
-        let catalog = ModelCatalogV2::builtin();
+        // Layered (custom-ocr-model requirement §10.1): builtin catalog ⊕
+        // user registry. Custom `auto` rides the fixed-vocabulary order
+        // (D-20), builtin keeps the frozen memory ladder.
         let profile = match request.profile {
             Some(explicit) => explicit.clone(),
-            None => {
-                let profiles = catalog.profiles(request.model)?;
-                let names: Vec<&str> = profiles
-                    .iter()
-                    .map(ocrx_inference_api::ProfileId::as_str)
-                    .collect();
-                recommend_profile(&names, request.memory_gb)?
-            }
+            None => crate::catalog::layered_resolve_profile(
+                request.cache_root,
+                request.model,
+                "auto",
+                request.memory_gb,
+            )?,
         };
-        let manifest = catalog.manifest(request.model, &profile)?;
+        let manifest =
+            crate::catalog::layered_manifest(request.cache_root, request.model, &profile)?;
         let mut assets = Vec::new();
         let mut size_bytes = 0_u64;
         for asset in &manifest.assets {

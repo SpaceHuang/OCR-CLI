@@ -89,6 +89,62 @@ impl ModelManagerImpl {
         &self.cache_root
     }
 
+    /// The on-disk custom registry for THIS cache root (register/check/
+    /// unregister faces, §7.1).
+    #[must_use]
+    pub fn registry(&self) -> custom::registry::CustomRegistry {
+        custom::registry::CustomRegistry::new(&self.cache_root)
+    }
+
+    /// Whether `model` resolves from the user registry (custom) rather than
+    /// the builtin catalog.
+    #[must_use]
+    pub fn is_custom(&self, model: &ocrx_inference_api::ModelId) -> bool {
+        !catalog::is_builtin(model) && self.registry().get(model.as_str()).is_some()
+    }
+
+    /// Layered profile resolution: builtin catalog ⊕ user registry (§10.1).
+    ///
+    /// # Errors
+    ///
+    /// [`UnsupportedModel`] for ids in neither layer;
+    /// [`UnsupportedProfile`] for undeclared profiles and the memory floor.
+    pub fn profiles(
+        &self,
+        model: &ocrx_inference_api::ModelId,
+    ) -> Result<Vec<ocrx_inference_api::ProfileId>, ocrx_inference_api::InferenceError> {
+        catalog::layered_profiles(&self.cache_root, model)
+    }
+
+    /// Layered manifest resolution: builtin catalog ⊕ user registry.
+    ///
+    /// # Errors
+    ///
+    /// Unsupported model/profile categories from the layered catalog.
+    pub fn manifest(
+        &self,
+        model: &ocrx_inference_api::ModelId,
+        profile: &ocrx_inference_api::ProfileId,
+    ) -> Result<ocrx_inference_api::ModelManifest, ocrx_inference_api::InferenceError> {
+        catalog::layered_manifest(&self.cache_root, model, profile)
+    }
+
+    /// Layered profile selection (`auto` → builtin memory ladder or custom
+    /// fixed-vocabulary first-declared, D-20; explicit profiles validated
+    /// against the model's own layer).
+    ///
+    /// # Errors
+    ///
+    /// Unsupported model/profile categories; the frozen 6 GiB floor.
+    pub fn resolve_profile(
+        &self,
+        model: &ocrx_inference_api::ModelId,
+        requested: &str,
+        memory_gb: u64,
+    ) -> Result<ocrx_inference_api::ProfileId, ocrx_inference_api::InferenceError> {
+        catalog::layered_resolve_profile(&self.cache_root, model, requested, memory_gb)
+    }
+
     /// Content-only verification (no binding port): used by prepare's
     /// asset-readiness step before deciding to install.
     ///
@@ -115,14 +171,6 @@ impl ModelManagerImpl {
         ocrx_inference_api::InferenceError,
     > {
         cache::manifest_asset_paths(&self.cache_root, manifest)
-    }
-
-    fn manifest(
-        &self,
-        model: &ocrx_inference_api::ModelId,
-        profile: &ocrx_inference_api::ProfileId,
-    ) -> Result<ocrx_inference_api::ModelManifest, ocrx_inference_api::InferenceError> {
-        self.catalog.manifest(model, profile)
     }
 
     /// C2 face (plan D-5/D-7): install with the full run report. The observer
@@ -202,6 +250,45 @@ impl ocrx_inference_api::ModelManager for ModelManagerImpl {
                 profiles,
             });
         }
+        // D-11: custom rows are APPENDED after the builtin declaration
+        // order; the builtin face stays byte-identical when the registry
+        // is empty.
+        for entry in self.registry().list() {
+            let model = match ocrx_inference_api::ModelId::new(&entry.model) {
+                Ok(model) => model,
+                // Corrupt entries degrade upstream; list_with_warnings
+                // already filtered malformed files, so this is defensive.
+                Err(_) => continue,
+            };
+            let mut profiles = Vec::new();
+            let mut first_manifest = None;
+            for profile in self.profiles(&model).unwrap_or_default() {
+                let Ok(manifest) = self.manifest(&model, &profile) else {
+                    continue;
+                };
+                let installed = verify::is_installed(&self.cache_root, &manifest)?;
+                let quantization = manifest.quantization.clone();
+                first_manifest.get_or_insert(manifest);
+                profiles.push(ocrx_inference_api::ProfileSummary {
+                    profile,
+                    quantization,
+                    installed,
+                });
+            }
+            let Some(first) = first_manifest else {
+                continue;
+            };
+            summaries.push(ocrx_inference_api::ModelSummary {
+                model,
+                display: ocrx_inference_api::ModelDisplayMeta {
+                    display_name: first.display_name,
+                    family: first.family,
+                    quantization: first.quantization,
+                },
+                revision: first.source_revision,
+                profiles,
+            });
+        }
         Ok(summaries)
     }
 
@@ -211,7 +298,7 @@ impl ocrx_inference_api::ModelManager for ModelManagerImpl {
     ) -> Result<ocrx_inference_api::ModelDetail, ocrx_inference_api::InferenceError> {
         let mut profiles = Vec::new();
         let mut bindings = None;
-        for profile in self.catalog.profiles(model)? {
+        for profile in self.profiles(model)? {
             let manifest = self.manifest(model, &profile)?;
             let installed = verify::is_installed(&self.cache_root, &manifest)?;
             bindings.get_or_insert((
@@ -230,8 +317,8 @@ impl ocrx_inference_api::ModelManager for ModelManagerImpl {
         })?;
         // D-7: display metadata from the declaration-order first available
         // profile (not a fixed `compact` — missing-compact sets stay valid).
+        // Layered (D-11): custom models resolve through the registry.
         let first_profile = self
-            .catalog
             .profiles(model)?
             .first()
             .cloned()
@@ -267,12 +354,18 @@ impl ocrx_inference_api::ModelManager for ModelManagerImpl {
         model: &ocrx_inference_api::ModelId,
         resources: &ocrx_inference_api::ResourceSnapshot,
     ) -> Result<ocrx_inference_api::ProfileRecommendation, ocrx_inference_api::InferenceError> {
-        let profile_ids = self.catalog.profiles(model)?;
-        let names: Vec<&str> = profile_ids
-            .iter()
-            .map(ocrx_inference_api::ProfileId::as_str)
-            .collect();
-        let profile = recommend::recommend_profile(&names, resources.memory_gb)?;
+        // Custom models NEVER ride the memory ladder (D-20): auto = first
+        // declared entry of the fixed vocabulary, floor error unchanged.
+        let profile = if self.is_custom(model) {
+            self.resolve_profile(model, "auto", resources.memory_gb)?
+        } else {
+            let profile_ids = self.catalog.profiles(model)?;
+            let names: Vec<&str> = profile_ids
+                .iter()
+                .map(ocrx_inference_api::ProfileId::as_str)
+                .collect();
+            recommend::recommend_profile(&names, resources.memory_gb)?
+        };
         Ok(ocrx_inference_api::ProfileRecommendation {
             // The recommend face is per-model by contract (an explicit
             // --model never crosses models here); the implicit-default
@@ -348,7 +441,7 @@ impl ocrx_inference_api::ModelManager for ModelManagerImpl {
         model: &ocrx_inference_api::ModelId,
         profile: &ocrx_inference_api::ProfileId,
     ) -> Result<ocrx_inference_api::RemoveReport, ocrx_inference_api::InferenceError> {
-        remove::remove_profile(&self.catalog, &self.cache_root, model, profile)
+        remove::remove_profile(&self.cache_root, model, profile)
     }
 }
 
@@ -497,5 +590,149 @@ mod tests {
             assert_eq!(recommendation.profile.as_str(), "quality");
         }
         let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// Registers one synthetic custom model into a temp cache root.
+    fn register_custom(
+        root: &std::path::Path,
+        model: &str,
+        adapter: &str,
+        profiles: &[(&str, &str)],
+    ) -> custom::registry::RegistryEntry {
+        let entry =
+            custom::registry::test_support::entry(model, adapter, profiles, None);
+        custom::registry::CustomRegistry::new(root)
+            .write(&entry)
+            .expect("registry write");
+        entry
+    }
+
+    fn manager_at(root: &std::path::Path) -> ModelManagerImpl {
+        ModelManagerImpl::new(
+            root.to_path_buf(),
+            Box::new(AcceptAllVerifier),
+            Box::new(crate::transport::FakeTransport::new()),
+            None,
+        )
+    }
+
+    #[test]
+    fn custom_models_join_the_catalog_after_the_builtins() {
+        // §7.4/D-11: the layered directory is builtin ⊕ custom — custom
+        // rows are APPENDED after the builtin declaration order.
+        let root =
+            std::env::temp_dir().join(format!("ocrx-manager-layer-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let entry = register_custom(
+            &root,
+            "layered-ft",
+            "ovisocr2",
+            &[("compact", "Q4_K_M"), ("balanced", "Q5_K_M")],
+        );
+        let manager = manager_at(&root);
+        let summaries = manager.list().unwrap();
+        assert_eq!(summaries.len(), 3, "builtin two + one custom");
+        assert_eq!(summaries[2].model.as_str(), "layered-ft");
+        assert_eq!(summaries[2].revision, entry.revision);
+        assert_eq!(
+            summaries[2]
+                .profiles
+                .iter()
+                .map(|profile| profile.profile.as_str())
+                .collect::<Vec<_>>(),
+            ["compact", "balanced"],
+            "custom profiles ride the fixed vocabulary order (D-20)"
+        );
+        // info resolves the custom model with its own adapter binding.
+        let model = ocrx_inference_api::ModelId::new("layered-ft").unwrap();
+        let detail = manager.info(&model).unwrap();
+        assert_eq!(detail.adapter.adapter.as_str(), "ovisocr2");
+        assert_eq!(detail.runtime.wrapper_version, "0.1.161");
+        assert_eq!(detail.license_id, "apache-2.0");
+        // install_plan + verify resolve the expanded manifests.
+        let plan = manager
+            .install_plan(
+                &model,
+                &ocrx_inference_api::ProfileId::new("compact").unwrap(),
+            )
+            .unwrap();
+        assert_eq!(plan.items.len(), 2);
+        assert!(plan.items.iter().all(|item| !item.url.is_empty()));
+        assert!(manager.verify(&model, &ocrx_inference_api::ProfileId::new("balanced").unwrap()).is_err(), "assets not installed: content check fails");
+        // Unknown profiles of KNOWN custom models are profile errors.
+        assert!(matches!(
+            manager.verify(&model, &ocrx_inference_api::ProfileId::new("quality").unwrap()),
+            Err(ocrx_inference_api::InferenceError::UnsupportedProfile(_))
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn custom_auto_resolution_is_the_fixed_vocabulary_order_with_the_memory_floor() {
+        // §7.4/D-20: custom `auto` = first DECLARED entry of the fixed
+        // vocabulary (never the memory ladder, never the JSON order); the
+        // <6 GiB floor error is unchanged.
+        let root =
+            std::env::temp_dir().join(format!("ocrx-manager-auto-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        register_custom(
+            &root,
+            "auto-ft",
+            "ovisocr3",
+            &[("quality", "Q8_0"), ("compact", "Q4_K_M")],
+        );
+        let manager = manager_at(&root);
+        let model = ocrx_inference_api::ModelId::new("auto-ft").unwrap();
+        // Vocabulary order first declared: compact (quality is second).
+        assert_eq!(
+            manager
+                .resolve_profile(&model, "auto", 64)
+                .unwrap()
+                .as_str(),
+            "compact"
+        );
+        // The 6 GiB floor error is frozen for custom models too.
+        assert!(matches!(
+            manager.resolve_profile(&model, "auto", 4),
+            Err(ocrx_inference_api::InferenceError::UnsupportedProfile(detail))
+                if detail.contains("6 GiB")
+        ));
+        // Explicit declared profile passes; foreign ones fail.
+        assert_eq!(
+            manager
+                .resolve_profile(&model, "quality", 8)
+                .unwrap()
+                .as_str(),
+            "quality"
+        );
+        assert!(matches!(
+            manager.resolve_profile(&model, "reference", 8),
+            Err(ocrx_inference_api::InferenceError::UnsupportedProfile(_))
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn empty_registry_keeps_every_builtin_face_unchanged() {
+        // G2/V1: with zero registered custom models the manager behaves
+        // exactly like the builtin-only catalog.
+        let root =
+            std::env::temp_dir().join(format!("ocrx-manager-empty-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let manager = manager_at(&root);
+        assert_eq!(manager.list().unwrap().len(), 2);
+        assert!(manager
+            .resolve_profile(
+                &ocrx_inference_api::ModelId::new("ovisocr2").unwrap(),
+                "auto",
+                16
+            )
+            .is_ok());
+        assert!(
+            manager
+                .info(&ocrx_inference_api::ModelId::new("ghost").unwrap())
+                .is_err()
+        );
+        let _ = std::fs::remove_dir_all(&root);
     }
 }
