@@ -5,7 +5,9 @@
 ## 0. 仓外前置确认（阶段 8.5 清单，全部打勾才进步骤 1）
 
 - [ ] D-1 命名已结案：`@ocrx/dsh` + `@ocrx/ocrx-win32-x64` + `@ocrx/ocrx-darwin-arm64`（2026-11-26 结案，`@ocrx` org 已创建并验证）。
-- [ ] npm 账号：邮箱已验证、2FA 已开启。
+- [ ] npm 账号：邮箱已验证、2FA 已开启，**2FA 档位必须为 "Authorization only"**——
+      "Authorization and writes" 档位下 token 发布同样要求 OTP（EOTP），CI 无法输入；
+      若首跑 publish 报 EOTP，先到 npm → Account → 2FA 改档位再重跑作业。
 - [ ] **Granular Access Token**：仅授权三个目标包的 publish（不用全权限 classic token），已设到期时间与轮换节奏（granular token 的 publish 不需要 OTP，CI 不被 2FA 阻断）。
 - [ ] GitHub 仓库：已创建 environment `npm`（required reviewers 作为手动门），`NPM_TOKEN` secret 挂在该 environment（最小权限，不挂 repo 级）。
 - [ ] dist-tag 策略确认：三包均发 `latest`（平台包只被精确版本消费，`latest` 仅保证 npm 页面正常）。
