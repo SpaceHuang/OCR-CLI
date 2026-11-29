@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "model": "my-local-finetune",
+  "display_name": "My Local Finetune (offline import)",
+  "family": "Ovis",
+  "adapter": "ovisocr3",
+  "license_id": "apache-2.0",
+  "provenance": {
+    "provider": "self-converted",
+    "url": ""
+  },
+  "projector": {
+    "file": "mmproj-F16.gguf"
+  },
+  "profiles": {
+    "balanced": {
+      "file": "finetune-Q5_K_M.gguf",
+      "quantization": "Q5_K_M"
+    },
+    "quality": {
+      "file": "finetune-Q8_0.gguf",
+      "quantization": "Q8_0"
+    }
+  }
+}
