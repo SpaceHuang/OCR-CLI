@@ -104,7 +104,7 @@ test('doctor: parses the JSON report and attaches plugin-view fields', async () 
   };
   assert.equal(result.ok, true);
   assert.equal(result.doctor.schema_version, 2);
-  assert.equal(result.plugin.version, '0.1.0');
+  assert.match(result.plugin.version, /^\d+\.\d+\.\d+$/, 'plugin version must not be hardcoded (drift-free)');
   assert.equal(result.plugin.binary_source, 'config');
   assert.equal(result.cli_version, '0.2.0');
   assert.match(result.text, /C:\/cache/);

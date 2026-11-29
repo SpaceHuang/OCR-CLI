@@ -89,7 +89,8 @@ Notes:
 
 | Plugin | ocrx (bundled CLI) | `engines.dsh` |
 | --- | --- | --- |
-| 0.1.0 | 0.1.0 (workspace version; >= 0.2.0 recommended for exact install sizes) | `>=0.2.2-rc.5 <0.2.3-0` |
+| 0.2.0 | 0.2.0 | `>=0.2.2-rc.5 <0.2.3-0` |
+| 0.1.0 (pre-release, never published to npm) | 0.1.0 | same window |
 
 `engines.dsh` is frozen to the CI-verified window; widening it ships with a plugin
 release after that dsh version enters the CI matrix. Older ocrx binaries (pre-0.2.0)
