@@ -7,6 +7,7 @@
 pub mod builtin;
 pub mod cache;
 pub mod catalog;
+pub mod custom;
 pub mod install;
 pub mod layout;
 pub mod plan;
