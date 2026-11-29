@@ -5382,6 +5382,62 @@ model=ovisocr3
     }
 
     #[test]
+    fn cli_custom_recommend_plan_json_carries_the_additive_faces() {
+        // V9 subprocess golden: the plan JSON for a REMOTE custom model
+        // carries origin/license_id/provenance_url + per-asset
+        // {kind:"https"} + sha256; the builtin plan face stays key-frozen.
+        let cache =
+            std::env::temp_dir().join(format!("ocrx-plan-json-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&cache);
+        let fixture_dir = cache.join("fixtures");
+        std::fs::create_dir_all(&fixture_dir).unwrap();
+        let path = fixture_dir.join("plan-ft.json");
+        std::fs::write(&path, custom_model_fixture("plan-ft")).unwrap();
+        let output = run_cli_with_cache(
+            &["model", "register", path.to_str().unwrap()],
+            &cache,
+        );
+        assert!(output.status.success(), "register");
+        let output = run_cli_with_cache(
+            &[
+                "model",
+                "recommend",
+                "--model",
+                "plan-ft",
+                "balanced",
+                "--report",
+                "json",
+            ],
+            &cache,
+        );
+        assert!(output.status.success(), "recommend: {output:?}");
+        let stdout = String::from_utf8(output.stdout).unwrap();
+        assert!(stdout.contains("\"origin\":\"custom\""), "{stdout}");
+        assert!(stdout.contains("\"license_id\":\"apache-2.0\""));
+        assert!(stdout.contains("\"kind\":\"https\""));
+        assert!(stdout.contains("\"sha256\":\""));
+        assert!(stdout.contains("\"provenance_url\":"));
+        // The builtin plan face (same invocation shape) has zero new keys.
+        let output = run_cli_with_cache(
+            &[
+                "model",
+                "recommend",
+                "--model",
+                "ovisocr3",
+                "quality",
+                "--report",
+                "json",
+            ],
+            &cache,
+        );
+        assert!(output.status.success());
+        let builtin = String::from_utf8(output.stdout).unwrap();
+        assert!(!builtin.contains("\"origin\""), "{builtin}");
+        assert!(!builtin.contains("\"sha256\""));
+        let _ = std::fs::remove_dir_all(&cache);
+    }
+
+    #[test]
     fn cli_model_info_default_and_selector_golden() {
         let cache = std::env::temp_dir().join(format!("ocrx-model-info-{}", std::process::id()));
         std::fs::create_dir_all(&cache).unwrap();
