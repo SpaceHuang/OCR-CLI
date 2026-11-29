@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 use super::manifest::UserManifest;
 use super::registry::{CustomRegistry, RegistryEntry};
-use super::{kind, RegistrationError, SourceMode};
+use super::{RegistrationError, SourceMode, kind};
 
 /// One locally-resolved asset file (the TOFU pin face).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -79,21 +79,19 @@ pub fn register(request: RegisterRequest<'_>) -> Result<RegisterOutcome, Registr
     };
     manifest.validate(mode)?;
 
+    // Review BLOCK-3: the registry lock spans the WHOLE transaction — from
+    // before the first registry/conflict read (idempotency, collision,
+    // same-id conflict) through asset commit AND the final registry write
+    // (including failure rollbacks). Remote and local both take it; the
+    // static parse+validate above stays lock-free. A bounded wait lets a
+    // racing loser observe the winner's committed entry and fail with
+    // `model_id_conflict` instead of a spurious lock error.
+    std::fs::create_dir_all(registry_dir_of(request.cache_root)).map_err(io_to_registration)?;
+    let _lock = acquire_registry_lock(&registry_dir_of(request.cache_root))?;
+
     let mut resolved: Vec<ResolvedFile> = Vec::new();
     if let Some(assets_dir) = request.assets_dir {
         // 2. Locate + hash every file INSIDE the registry lock (§7.2-2).
-        std::fs::create_dir_all(registry_dir_of(request.cache_root))
-            .map_err(io_to_registration)?;
-        let _lock = crate::install::InstallLock::acquire_named(
-            &registry_dir_of(request.cache_root),
-            "registry.lock",
-        )
-        .map_err(|error| RegistrationError {
-            kind: kind::REGISTRY_IO.to_owned(),
-            message: format!("registry lock failed: {error}"),
-            cause: String::new(),
-            suggestion: "close the competing register/unregister process".to_owned(),
-        })?;
         for asset in std::iter::once(&manifest.projector).chain(manifest.profiles.values()) {
             let path = assets_dir.join(&asset.file);
             if !path.is_file() {
@@ -160,7 +158,7 @@ pub fn register(request: RegisterRequest<'_>) -> Result<RegisterOutcome, Registr
             suggestion: "edit a display field to change the manifest content hash and \
                  retry (the 12-hex prefix must be unique across the registry — \
                  requirement §6.4)"
-            .to_owned(),
+                .to_owned(),
         });
     }
     if let Some(existing) = registry.get(&manifest.model) {
@@ -238,28 +236,26 @@ pub fn resolve_install_source(
     explicit_assets: Option<&Path>,
 ) -> Result<ocrx_inference_api::ModelManifest, RegistrationError> {
     let registry = CustomRegistry::new(cache_root);
-    let entry = registry.get(model.as_str()).ok_or_else(|| RegistrationError {
-        kind: kind::UNKNOWN_MODEL.to_owned(),
-        message: format!("model '{}' is not registered", model.as_str()),
-        cause: "the user registry has no entry with this id".to_owned(),
-        suggestion: "ocrx model register <manifest> registers the model".to_owned(),
-    })?;
+    let entry = registry
+        .get(model.as_str())
+        .ok_or_else(|| RegistrationError {
+            kind: kind::UNKNOWN_MODEL.to_owned(),
+            message: format!("model '{}' is not registered", model.as_str()),
+            cause: "the user registry has no entry with this id".to_owned(),
+            suggestion: "ocrx model register <manifest> registers the model".to_owned(),
+        })?;
     let assets_dir = match (&entry.source_assets_dir, explicit_assets) {
         (None, None) => {
             // Remote entry: the download path (network allowed, consent-gated).
-            return super::expand::expand(
-                &entry.effective_manifest,
-                &entry.revision,
-                None,
-            )?
-            .into_iter()
-            .find(|manifest| manifest.profile == *profile)
-            .ok_or_else(|| RegistrationError {
-                kind: kind::MANIFEST_FIELD.to_owned(),
-                message: format!("profile '{}' is not declared", profile.as_str()),
-                cause: String::new(),
-                suggestion: "ocrx model list shows the declared profiles".to_owned(),
-            });
+            return super::expand::expand(&entry.effective_manifest, &entry.revision, None)?
+                .into_iter()
+                .find(|manifest| manifest.profile == *profile)
+                .ok_or_else(|| RegistrationError {
+                    kind: kind::MANIFEST_FIELD.to_owned(),
+                    message: format!("profile '{}' is not declared", profile.as_str()),
+                    cause: String::new(),
+                    suggestion: "ocrx model list shows the declared profiles".to_owned(),
+                });
         }
         (Some(_), Some(explicit)) => explicit.to_path_buf(),
         (Some(recorded), None) => PathBuf::from(recorded),
@@ -303,9 +299,7 @@ pub fn resolve_install_source(
                     model.as_str(),
                     profile.as_str()
                 ),
-                cause: format!(
-                    "recorded dir: {dir} (file missing or hash changed: {file})"
-                ),
+                cause: format!("recorded dir: {dir} (file missing or hash changed: {file})"),
                 suggestion: "local models reinstall from local files only - never \
                      fall back to network; provide the matching files: \
                      ocrx model install --model <id> <profile> --assets <dir> \
@@ -333,24 +327,20 @@ pub fn unregister(
 ) -> Result<Vec<String>, RegistrationError> {
     let registry = CustomRegistry::new(cache_root);
     std::fs::create_dir_all(registry_dir_of(cache_root)).map_err(io_to_registration)?;
-    let _lock = crate::install::InstallLock::acquire_named(
-        &registry_dir_of(cache_root),
-        "registry.lock",
-    )
-    .map_err(|error| RegistrationError {
-        kind: kind::REGISTRY_IO.to_owned(),
-        message: format!("registry lock failed: {error}"),
-        cause: String::new(),
-        suggestion: "close the competing register/unregister process".to_owned(),
-    })?;
-    let entry = registry
-        .get(model_id)
-        .ok_or_else(|| RegistrationError {
-            kind: kind::UNKNOWN_MODEL.to_owned(),
-            message: format!("model '{model_id}' is not registered"),
-            cause: "the user registry has no entry with this id".to_owned(),
-            suggestion: "ocrx model list shows the registered custom models".to_owned(),
+    let _lock =
+        crate::install::InstallLock::acquire_named(&registry_dir_of(cache_root), "registry.lock")
+            .map_err(|error| RegistrationError {
+            kind: kind::REGISTRY_IO.to_owned(),
+            message: format!("registry lock failed: {error}"),
+            cause: String::new(),
+            suggestion: "close the competing register/unregister process".to_owned(),
         })?;
+    let entry = registry.get(model_id).ok_or_else(|| RegistrationError {
+        kind: kind::UNKNOWN_MODEL.to_owned(),
+        message: format!("model '{model_id}' is not registered"),
+        cause: "the user registry has no entry with this id".to_owned(),
+        suggestion: "ocrx model list shows the registered custom models".to_owned(),
+    })?;
     let models_dir = cache_root.join("ocrx").join("models").join(model_id);
     let mut installed_profiles = Vec::new();
     if models_dir.is_dir() {
@@ -392,6 +382,38 @@ pub fn unregister(
     Ok(removed)
 }
 
+/// Acquires `registry.lock` with a bounded wait (requirement review
+/// BLOCK-3): a racing register/unregister short-waits so it can proceed to
+/// the conflict checks against the winner's committed state instead of
+/// failing with a spurious lock error.
+fn acquire_registry_lock(dir: &Path) -> Result<crate::install::InstallLock, RegistrationError> {
+    const ATTEMPTS: u32 = 40;
+    const WAIT_MS: u64 = 50;
+    let mut last_error = None;
+    for attempt in 0..ATTEMPTS {
+        if attempt > 0 {
+            std::thread::sleep(std::time::Duration::from_millis(WAIT_MS));
+        }
+        match crate::install::InstallLock::acquire_named(dir, "registry.lock") {
+            Ok(lock) => return Ok(lock),
+            Err(error) => last_error = Some(error),
+        }
+    }
+    Err(RegistrationError {
+        kind: kind::REGISTRY_IO.to_owned(),
+        message: format!(
+            "registry lock failed after {} x {}ms: {}",
+            ATTEMPTS,
+            WAIT_MS,
+            last_error
+                .map(|error| error.to_string())
+                .unwrap_or_else(|| "unknown".to_owned())
+        ),
+        cause: "another register/unregister process holds the lock".to_owned(),
+        suggestion: "close the competing process, or retry once it finishes".to_owned(),
+    })
+}
+
 /// The registry directory for locking (mirrors
 /// [`CustomRegistry::dir`] without constructing one).
 fn registry_dir_of(cache_root: &Path) -> PathBuf {
@@ -399,6 +421,23 @@ fn registry_dir_of(cache_root: &Path) -> PathBuf {
         .join("ocrx")
         .join("registry")
         .join("custom-models")
+}
+
+#[cfg(test)]
+fn walk_files(dir: &Path) -> Vec<PathBuf> {
+    let mut files = Vec::new();
+    let Ok(read) = std::fs::read_dir(dir) else {
+        return files;
+    };
+    for entry in read.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            files.extend(walk_files(&path));
+        } else {
+            files.push(path);
+        }
+    }
+    files
 }
 
 fn dir_has_files(dir: &Path) -> bool {
@@ -463,14 +502,16 @@ fn commit_local_assets(
             let _ = std::fs::remove_file(path);
         }
     };
-    let mut staging: Vec<(PathBuf, PathBuf)> = Vec::new();
+    let mut staging: Vec<(PathBuf, PathBuf, String, u64)> = Vec::new();
     for manifest in expanded {
-        for (role, path) in crate::cache::manifest_asset_paths(cache_root, manifest)
-            .map_err(|error| RegistrationError {
-                kind: kind::MANIFEST_SCHEMA.to_owned(),
-                message: format!("expanded manifest resolves no cache path: {error}"),
-                cause: String::new(),
-                suggestion: String::new(),
+        for (role, path) in
+            crate::cache::manifest_asset_paths(cache_root, manifest).map_err(|error| {
+                RegistrationError {
+                    kind: kind::MANIFEST_SCHEMA.to_owned(),
+                    message: format!("expanded manifest resolves no cache path: {error}"),
+                    cause: String::new(),
+                    suggestion: String::new(),
+                }
             })?
         {
             let descriptor = manifest.asset(&role).ok_or_else(|| RegistrationError {
@@ -482,17 +523,19 @@ fn commit_local_assets(
             if file_matches_pin(&path, &descriptor.sha256, descriptor.byte_len) {
                 continue;
             }
-            staging.push((path, source_of(manifest, role.as_str())));
+            staging.push((
+                path,
+                source_of(manifest, role.as_str()),
+                descriptor.sha256.clone(),
+                descriptor.byte_len,
+            ));
         }
     }
-    for (target, source) in &staging {
+    for (target, source, sha256, byte_len) in &staging {
         if let Some(parent) = target.parent() {
             std::fs::create_dir_all(parent).map_err(io_to_registration)?;
         }
-        let staged = target.with_extension(format!(
-            "gguf{}",
-            crate::install::transaction_id()
-        ));
+        let staged = target.with_extension(format!("gguf{}", crate::install::transaction_id()));
         std::fs::copy(source, &staged).map_err(|error| {
             let _ = std::fs::remove_file(&staged);
             rollback(&committed);
@@ -503,6 +546,25 @@ fn commit_local_assets(
                 suggestion: "re-run register with the same --assets dir".to_owned(),
             }
         })?;
+        // Review BLOCK-2: the TOFU window — a source that changes between
+        // pin resolution (step 2) and this copy MUST be caught. Every
+        // staged part is size+sha256 verified against the RESOLVED pins
+        // BEFORE the rename (same staged-verify-commit semantics as the
+        // install transaction); a mismatch rolls back this run's commits.
+        if !file_matches_pin(&staged, sha256, *byte_len) {
+            let _ = std::fs::remove_file(&staged);
+            rollback(&committed);
+            return Err(RegistrationError {
+                kind: kind::HASH_MISMATCH.to_owned(),
+                message: format!(
+                    "staged copy of '{}' does not match the pinned manifest",
+                    source.display()
+                ),
+                cause: "the source file changed between hashing and copy;                        the transaction rolled back with no cache state"
+                    .to_owned(),
+                suggestion: "re-run register with the same --assets dir; the                      pins are recomputed from the CURRENT files".to_owned(),
+            });
+        }
         committed.push(staged);
     }
     for index in 0..committed.len() {
@@ -525,10 +587,7 @@ fn commit_local_assets(
 
 /// The source path of one expanded manifest asset (local sources only —
 /// register's commit path never downloads).
-fn source_of(
-    manifest: &ocrx_inference_api::ModelManifest,
-    role: &str,
-) -> PathBuf {
+fn source_of(manifest: &ocrx_inference_api::ModelManifest, role: &str) -> PathBuf {
     let descriptor = manifest
         .asset(&ocrx_inference_api::AssetRole::new(role).expect("expanded roles are valid"))
         .expect("expanded role present");
@@ -598,7 +657,11 @@ fn missing_asset_error(
             if found.is_empty() {
                 "(none)".to_owned()
             } else {
-                found.iter().map(|file| file.as_str()).collect::<Vec<_>>().join(", ")
+                found
+                    .iter()
+                    .map(|file| file.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
             }
         ),
         suggestion: "place the missing file in the directory or correct its \
@@ -648,7 +711,8 @@ mod tests {
 
     fn local_assets(tag: &str) -> (String, PathBuf) {
         // The manifest declares NO pins; the files exist in a temp dir.
-        let dir = std::env::temp_dir().join(format!("ocrx-register-src-{tag}-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("ocrx-register-src-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("mmproj-F16.gguf"), b"mmproj-bytes-12").unwrap();
@@ -735,8 +799,8 @@ mod tests {
     #[test]
     fn declared_pin_mismatch_rejects_before_any_copy() {
         let root = cache("pinmismatch");
-        let dir = std::env::temp_dir()
-            .join(format!("ocrx-register-src-pinmis-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("ocrx-register-src-pinmis-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("mmproj-F16.gguf"), b"actual-bytes").unwrap();
@@ -847,16 +911,18 @@ mod tests {
         // assets dir → different effective manifests → different revisions;
         // never an erroneous no-op.
         let root = cache("ab");
-        let dir_a = std::env::temp_dir()
-            .join(format!("ocrx-register-src-a-{}", std::process::id()));
-        let dir_b = std::env::temp_dir()
-            .join(format!("ocrx-register-src-b-{}", std::process::id()));
+        let dir_a =
+            std::env::temp_dir().join(format!("ocrx-register-src-a-{}", std::process::id()));
+        let dir_b =
+            std::env::temp_dir().join(format!("ocrx-register-src-b-{}", std::process::id()));
         for (dir, seed) in [(&dir_a, b"A"), (&dir_b, b"B")] {
             let _ = std::fs::remove_dir_all(dir);
             std::fs::create_dir_all(dir).unwrap();
-            let mut seed_bytes = seed.to_vec(); seed_bytes.push(b'1');
+            let mut seed_bytes = seed.to_vec();
+            seed_bytes.push(b'1');
             std::fs::write(dir.join("mmproj-F16.gguf"), seed_bytes).unwrap();
-            let mut seed_bytes = seed.to_vec(); seed_bytes.push(b'2');
+            let mut seed_bytes = seed.to_vec();
+            seed_bytes.push(b'2');
             std::fs::write(dir.join("ft-Q5.gguf"), seed_bytes).unwrap();
         }
         let (json, _) = local_assets("ab");
@@ -924,8 +990,7 @@ mod tests {
         // V4 transaction discriminator: a failure in the SECOND asset must
         // remove the FIRST committed one and leave no registry entry.
         let root = cache("rollback");
-        let dir = std::env::temp_dir()
-            .join(format!("ocrx-register-src-rb-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("ocrx-register-src-rb-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("mmproj-F16.gguf"), b"mmproj-bytes-12").unwrap();
@@ -987,12 +1052,185 @@ mod tests {
     }
 
     #[test]
+    fn local_import_with_declared_source_urls_stays_local_and_zero_network() {
+        // Review BLOCK-1: a REMOTE-shaped manifest re-imported through
+        // `--assets` (the "switch to local files" path) must expand with
+        // LOCAL copy sources — assets_dir takes precedence over the
+        // declared source_url, which is audit metadata only in this mode.
+        // The commit must never treat the URL as a file path.
+        let root = cache("blk1");
+        let dir = std::env::temp_dir().join(format!("ocrx-blk1-src-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("mmproj-F16.gguf"), b"mmproj-bytes-12").unwrap();
+        std::fs::write(dir.join("ft-Q5.gguf"), b"model-bytes!").unwrap();
+        // Declared URLs, NO pins (remote shape without its hashes).
+        let json = r#"{
+            "schema_version": 1,
+            "model": "blk1-ft",
+            "display_name": "Remote-shaped local import",
+            "family": "Ovis",
+            "adapter": "ovisocr2",
+            "license_id": "apache-2.0",
+            "provenance": { "provider": "p", "url": "" },
+            "projector": { "file": "mmproj-F16.gguf", "source_url": "https://e.invalid/mmproj-F16.gguf" },
+            "profiles": {
+                "balanced": { "file": "ft-Q5.gguf", "quantization": "Q5_K_M", "source_url": "https://e.invalid/ft-Q5.gguf" }
+            }
+        }"#.to_string();
+        let outcome = register(RegisterRequest {
+            cache_root: &root,
+            manifest_bytes: json.as_bytes(),
+            manifest_path: "m.json",
+            assets_dir: Some(&dir),
+            force: false,
+        })
+        .expect("local import of a remote-shaped manifest succeeds");
+        let entry = outcome.entry();
+        assert_eq!(entry.source_mode, "local");
+        // The reinstall expansion resolves to LOCAL copy sources — the
+        // declared URLs stay audit metadata and never drive a download.
+        let reinstall = crate::custom::transaction::resolve_install_source(
+            &root,
+            &ocrx_inference_api::ModelId::new("blk1-ft").unwrap(),
+            &ocrx_inference_api::ProfileId::new("balanced").unwrap(),
+            None,
+        )
+        .expect("reinstall resolves from the recorded dir");
+        for asset in &reinstall.assets {
+            assert!(
+                matches!(asset.source, ocrx_inference_api::AssetSource::Local { .. }),
+                "expanded source must be local: {:?}",
+                asset.source
+            );
+            assert!(asset.source.as_https_url().is_none());
+        }
+        // The cache holds byte-identical copies of the LOCAL files.
+        let revision_dir = root
+            .join("ocrx")
+            .join("models")
+            .join("blk1-ft")
+            .join(&entry.revision);
+        assert_eq!(
+            std::fs::read(revision_dir.join("mmproj-F16.gguf")).unwrap(),
+            b"mmproj-bytes-12"
+        );
+        assert_eq!(
+            std::fs::read(revision_dir.join("balanced").join("ft-Q5.gguf")).unwrap(),
+            b"model-bytes!"
+        );
+        let _ = std::fs::remove_dir_all(&root);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn staged_copies_are_hash_verified_against_the_resolved_pins() {
+        // Review BLOCK-2: a source file that changes BETWEEN pin resolution
+        // (TOFU hashing) and the copy must be caught — every staged part is
+        // size+sha256 verified against the RESOLVED pins before the rename;
+        // a mismatch rolls back the whole commit and leaves no cache state.
+        let root = cache("blk2");
+        let src = std::env::temp_dir().join(format!("ocrx-blk2-src-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&src);
+        std::fs::create_dir_all(&src).unwrap();
+        std::fs::write(src.join("a.gguf"), b"original-bytes").unwrap();
+        std::fs::write(src.join("b.gguf"), b"bbb").unwrap();
+        let json = format!(
+            r#"{{
+            "schema_version": 1,
+            "model": "blk2-ft",
+            "display_name": "Staging window fixture",
+            "family": "Ovis",
+            "adapter": "ovisocr2",
+            "license_id": "mit",
+            "provenance": {{ "provider": "p", "url": "" }},
+            "projector": {{ "file": "a.gguf", "sha256": "{}", "size_bytes": 14 }},
+            "profiles": {{ "compact": {{ "file": "b.gguf", "quantization": "Q4_K_M", "sha256": "{}", "size_bytes": 3 }} }}
+        }}"#,
+            ocrx_primitives::sha256(b"original-bytes"),
+            ocrx_primitives::sha256(b"bbb")
+        );
+        let manifest = UserManifest::parse(json.as_bytes()).unwrap();
+        // Simulate step 2's resolved pins (the file was hashed here).
+        let expanded = crate::custom::expand::expand(&manifest, "cafe1234face", Some(&src))
+            .unwrap()
+            .remove(0);
+        // The TOFU→copy window: the source changes BEFORE the commit runs.
+        std::fs::write(src.join("a.gguf"), b"CHANGED-BYTES").unwrap();
+        let error = commit_local_assets(&root, &[expanded]).unwrap_err();
+        assert_eq!(error.kind, kind::HASH_MISMATCH, "{error:?}");
+        // No ASSET survives the rollback (empty directory scaffolding is
+        // housekeeping, the same face as the pin-mismatch discriminator).
+        let mut leftover_files = 0;
+        for entry in walk_files(&root.join("ocrx").join("models").join("blk2-ft")) {
+            let _ = entry;
+            leftover_files += 1;
+        }
+        assert_eq!(leftover_files, 0, "no staged asset may survive");
+        let _ = std::fs::remove_dir_all(&root);
+        let _ = std::fs::remove_dir_all(&src);
+    }
+
+    #[test]
+    fn concurrent_registers_of_the_same_id_serialize_through_the_registry_lock() {
+        // Review BLOCK-3: the registry lock spans the WHOLE transaction
+        // (conflict check through registry commit), for remote and local
+        // alike — two racing registers of the same id without --force end
+        // with EXACTLY one success; the loser gets model_id_conflict (the
+        // lock short-waits so the loser sees the winner's committed entry).
+        let root = cache("blk3");
+        let json_a = remote_json("race-ft");
+        let json_b = remote_json("race-ft").replace("Register Fixture", "Racer B");
+        let (tx_ok, rx_ok) = std::sync::mpsc::channel::<String>();
+        let (tx_err, rx_err) = std::sync::mpsc::channel::<RegistrationError>();
+        let run = |json: String,
+                   tx_ok: std::sync::mpsc::Sender<String>,
+                   tx_err: std::sync::mpsc::Sender<RegistrationError>| {
+            let outcome = register(RegisterRequest {
+                cache_root: &root,
+                manifest_bytes: json.as_bytes(),
+                manifest_path: "m.json",
+                assets_dir: None,
+                force: false,
+            });
+            match outcome {
+                Ok(ref o) => tx_ok.send(o.entry().revision.clone()).unwrap(),
+                Err(error) => tx_err.send(error).unwrap(),
+            }
+        };
+        std::thread::scope(|scope| {
+            let tx_ok_a = tx_ok.clone();
+            let tx_err_a = tx_err.clone();
+            scope.spawn(move || run(json_a.clone(), tx_ok_a, tx_err_a));
+            scope.spawn(move || run(json_b.clone(), tx_ok, tx_err));
+        });
+        let successes: Vec<_> = rx_ok.into_iter().collect();
+        let failures: Vec<_> = rx_err.into_iter().collect();
+        assert_eq!(
+            successes.len(),
+            1,
+            "exactly one register wins: {successes:?} / {failures:?}"
+        );
+        assert_eq!(failures.len(), 1);
+        assert_eq!(
+            failures[0].kind,
+            kind::MODEL_ID_CONFLICT,
+            "the loser reports the conflict: {failures:?}"
+        );
+        // The registry holds exactly ONE entry (the winner's).
+        let registry = CustomRegistry::new(&root);
+        let entries = registry.list();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].revision, successes[0]);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn commit_rollback_removes_partial_assets_when_a_rename_fails() {
         // Direct unit for the §7.2-5 rollback face: a poisoned staging
         // rename rolls back everything this call committed.
         let root = cache("commitrb");
-        let src = std::env::temp_dir()
-            .join(format!("ocrx-commitrb-src-{}", std::process::id()));
+        let src = std::env::temp_dir().join(format!("ocrx-commitrb-src-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&src);
         std::fs::create_dir_all(&src).unwrap();
         std::fs::write(src.join("a.gguf"), b"aaa").unwrap();
@@ -1011,21 +1249,20 @@ mod tests {
                 "license_id": "mit",
                 "provenance": {{ "provider": "p", "url": "" }},
                 "projector": {{ "file": "{file}", "sha256": "{}", "size_bytes": {}}},
-                "profiles": {{ "compact": {{ "file": "m-{file}", "quantization": "Q4_K_M", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "size_bytes": 3 }} }}
+                "profiles": {{ "compact": {{ "file": "m-{file}", "quantization": "Q4_K_M", "sha256": "{}", "size_bytes": 3 }} }}
             }}"#,
+                ocrx_primitives::sha256(std::fs::read(src.join(file)).unwrap().as_slice()),
+                std::fs::metadata(src.join(file)).unwrap().len(),
                 ocrx_primitives::sha256(
-                    std::fs::read(src.join(file)).unwrap().as_slice()
-                ),
-                std::fs::metadata(src.join(file)).unwrap().len()
+                    std::fs::read(src.join(format!("m-{file}")))
+                        .unwrap()
+                        .as_slice()
+                )
             );
             let manifest = UserManifest::parse(json.as_bytes()).unwrap();
-            crate::custom::expand::expand(
-                &manifest,
-                "deadbeefdead",
-                Some(&src),
-            )
-            .unwrap()
-            .remove(0)
+            crate::custom::expand::expand(&manifest, "deadbeefdead", Some(&src))
+                .unwrap()
+                .remove(0)
         };
         let first = make_manifest("rb-a", "a.gguf");
         let second = make_manifest("rb-b", "b.gguf");

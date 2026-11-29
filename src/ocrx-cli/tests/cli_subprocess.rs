@@ -203,7 +203,10 @@ fn cli_parameter_error_has_no_stdout_and_stable_exit_code() {
     assert_eq!(output.status.code(), Some(2));
     assert!(output.stdout.is_empty());
     let stderr = String::from_utf8(output.stderr).unwrap();
-    assert!(stderr.contains("invalid model selector"), "stderr: {stderr}");
+    assert!(
+        stderr.contains("invalid model selector"),
+        "stderr: {stderr}"
+    );
 }
 
 #[test]

@@ -120,8 +120,8 @@ mod tests {
     use super::*;
     use crate::builtin::ovisocr2::ovisocr2_manifest;
     use ocrx_inference_api::{
-        AdapterId, AdapterRequirement, AssetDescriptor, AssetProvenance, AssetScope,
-        AssetSource, BindingRequirement, ModelId, ProfileId, RuntimeId,
+        AdapterId, AdapterRequirement, AssetDescriptor, AssetProvenance, AssetScope, AssetSource,
+        BindingRequirement, ModelId, ProfileId, RuntimeId,
     };
 
     struct AcceptAll;

@@ -664,8 +664,7 @@ mod tests {
         adapter: &str,
         profiles: &[(&str, &str)],
     ) -> custom::registry::RegistryEntry {
-        let entry =
-            custom::registry::test_support::entry(model, adapter, profiles, None);
+        let entry = custom::registry::test_support::entry(model, adapter, profiles, None);
         custom::registry::CustomRegistry::new(root)
             .write(&entry)
             .expect("registry write");
@@ -685,8 +684,7 @@ mod tests {
     fn custom_models_join_the_catalog_after_the_builtins() {
         // §7.4/D-11: the layered directory is builtin ⊕ custom — custom
         // rows are APPENDED after the builtin declaration order.
-        let root =
-            std::env::temp_dir().join(format!("ocrx-manager-layer-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("ocrx-manager-layer-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let entry = register_custom(
             &root,
@@ -723,10 +721,21 @@ mod tests {
             .unwrap();
         assert_eq!(plan.items.len(), 2);
         assert!(plan.items.iter().all(|item| !item.url.is_empty()));
-        assert!(manager.verify(&model, &ocrx_inference_api::ProfileId::new("balanced").unwrap()).is_err(), "assets not installed: content check fails");
+        assert!(
+            manager
+                .verify(
+                    &model,
+                    &ocrx_inference_api::ProfileId::new("balanced").unwrap()
+                )
+                .is_err(),
+            "assets not installed: content check fails"
+        );
         // Unknown profiles of KNOWN custom models are profile errors.
         assert!(matches!(
-            manager.verify(&model, &ocrx_inference_api::ProfileId::new("quality").unwrap()),
+            manager.verify(
+                &model,
+                &ocrx_inference_api::ProfileId::new("quality").unwrap()
+            ),
             Err(ocrx_inference_api::InferenceError::UnsupportedProfile(_))
         ));
         let _ = std::fs::remove_dir_all(&root);
@@ -737,8 +746,7 @@ mod tests {
         // §7.4/D-20: custom `auto` = first DECLARED entry of the fixed
         // vocabulary (never the memory ladder, never the JSON order); the
         // <6 GiB floor error is unchanged.
-        let root =
-            std::env::temp_dir().join(format!("ocrx-manager-auto-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("ocrx-manager-auto-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         register_custom(
             &root,
@@ -790,16 +798,15 @@ mod tests {
             let id = ocrx_inference_api::ModelId::new(model).unwrap();
             assert_eq!(manager.adapter_of(&id).unwrap(), model);
             let manifest = manager
-                .manifest(
-                    &id,
-                    &manager.profiles(&id).unwrap()[0],
-                )
+                .manifest(&id, &manager.profiles(&id).unwrap()[0])
                 .unwrap();
             assert_eq!(manifest.adapter_binding.adapter.as_str(), model);
         }
-        assert!(manager
-            .adapter_of(&ocrx_inference_api::ModelId::new("ghost").unwrap())
-            .is_err());
+        assert!(
+            manager
+                .adapter_of(&ocrx_inference_api::ModelId::new("ghost").unwrap())
+                .is_err()
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -807,18 +814,19 @@ mod tests {
     fn empty_registry_keeps_every_builtin_face_unchanged() {
         // G2/V1: with zero registered custom models the manager behaves
         // exactly like the builtin-only catalog.
-        let root =
-            std::env::temp_dir().join(format!("ocrx-manager-empty-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("ocrx-manager-empty-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let manager = manager_at(&root);
         assert_eq!(manager.list().unwrap().len(), 2);
-        assert!(manager
-            .resolve_profile(
-                &ocrx_inference_api::ModelId::new("ovisocr2").unwrap(),
-                "auto",
-                16
-            )
-            .is_ok());
+        assert!(
+            manager
+                .resolve_profile(
+                    &ocrx_inference_api::ModelId::new("ovisocr2").unwrap(),
+                    "auto",
+                    16
+                )
+                .is_ok()
+        );
         assert!(
             manager
                 .info(&ocrx_inference_api::ModelId::new("ghost").unwrap())

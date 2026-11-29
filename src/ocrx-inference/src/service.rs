@@ -255,9 +255,9 @@ impl InferenceService for InferenceServiceImpl {
     ) -> Result<StaticInferenceIdentity, InferenceError> {
         // Resource probing serves only the auto recommendation (RBLK-4).
         let snapshot = self.devices.snapshot();
-        let profile =
-            self.manager
-                .resolve_profile(model, requested_profile, snapshot.memory_gb)?;
+        let profile = self
+            .manager
+            .resolve_profile(model, requested_profile, snapshot.memory_gb)?;
         let manifest = self.manager.manifest(model, &profile)?;
         Ok(StaticInferenceIdentity {
             model: Self::model_identity(model, &manifest)?,

@@ -18,7 +18,9 @@ pub fn run(
     let cache_root = ocrx_models::default_cache_root();
     match action {
         "check" => {
-            let path = manifest.map(PathBuf::from).expect("parser guarantees the path");
+            let path = manifest
+                .map(PathBuf::from)
+                .expect("parser guarantees the path");
             let bytes = match std::fs::read(&path) {
                 Ok(bytes) => bytes,
                 Err(error) => {
@@ -51,7 +53,9 @@ pub fn run(
             }
         }
         "register" => {
-            let path = manifest.map(PathBuf::from).expect("parser guarantees the path");
+            let path = manifest
+                .map(PathBuf::from)
+                .expect("parser guarantees the path");
             let bytes = match std::fs::read(&path) {
                 Ok(bytes) => bytes,
                 Err(error) => {
@@ -164,9 +168,7 @@ fn print_register_summary(
         entry.source_mode,
         mark
     );
-    println!(
-        "note: loadability is NOT checked at registration - run a scan after install"
-    );
+    println!("note: loadability is NOT checked at registration - run a scan after install");
 }
 
 /// B.0 failure face for the custom-model commands. Exit codes:

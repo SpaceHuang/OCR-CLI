@@ -24,6 +24,7 @@ pub mod kind {
     pub const PROFILE_NAME_INVALID: &str = "profile_name_invalid";
     pub const INCOMPATIBLE_BINDING: &str = "incompatible_binding";
     pub const HASH_MISSING: &str = "hash_missing";
+    pub const HASH_MISMATCH: &str = "hash_mismatch";
     pub const URL_NOT_HTTPS: &str = "url_not_https";
     pub const URL_CREDENTIALS_REJECTED: &str = "url_credentials_rejected";
     pub const URL_QUERY_REJECTED: &str = "url_query_rejected";
@@ -69,11 +70,7 @@ impl RegistrationError {
 
     /// Builder-style rule/cause/fix annotations (B.0 three-part face).
     #[must_use]
-    pub fn with_rule(
-        mut self,
-        cause: impl Into<String>,
-        suggestion: impl Into<String>,
-    ) -> Self {
+    pub fn with_rule(mut self, cause: impl Into<String>, suggestion: impl Into<String>) -> Self {
         self.cause = cause.into();
         self.suggestion = suggestion.into();
         self
@@ -83,11 +80,7 @@ impl RegistrationError {
     /// in the registration face = 4.
     #[must_use]
     pub fn exit_code(&self) -> u8 {
-        if self.kind == kind::REGISTRY_IO {
-            5
-        } else {
-            4
-        }
+        if self.kind == kind::REGISTRY_IO { 5 } else { 4 }
     }
 }
 

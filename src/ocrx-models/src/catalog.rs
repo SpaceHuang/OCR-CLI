@@ -91,15 +91,14 @@ pub fn layered_manifest(
 /// # Panics
 ///
 /// Never: builtin models always declare profiles.
-pub fn layered_adapter(
-    cache_root: &Path,
-    model: &ModelId,
-) -> Result<String, InferenceError> {
+pub fn layered_adapter(cache_root: &Path, model: &ModelId) -> Result<String, InferenceError> {
     if is_builtin(model) {
         let builtin = ModelCatalogV2::builtin();
         let profiles = builtin.profiles(model)?;
-        let manifest = builtin
-            .manifest(model, profiles.first().expect("builtin models have profiles"))?;
+        let manifest = builtin.manifest(
+            model,
+            profiles.first().expect("builtin models have profiles"),
+        )?;
         return Ok(manifest.adapter_binding.adapter.as_str().to_owned());
     }
     CustomRegistry::new(cache_root)

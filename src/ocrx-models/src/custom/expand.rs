@@ -8,12 +8,13 @@ use std::path::Path;
 
 use ocrx_inference_api::{
     AdapterId, AdapterRequirement, AssetDescriptor, AssetProvenance, AssetRole, AssetScope,
-    AssetSource, BindingRequirement, ModelId, ModelManifest, ProfileId, RuntimeId,
-    PLATFORM_RUNTIME_ID, PLATFORM_SYS_VERSION, PLATFORM_UPSTREAM_REVISION, PLATFORM_WRAPPER_VERSION,
+    AssetSource, BindingRequirement, ModelId, ModelManifest, PLATFORM_RUNTIME_ID,
+    PLATFORM_SYS_VERSION, PLATFORM_UPSTREAM_REVISION, PLATFORM_WRAPPER_VERSION, ProfileId,
+    RuntimeId,
 };
 
 use super::manifest::UserManifest;
-use super::{kind, RegistrationError};
+use super::{RegistrationError, kind};
 
 /// The frozen version line every registered protocol adapter shares
 /// (requirement §5.1-1: the adapter version equals the registered 0.1.0).
@@ -26,7 +27,7 @@ pub const REGISTERED_ADAPTER_VERSION: &str = "0.1.0";
 /// directory (D-13).
 ///
 /// # Errors
- ///
+///
 /// [`RegistrationError`] when identity ids are invalid, local mode lacks
 /// the assets directory, or a resolved pin is missing.
 #[allow(clippy::missing_panics_doc)] // constant role names cannot fail
@@ -50,17 +51,14 @@ pub fn expand(
     // D-2: the runtime binding is a CLI-controlled frozen pin, never a
     // user-declared field.
     let runtime_binding = BindingRequirement {
-        runtime: RuntimeId::new(PLATFORM_RUNTIME_ID)
-            .expect("frozen platform runtime id is valid"),
+        runtime: RuntimeId::new(PLATFORM_RUNTIME_ID).expect("frozen platform runtime id is valid"),
         wrapper_version: PLATFORM_WRAPPER_VERSION.to_owned(),
         sys_version: PLATFORM_SYS_VERSION.to_owned(),
         upstream_revision: PLATFORM_UPSTREAM_REVISION.to_owned(),
     };
-    let provenance = || {
-        AssetProvenance {
-            provider: effective.provenance.provider.clone(),
-            url: effective.provenance.url.clone(),
-        }
+    let provenance = || AssetProvenance {
+        provider: effective.provenance.provider.clone(),
+        url: effective.provenance.url.clone(),
     };
     let mut expanded = Vec::new();
     for profile_name in effective.ordered_profiles() {
@@ -86,18 +84,23 @@ pub fn expand(
                     format!("{label} expands with no resolved byte length"),
                 )
             })?;
-            let source = match (&asset.source_url, assets_dir) {
-                (Some(url), _) => AssetSource::Https(url.clone()),
-                (None, Some(dir)) => AssetSource::Local {
+            // Review BLOCK-1: the assets directory takes PRECEDENCE over a
+            // declared source_url — a remote-shaped manifest re-imported
+            // through `--assets` stays a LOCAL import (source_url is audit
+            // metadata in this mode); only a remote expansion (no dir) uses
+            // the pinned HTTPS URL. This keeps `model check --assets` and
+            // `model register --assets` on the same expansion and the copy
+            // path zero-network (D-10/D-21).
+            let source = match (assets_dir, &asset.source_url) {
+                (Some(dir), _) => AssetSource::Local {
                     dir: dir.to_string_lossy().into_owned(),
                     file: asset.file.clone(),
                 },
+                (None, Some(url)) => AssetSource::Https(url.clone()),
                 (None, None) => {
                     return Err(RegistrationError::new(
                         kind::MANIFEST_FIELD,
-                        format!(
-                            "{label} is a local import but no assets directory was recorded"
-                        ),
+                        format!("{label} is a local import but no assets directory was recorded"),
                     )
                     .with_rule(
                         "local imports pin their hashes from --assets files (D-10); \

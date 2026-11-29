@@ -135,8 +135,10 @@ impl Transport for CurlTransport {
                 output.status.code()
             )));
         }
-        Ok(parse_effective_url(&String::from_utf8_lossy(&output.stdout))
-            .map(|url| crate::custom::manifest::redact_url(&url)))
+        Ok(
+            parse_effective_url(&String::from_utf8_lossy(&output.stdout))
+                .map(|url| crate::custom::manifest::redact_url(&url)),
+        )
     }
 }
 
@@ -286,14 +288,18 @@ https://cdn.example.com/model.gguf?X-Amz-Signature=secret
             .unwrap();
         assert_eq!(sanitized, "https://cdn.example.com/model.gguf");
         assert!(!sanitized.contains("secret"));
-        assert_eq!(parse_effective_url("no url here
-"), None);
+        assert_eq!(
+            parse_effective_url(
+                "no url here
+"
+            ),
+            None
+        );
     }
 
     #[test]
     fn local_copy_serves_files_with_zero_network_semantics() {
-        let root =
-            std::env::temp_dir().join(format!("ocrx-local-copy-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("ocrx-local-copy-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         std::fs::write(root.join("model.gguf"), b"gguf-bytes").unwrap();

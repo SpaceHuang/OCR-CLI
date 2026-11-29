@@ -7,7 +7,7 @@
 use std::path::Path;
 
 use super::manifest::UserManifest;
-use super::{kind, RegistrationError, SourceMode};
+use super::{RegistrationError, SourceMode, kind};
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 /// One judgment row of the §5.4 check table.
@@ -91,12 +91,7 @@ impl CheckReport {
         let mut lines = Vec::new();
         for item in &self.items {
             let label = format!("{:<18}", format!("{} ...", item.name));
-            lines.push(format!(
-                "{} {} {}",
-                label,
-                item.state.glyph(),
-                item.detail
-            ));
+            lines.push(format!("{} {} {}", label, item.state.glyph(), item.detail));
         }
         lines.join("\n")
     }
@@ -109,10 +104,7 @@ impl CheckReport {
 #[allow(unused_assignments)] // the push! macro writes `failed` in branches
 // rustc cannot statically prove are read
 #[allow(clippy::case_sensitive_file_extension_comparisons)] // D-15 pins lowercase .gguf
-pub fn check_manifest(
-    manifest_bytes: &[u8],
-    assets_dir: Option<&Path>,
-) -> CheckReport {
+pub fn check_manifest(manifest_bytes: &[u8], assets_dir: Option<&Path>) -> CheckReport {
     let mut items: Vec<CheckItem> = Vec::new();
     let mut failed = false;
     let mut model = String::new();
@@ -144,7 +136,14 @@ pub fn check_manifest(
     let manifest = match UserManifest::parse(manifest_bytes) {
         Ok(manifest) => Some(manifest),
         Err(error) => {
-            push!("schema", CheckState::Fail, format!("{} | cause: {} | fix: {}", error.message, error.cause, error.suggestion));
+            push!(
+                "schema",
+                CheckState::Fail,
+                format!(
+                    "{} | cause: {} | fix: {}",
+                    error.message, error.cause, error.suggestion
+                )
+            );
             None
         }
     };
@@ -175,16 +174,28 @@ pub fn check_manifest(
                 k if k == kind::URL_NOT_HTTPS
                     || k == kind::URL_CREDENTIALS_REJECTED
                     || k == kind::URL_QUERY_REJECTED =>
-                    "urls",
+                {
+                    "urls"
+                }
                 _ => "schema",
             };
             push!(
                 target,
                 CheckState::Fail,
-                format!("{} | cause: {} | fix: {}", error.message, error.cause, error.suggestion)
+                format!(
+                    "{} | cause: {} | fix: {}",
+                    error.message, error.cause, error.suggestion
+                )
             );
             // Rows after the failure are not judged (unknown).
-            for name in ["model id", "adapter", "asset roles", "file format", "hashes", "urls"] {
+            for name in [
+                "model id",
+                "adapter",
+                "asset roles",
+                "file format",
+                "hashes",
+                "urls",
+            ] {
                 if !items.iter().any(|item| item.name == name) {
                     items.push(CheckItem {
                         name,
@@ -207,11 +218,7 @@ pub fn check_manifest(
         CheckState::Ok,
         format!("{} (registered)", manifest.adapter)
     );
-    push!(
-        "asset roles",
-        CheckState::Ok,
-        "model + mmproj".to_owned()
-    );
+    push!("asset roles", CheckState::Ok, "model + mmproj".to_owned());
 
     // File-format face (D-15): suffix rule on both roles.
     let all_files = std::iter::once(&manifest.projector)
@@ -220,10 +227,17 @@ pub fn check_manifest(
     let gguf_ok = all_files.iter().all(|asset| asset.file.ends_with(".gguf"));
     push!(
         "file format",
-        if gguf_ok { CheckState::Ok } else { CheckState::Fail },
+        if gguf_ok {
+            CheckState::Ok
+        } else {
+            CheckState::Fail
+        },
         format!(
             "{}/{} .gguf (suffix only — not a format proof, D-15)",
-            all_files.iter().filter(|a| a.file.ends_with(".gguf")).count(),
+            all_files
+                .iter()
+                .filter(|a| a.file.ends_with(".gguf"))
+                .count(),
             all_files.len()
         )
     );
@@ -378,7 +392,10 @@ mod tests {
         let last = report.items.last().unwrap();
         assert_eq!(last.state, CheckState::Unknown);
         assert!(last.detail.contains("unknown until install"));
-        assert!(report.revision.is_some(), "pass reports the derived revision");
+        assert!(
+            report.revision.is_some(),
+            "pass reports the derived revision"
+        );
         assert!(report.to_text().contains("✓"));
         assert!(report.to_text().contains('?'));
         // The JSON face round-trips the verdict.
@@ -393,17 +410,23 @@ mod tests {
         let bad = GOOD_REMOTE.replace("\"adapter\": \"ovisocr2\"", "\"adapter\": \"qwen3-vl\"");
         let report = check_manifest(bad.as_bytes(), None);
         assert!(!report.passed);
-        let adapter_row = report.items.iter().find(|item| item.name == "adapter").unwrap();
+        let adapter_row = report
+            .items
+            .iter()
+            .find(|item| item.name == "adapter")
+            .unwrap();
         assert_eq!(adapter_row.state, CheckState::Fail);
         assert!(adapter_row.detail.contains("qwen3-vl"));
         assert!(adapter_row.detail.contains("fix:"), "three-part face");
         // Rows after the failure are unknown (not judged).
-        assert!(report
-            .items
-            .iter()
-            .filter(|item| item.state == CheckState::Unknown)
-            .count()
-            >= 1);
+        assert!(
+            report
+                .items
+                .iter()
+                .filter(|item| item.state == CheckState::Unknown)
+                .count()
+                >= 1
+        );
         assert!(report.revision.is_none());
     }
 
@@ -411,7 +434,11 @@ mod tests {
     fn asset_format_rows_carry_the_d15_note() {
         let bad = GOOD_REMOTE.replace("ft-Q5.gguf", "weights.safetensors");
         let report = check_manifest(bad.as_bytes(), None);
-        let row = report.items.iter().find(|item| item.name == "file format").unwrap();
+        let row = report
+            .items
+            .iter()
+            .find(|item| item.name == "file format")
+            .unwrap();
         assert_eq!(row.state, CheckState::Fail);
         assert!(row.detail.contains("not a format proof"));
     }
@@ -424,13 +451,21 @@ mod tests {
         std::fs::write(dir.join("mmproj-F16.gguf"), b"x").unwrap();
         // One file present, one missing → fail with the found count.
         let report = check_manifest(GOOD_REMOTE.as_bytes(), Some(&dir));
-        let row = report.items.iter().find(|item| item.name == "local files").unwrap();
+        let row = report
+            .items
+            .iter()
+            .find(|item| item.name == "local files")
+            .unwrap();
         assert_eq!(row.state, CheckState::Fail);
         assert!(row.detail.contains("1/2 found"));
         // With both files present the row passes.
         std::fs::write(dir.join("ft-Q5.gguf"), b"y").unwrap();
         let report = check_manifest(GOOD_REMOTE.as_bytes(), Some(&dir));
-        let row = report.items.iter().find(|item| item.name == "local files").unwrap();
+        let row = report
+            .items
+            .iter()
+            .find(|item| item.name == "local files")
+            .unwrap();
         assert_eq!(row.state, CheckState::Ok);
         assert!(row.detail.contains("2/2 found"));
         let _ = std::fs::remove_dir_all(&dir);

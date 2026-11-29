@@ -408,12 +408,9 @@ mod tests {
             Some(weights.source.as_https_url().expect("layout is https")),
             "layout assets stay https-pinned"
         );
-        assert!(
-            weights
-                .source
-                .as_https_url()
-                .is_some_and(|url| url.starts_with("https://hf-mirror.com/PaddlePaddle/PP-DocLayoutV2/resolve/"))
-        );
+        assert!(weights.source.as_https_url().is_some_and(|url| {
+            url.starts_with("https://hf-mirror.com/PaddlePaddle/PP-DocLayoutV2/resolve/")
+        }));
         // Preprocessing params come from the manifest (never call-site
         // hardcoded) — the values the B0'/pairing runs actually used.
         assert_eq!(manifest.runtime.target_size, 800);
@@ -503,20 +500,13 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
         let bytes = b"layout graph bytes";
         let fake = FakeTransport::new();
-        fake.serve(
-            manifest.assets[0].source.as_https_url().unwrap(),
-            bytes,
-        );
+        fake.serve(manifest.assets[0].source.as_https_url().unwrap(), bytes);
         let paths = ensure_layout_assets(&root, &manifest, &fake).unwrap();
         assert_eq!(paths.len(), 1);
         assert_eq!(std::fs::read(&paths[0]).unwrap(), bytes);
         assert_eq!(
             fake.requested_urls(),
-            vec![manifest.assets[0]
-                .source
-                .as_https_url()
-                .unwrap()
-                .to_owned()]
+            vec![manifest.assets[0].source.as_https_url().unwrap().to_owned()]
         );
         // No .part litter next to the committed asset.
         assert!(!paths[0].with_extension("part").exists());

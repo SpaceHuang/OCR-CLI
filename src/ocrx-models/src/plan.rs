@@ -36,13 +36,8 @@ pub struct InstallPlanAsset {
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum PlanAssetSource {
-    Https {
-        url: String,
-    },
-    Local {
-        dir: String,
-        file: String,
-    },
+    Https { url: String },
+    Local { dir: String, file: String },
 }
 
 /// Machine-readable install plan, schema_version 1 (plan D-4). Serialized by
@@ -117,9 +112,9 @@ impl InstallPlan {
             let path = crate::cache::asset_cache_path(request.cache_root, &manifest, &asset.role)?;
             size_bytes = size_bytes.saturating_add(asset.byte_len);
             let source = is_custom.then(|| match &asset.source {
-                ocrx_inference_api::AssetSource::Https(url) => PlanAssetSource::Https {
-                    url: url.clone(),
-                },
+                ocrx_inference_api::AssetSource::Https(url) => {
+                    PlanAssetSource::Https { url: url.clone() }
+                }
                 ocrx_inference_api::AssetSource::Local { dir, file } => PlanAssetSource::Local {
                     dir: dir.clone(),
                     file: file.clone(),
@@ -335,7 +330,11 @@ mod tests {
             model,
             "ovisocr2",
             &[("balanced", "Q5_K_M")],
-            if local { Some(root.to_str().unwrap()) } else { None },
+            if local {
+                Some(root.to_str().unwrap())
+            } else {
+                None
+            },
         );
         crate::custom::registry::CustomRegistry::new(root)
             .write(&entry)
@@ -417,10 +416,11 @@ mod tests {
         }
         // No pseudo-URLs: the legacy url face lives on the manager trait
         // item (empty for local) — here the source shape IS the truth.
-        assert!(plan
-            .assets
-            .iter()
-            .all(|asset| matches!(asset.source, Some(PlanAssetSource::Local { .. }))));
+        assert!(
+            plan.assets
+                .iter()
+                .all(|asset| matches!(asset.source, Some(PlanAssetSource::Local { .. })))
+        );
         let json = serde_json::to_string(&plan).unwrap();
         assert!(json.contains("\"kind\":\"local\""), "{json}");
         let _ = std::fs::remove_dir_all(&root);

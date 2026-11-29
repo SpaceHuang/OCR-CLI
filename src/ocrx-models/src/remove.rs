@@ -31,8 +31,11 @@ pub trait ModelResolver {
     /// # Errors
     ///
     /// Unsupported model/profile categories.
-    fn manifest(&self, model: &ModelId, profile: &ProfileId)
-    -> Result<ModelManifest, InferenceError>;
+    fn manifest(
+        &self,
+        model: &ModelId,
+        profile: &ProfileId,
+    ) -> Result<ModelManifest, InferenceError>;
 }
 
 impl ModelResolver for ModelCatalogV2 {

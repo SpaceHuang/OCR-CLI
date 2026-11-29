@@ -15,8 +15,7 @@ use std::path::{Path, PathBuf};
 
 use ocrx_core::{PageClassification, PageType, PdfReasonCode, ProcessingMethod, QualityTier};
 use ocrx_inference_api::{
-    AdapterId,
-    InferenceService, InstallPolicy, PrepareRequest, StaticInferenceIdentity,
+    AdapterId, InferenceService, InstallPolicy, PrepareRequest, StaticInferenceIdentity,
 };
 use ocrx_output::{
     PageIncomplete, PageMarkdown, PdfIdentity, ScanCompatibility, ScanOcrSide, ScanRoute,
@@ -596,8 +595,7 @@ impl ScanApplication {
         let request_model = ocrx_inference_api::ModelId::new(&options.model).map_err(|error| {
             std::io::Error::new(std::io::ErrorKind::InvalidData, error.to_string())
         })?;
-        let adapter = AdapterId::new(&options.adapter)
-            .expect("CLI-resolved adapter id is valid");
+        let adapter = AdapterId::new(&options.adapter).expect("CLI-resolved adapter id is valid");
         let pack = crate::ocr::prompt::pack_for_adapter(&adapter);
         let side = ScanOcrSide {
             prompt_id: pack.id.to_owned(),

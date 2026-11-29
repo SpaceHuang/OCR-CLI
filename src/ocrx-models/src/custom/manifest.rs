@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use super::{kind, RegistrationError, REGISTERED_ADAPTERS, SourceMode};
+use super::{REGISTERED_ADAPTERS, RegistrationError, SourceMode, kind};
 
 /// One user-declared asset (the `projector` and every `profiles` value).
 /// Remote manifests must pin all three faces (sha256/size_bytes/source_url);
@@ -168,10 +168,7 @@ fn parse_manifest(bytes: &[u8]) -> Result<UserManifest, RegistrationError> {
     })
 }
 
-fn validate_manifest(
-    manifest: &UserManifest,
-    mode: SourceMode,
-) -> Result<(), RegistrationError> {
+fn validate_manifest(manifest: &UserManifest, mode: SourceMode) -> Result<(), RegistrationError> {
     if manifest.schema_version != UserManifest::SCHEMA_VERSION {
         return Err(RegistrationError::new(
             kind::MANIFEST_SCHEMA,
@@ -198,15 +195,13 @@ fn validate_manifest(
         ));
     }
     if manifest.license_id.trim().is_empty() {
-        return Err(RegistrationError::new(
-            kind::MANIFEST_FIELD,
-            "license_id must be non-empty",
-        )
-        .with_rule(
-            "custom models carry an unknown license — the declared id is shown \
+        return Err(
+            RegistrationError::new(kind::MANIFEST_FIELD, "license_id must be non-empty").with_rule(
+                "custom models carry an unknown license — the declared id is shown \
              at the consent gate and recorded in receipts (requirement §6.2/D-8)",
-            "set the SPDX id of the weights' license (e.g. \"apache-2.0\")",
-        ));
+                "set the SPDX id of the weights' license (e.g. \"apache-2.0\")",
+            ),
+        );
     }
     if !REGISTERED_ADAPTERS.contains(&manifest.adapter.as_str()) {
         return Err(RegistrationError::new(
@@ -279,7 +274,10 @@ fn validate_manifest(
             .with_rule(
                 "profile names must be from {compact, balanced, quality, \
                  reference} (requirement §6.2/D-4)",
-                format!("rename the entry, e.g. \"{}\": {{…}}", super::PROFILE_VOCABULARY[0]),
+                format!(
+                    "rename the entry, e.g. \"{}\": {{…}}",
+                    super::PROFILE_VOCABULARY[0]
+                ),
             ));
         }
         if asset.quantization.as_deref().is_none_or(str::is_empty) {
@@ -321,9 +319,7 @@ fn validate_model_id(id: &str) -> Result<(), RegistrationError> {
     if !charset_ok {
         return Err(RegistrationError::new(
             kind::MODEL_ID_INVALID,
-            format!(
-                "model id '{id}' violates the id rules ([a-z0-9-], length 1-32)"
-            ),
+            format!("model id '{id}' violates the id rules ([a-z0-9-], length 1-32)"),
         )
         .with_rule(
             "ids must match [a-z0-9-], length 1-32 (requirement §6.2)",
@@ -415,11 +411,18 @@ fn validate_declared_url(
 /// Per-asset rules (§6.2): safe single-segment file name ending in `.gguf`
 /// (D-15), well-formed declared pins, and mode-aware completeness
 /// (remote = full pin triple required, B-05).
-fn validate_asset(asset: &UserAsset, label: &str, mode: SourceMode) -> Result<(), RegistrationError> {
+fn validate_asset(
+    asset: &UserAsset,
+    label: &str,
+    mode: SourceMode,
+) -> Result<(), RegistrationError> {
     if !is_safe_file_name(&asset.file) {
         return Err(RegistrationError::new(
             kind::MANIFEST_FIELD,
-            format!("{label}.file '{}' is not a safe single path segment", asset.file),
+            format!(
+                "{label}.file '{}' is not a safe single path segment",
+                asset.file
+            ),
         )
         .with_rule(
             "asset file names are single safe segments: no separators, drive \
@@ -430,10 +433,7 @@ fn validate_asset(asset: &UserAsset, label: &str, mode: SourceMode) -> Result<()
     if !asset.file.ends_with(GGUF_SUFFIX) {
         return Err(RegistrationError::new(
             kind::ASSET_FORMAT_REJECTED,
-            format!(
-                "asset file '{}' does not end with .gguf",
-                asset.file
-            ),
+            format!("asset file '{}' does not end with .gguf", asset.file),
         )
         .with_rule(
             "model and mmproj files must end with .gguf (requirement D-15); \
@@ -624,11 +624,11 @@ mod tests {
     #[test]
     fn model_id_charset_and_length_rules() {
         for bad in [
-            "My-Model",   // uppercase
-            "my_model",   // underscore
-            "my model",   // space
-            "mødel",      // non-ascii
-            "",           // empty
+            "My-Model",      // uppercase
+            "my_model",      // underscore
+            "my model",      // space
+            "mødel",         // non-ascii
+            "",              // empty
             &"a".repeat(33), // 33 > 32
         ] {
             let json = REMOTE_JSON.replace("my-ovis2-finetune", bad);
@@ -660,7 +660,10 @@ mod tests {
     #[test]
     fn empty_display_fields_and_license_are_field_errors() {
         for (field, replacement) in [
-            ("\"display_name\": \"My OvisOCR2 Finetune (v2 corpus)\"", "\"display_name\": \"  \""),
+            (
+                "\"display_name\": \"My OvisOCR2 Finetune (v2 corpus)\"",
+                "\"display_name\": \"  \"",
+            ),
             ("\"family\": \"Ovis\"", "\"family\": \"\""),
             ("\"license_id\": \"apache-2.0\"", "\"license_id\": \"\""),
         ] {
@@ -684,7 +687,9 @@ mod tests {
             "lists the legal set: {}",
             error.message
         );
-        assert!(error.suggestion.to_lowercase().contains("register") || !error.suggestion.is_empty());
+        assert!(
+            error.suggestion.to_lowercase().contains("register") || !error.suggestion.is_empty()
+        );
     }
 
     #[test]
@@ -728,20 +733,14 @@ mod tests {
     #[test]
     fn source_revision_is_optional_and_length_capped() {
         let long = "x".repeat(129);
-        let json = REMOTE_JSON.replace(
-            "8a22290a0c42dbcf84739d6d4c2763f877494ae0",
-            &long,
-        );
+        let json = REMOTE_JSON.replace("8a22290a0c42dbcf84739d6d4c2763f877494ae0", &long);
         let error = parse_ok(&json).validate(SourceMode::Remote).unwrap_err();
         assert_eq!(error.kind, kind::MANIFEST_FIELD);
     }
 
     #[test]
     fn missing_projector_is_asset_role_missing() {
-        let json = local_json().replace(
-            r#" "projector": { "file": "mmproj-F16.gguf" },"#,
-            "",
-        );
+        let json = local_json().replace(r#" "projector": { "file": "mmproj-F16.gguf" },"#, "");
         let error = UserManifest::parse(json.as_bytes()).unwrap_err();
         // B-02: the role set {model} is incomplete — mmproj is required.
         assert_eq!(error.kind, kind::ASSET_ROLE_MISSING);
@@ -776,7 +775,10 @@ mod tests {
     #[test]
     fn remote_assets_require_the_full_pin_triple() {
         // B-05: no sha256/size_bytes on a remote asset → hash_missing.
-        for dropped in ["\"sha256\": \"7e371704e8f3c88638830e52866dfa88b2fd383155e3a0f9484e4ce037fdd42f\",", "\"size_bytes\": 204987079,"] {
+        for dropped in [
+            "\"sha256\": \"7e371704e8f3c88638830e52866dfa88b2fd383155e3a0f9484e4ce037fdd42f\",",
+            "\"size_bytes\": 204987079,",
+        ] {
             let json = REMOTE_JSON.replace(dropped, "");
             let manifest = parse_ok(&json);
             let error = manifest.validate(SourceMode::Remote).unwrap_err();
@@ -799,8 +801,14 @@ mod tests {
             "\"sha256\": \"not-a-hash\"",
         );
         let manifest = parse_ok(&json);
-        assert_eq!(manifest.validate(SourceMode::Remote).unwrap_err().kind, kind::MANIFEST_FIELD);
-        assert_eq!(manifest.validate(SourceMode::Local).unwrap_err().kind, kind::MANIFEST_FIELD);
+        assert_eq!(
+            manifest.validate(SourceMode::Remote).unwrap_err().kind,
+            kind::MANIFEST_FIELD
+        );
+        assert_eq!(
+            manifest.validate(SourceMode::Local).unwrap_err().kind,
+            kind::MANIFEST_FIELD
+        );
     }
 
     #[test]
@@ -888,7 +896,10 @@ mod tests {
             redact_url("https://user:secret@host.example.com/p/f.gguf?X-Amz-Signature=abc#frag"),
             "https://host.example.com/p/f.gguf"
         );
-        assert_eq!(redact_url("https://host.example.com/p?token=x"), "https://host.example.com/p");
+        assert_eq!(
+            redact_url("https://host.example.com/p?token=x"),
+            "https://host.example.com/p"
+        );
         assert_eq!(redact_url(""), "");
     }
 

@@ -162,10 +162,12 @@ mod tests {
             assert_eq!(model.byte_len, expected.bytes);
             assert_eq!(model.scope, AssetScope::Profile);
             assert_eq!(model.relative_path, "model.gguf");
-            assert!(model
-                .source
-                .as_https_url()
-                .is_some_and(|url| url.ends_with(expected.file)));
+            assert!(
+                model
+                    .source
+                    .as_https_url()
+                    .is_some_and(|url| url.ends_with(expected.file))
+            );
             let mmproj = manifest.asset(&AssetRole::new("mmproj").unwrap()).unwrap();
             assert_eq!(mmproj.sha256, OVISOCR3_MMPROJ_SHA256);
             assert_eq!(mmproj.byte_len, OVISOCR3_MMPROJ_BYTES);

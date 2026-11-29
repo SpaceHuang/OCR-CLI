@@ -276,9 +276,7 @@ mod tests {
                 relative_path: "model.gguf".into(),
                 sha256: "a".repeat(64),
                 byte_len: 1,
-                source: crate::asset::AssetSource::Https(
-                    "https://example.invalid/m.gguf".into(),
-                ),
+                source: crate::asset::AssetSource::Https("https://example.invalid/m.gguf".into()),
             }],
             runtime_binding: crate::asset::BindingRequirement {
                 runtime: RuntimeId::new("llama.cpp").unwrap(),

@@ -396,9 +396,10 @@ pub fn install_with_report(
     let mut transferred_any_asset = false;
     // D-23③: per-role sanitized effective URLs (the raw form lives only
     // in transport memory; only the redacted face is stored here).
-    let effective_urls = std::sync::Arc::new(std::sync::Mutex::new(
-        std::collections::BTreeMap::<String, String>::new(),
-    ));
+    let effective_urls = std::sync::Arc::new(std::sync::Mutex::new(std::collections::BTreeMap::<
+        String,
+        String,
+    >::new()));
     // The ticker observes the in-flight `.part` from its own thread, so the
     // whole download loop runs inside a scope that outlives every ticker.
     let result = std::thread::scope(|scope| {
@@ -445,9 +446,8 @@ pub fn install_with_report(
                     );
                 });
                 let outcome = match &descriptor.source {
-                    ocrx_inference_api::AssetSource::Https(url) => transport
-                        .download_tracked(url, part)
-                        .map(|effective| {
+                    ocrx_inference_api::AssetSource::Https(url) => {
+                        transport.download_tracked(url, part).map(|effective| {
                             // D-23③: keep only the sanitized effective URL.
                             if let Some(sanitized) = effective {
                                 effective_urls
@@ -455,13 +455,13 @@ pub fn install_with_report(
                                     .expect("effective-url mutex")
                                     .insert(role.as_str().to_owned(), sanitized);
                             }
-                        }),
+                        })
+                    }
                     // D-13: local assets ride LocalCopyTransport through the
                     // SAME staging/hash/transaction pipeline — only the fetch
                     // differs (file copy, zero network).
                     ocrx_inference_api::AssetSource::Local { dir, file } => {
-                        crate::transport::LocalCopyTransport
-                            .copy(Path::new(dir), file, part)
+                        crate::transport::LocalCopyTransport.copy(Path::new(dir), file, part)
                     }
                 };
                 stop.store(true, std::sync::atomic::Ordering::SeqCst);

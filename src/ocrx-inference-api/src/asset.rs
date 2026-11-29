@@ -354,8 +354,8 @@ mod tests {
     fn https_sources_serialize_as_plain_strings_for_receipt_compat() {
         // G2: the builtin receipt JSON face serializes `source_url` as the
         // plain URL string — the untagged enum must round-trip identically.
-        let json = serde_json::to_string(&AssetSource::Https("https://x.invalid/a.gguf".into()))
-            .unwrap();
+        let json =
+            serde_json::to_string(&AssetSource::Https("https://x.invalid/a.gguf".into())).unwrap();
         assert_eq!(json, "\"https://x.invalid/a.gguf\"");
         let round: AssetSource = serde_json::from_str(&json).unwrap();
         assert_eq!(round, AssetSource::Https("https://x.invalid/a.gguf".into()));

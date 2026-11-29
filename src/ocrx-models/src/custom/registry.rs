@@ -15,12 +15,15 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use super::manifest::UserManifest;
-use super::{kind, RegistrationError};
+use super::{RegistrationError, kind};
 
 /// The registry directory inside a cache root.
 #[must_use]
 pub fn registry_dir(cache_root: &Path) -> PathBuf {
-    cache_root.join("ocrx").join("registry").join("custom-models")
+    cache_root
+        .join("ocrx")
+        .join("registry")
+        .join("custom-models")
 }
 
 /// One registered custom model (requirement §7.1): audit metadata + the
@@ -157,7 +160,9 @@ impl CustomRegistry {
     /// (the §7.1 degradation is uniform across list/scan/management faces).
     #[must_use]
     pub fn get(&self, model_id: &str) -> Option<RegistryEntry> {
-        self.list().into_iter().find(|entry| entry.model == model_id)
+        self.list()
+            .into_iter()
+            .find(|entry| entry.model == model_id)
     }
 
     /// Whether any REGISTERED entry (including other ids) already owns a
@@ -166,7 +171,9 @@ impl CustomRegistry {
     pub fn revision_collision(&self, revision: &str, full_hash: &str) -> Option<String> {
         self.list()
             .into_iter()
-            .find(|entry| entry.revision == revision && entry.effective_manifest_sha256 != full_hash)
+            .find(|entry| {
+                entry.revision == revision && entry.effective_manifest_sha256 != full_hash
+            })
             .map(|entry| entry.model)
     }
 
@@ -178,8 +185,7 @@ impl CustomRegistry {
     /// [`RegistrationError`] `registry_io` for write/serialize failures
     /// (exit-code family 5, §10.4).
     pub fn write(&self, entry: &RegistryEntry) -> Result<(), RegistrationError> {
-        std::fs::create_dir_all(&self.dir)
-            .map_err(|error| registry_io(&self.dir, error))?;
+        std::fs::create_dir_all(&self.dir).map_err(|error| registry_io(&self.dir, error))?;
         let json = serde_json::to_string_pretty(entry).map_err(|error| {
             RegistrationError::new(
                 kind::REGISTRY_IO,
@@ -192,8 +198,7 @@ impl CustomRegistry {
             entry.model,
             crate::install::transaction_id()
         ));
-        std::fs::write(&staged, json.as_bytes())
-            .map_err(|error| registry_io(&staged, error))?;
+        std::fs::write(&staged, json.as_bytes()).map_err(|error| registry_io(&staged, error))?;
         std::fs::rename(&staged, &target).map_err(|error| {
             let _ = std::fs::remove_file(&staged);
             registry_io(&target, error)
@@ -264,9 +269,15 @@ pub(crate) mod test_support {
                     11 + index
                 )
             };
-            profiles_json.push_str(&format!(r#""{name}": {{ {pin}, "quantization": "{quant}" }}"#));
+            profiles_json.push_str(&format!(
+                r#""{name}": {{ {pin}, "quantization": "{quant}" }}"#
+            ));
         }
-        let provenance_url = if local_dir.is_some() { "" } else { "https://e.invalid" };
+        let provenance_url = if local_dir.is_some() {
+            ""
+        } else {
+            "https://e.invalid"
+        };
         let projector_pin = if local_dir.is_some() {
             format!(
                 r#""file": "{model}-mmproj.gguf", "sha256": "{}", "size_bytes": 12"#,
@@ -298,7 +309,12 @@ pub(crate) mod test_support {
             model: manifest.model.clone(),
             registered_at_epoch_ms: 1_700_000_000_000,
             source_manifest_path: "fixture.json".to_owned(),
-            source_mode: if local_dir.is_some() { "local" } else { "remote" }.to_owned(),
+            source_mode: if local_dir.is_some() {
+                "local"
+            } else {
+                "remote"
+            }
+            .to_owned(),
             source_assets_dir: local_dir.map(str::to_owned),
             effective_manifest: manifest,
             effective_manifest_sha256: full,
