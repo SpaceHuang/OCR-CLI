@@ -392,6 +392,7 @@ mod tests {
     }
 
     #[test]
+    #[allow(clippy::case_sensitive_file_extension_comparisons)] // D-15 pins lowercase .gguf
     fn custom_local_plan_carries_local_copy_sources_and_no_fake_urls() {
         // V9 custom-local shape (review RBLK-3): {kind:"local", dir, file};
         // the legacy url face is EMPTY (no pseudo-URL), zero network.

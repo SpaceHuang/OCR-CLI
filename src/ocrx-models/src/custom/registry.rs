@@ -418,7 +418,7 @@ mod tests {
 
     #[test]
     fn write_list_round_trip_and_get() {
-        let (_root, registry) = temp_registry("round");
+        let (root, registry) = temp_registry("round");
         let manifest = remote_manifest("round-trip");
         let entry = entry_for(&manifest);
         registry.write(&entry).unwrap();
@@ -428,12 +428,12 @@ mod tests {
         assert_eq!(listed[0], entry);
         assert_eq!(registry.get("round-trip"), Some(entry));
         assert_eq!(registry.get("missing"), None);
-        let _ = std::fs::remove_dir_all(_root);
+        let _ = std::fs::remove_dir_all(root);
     }
 
     #[test]
     fn corrupt_entries_degrade_with_warnings_never_blocking_the_directory() {
-        let (_root, registry) = temp_registry("corrupt");
+        let (root, registry) = temp_registry("corrupt");
         std::fs::create_dir_all(registry.dir()).unwrap();
         let good = entry_for(&remote_manifest("still-works"));
         registry.write(&good).unwrap();
@@ -446,12 +446,12 @@ mod tests {
         assert!(warnings[0].contains("bad.json"), "names the file");
         // get() degrades to None (uniform unknown-model face).
         assert_eq!(registry.get("bad"), None);
-        let _ = std::fs::remove_dir_all(_root);
+        let _ = std::fs::remove_dir_all(root);
     }
 
     #[test]
     fn revision_collision_needs_same_prefix_and_different_hash() {
-        let (_root, registry) = temp_registry("collide");
+        let (root, registry) = temp_registry("collide");
         let entry = entry_for(&remote_manifest("owner"));
         registry.write(&entry).unwrap();
         // Same revision + same full hash → NO collision (idempotent no-op).
@@ -464,12 +464,13 @@ mod tests {
             registry.revision_collision(&entry.revision, &"f".repeat(64)),
             Some("owner".to_owned())
         );
-        let _ = std::fs::remove_dir_all(_root);
+        let _ = std::fs::remove_dir_all(root);
     }
 
     #[test]
+    #[allow(clippy::case_sensitive_file_extension_comparisons)]
     fn remove_is_idempotent_and_atomic_writes_leave_no_residue() {
-        let (_root, registry) = temp_registry("remove");
+        let (root, registry) = temp_registry("remove");
         let entry = entry_for(&remote_manifest("gone-soon"));
         registry.write(&entry).unwrap();
         registry.remove("gone-soon").unwrap();
@@ -481,7 +482,8 @@ mod tests {
             .flatten()
             .map(|entry| entry.file_name().to_string_lossy().into_owned())
             .collect();
+
         assert!(leftovers.iter().all(|name| name.ends_with(".json")));
-        let _ = std::fs::remove_dir_all(_root);
+        let _ = std::fs::remove_dir_all(root);
     }
 }

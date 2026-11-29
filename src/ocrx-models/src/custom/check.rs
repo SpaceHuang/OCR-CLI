@@ -108,6 +108,7 @@ impl CheckReport {
 #[allow(clippy::too_many_lines)] // the judgment table IS the deliverable
 #[allow(unused_assignments)] // the push! macro writes `failed` in branches
 // rustc cannot statically prove are read
+#[allow(clippy::case_sensitive_file_extension_comparisons)] // D-15 pins lowercase .gguf
 pub fn check_manifest(
     manifest_bytes: &[u8],
     assets_dir: Option<&Path>,
@@ -150,8 +151,8 @@ pub fn check_manifest(
     let Some(manifest) = manifest else {
         return finish(items, model, adapter, failed, revision);
     };
-    model = manifest.model.clone();
-    adapter = manifest.adapter.clone();
+    manifest.model.clone_into(&mut model);
+    manifest.adapter.clone_into(&mut adapter);
 
     // Field rules (the shared validator, mode-aware).
     let mode = if assets_dir.is_some() {

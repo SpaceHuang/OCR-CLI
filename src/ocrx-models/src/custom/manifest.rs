@@ -282,7 +282,7 @@ fn validate_manifest(
                 format!("rename the entry, e.g. \"{}\": {{…}}", super::PROFILE_VOCABULARY[0]),
             ));
         }
-        if asset.quantization.as_deref().map_or(true, str::is_empty) {
+        if asset.quantization.as_deref().is_none_or(str::is_empty) {
             return Err(RegistrationError::new(
                 kind::MANIFEST_FIELD,
                 format!("profile '{name}' must declare a non-empty \"quantization\""),

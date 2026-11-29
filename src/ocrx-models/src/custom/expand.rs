@@ -29,6 +29,7 @@ pub const REGISTERED_ADAPTER_VERSION: &str = "0.1.0";
  ///
 /// [`RegistrationError`] when identity ids are invalid, local mode lacks
 /// the assets directory, or a resolved pin is missing.
+#[allow(clippy::missing_panics_doc)] // constant role names cannot fail
 pub fn expand(
     effective: &UserManifest,
     revision: &str,

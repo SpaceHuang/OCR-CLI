@@ -216,11 +216,7 @@ pub fn register(request: RegisterRequest<'_>) -> Result<RegisterOutcome, Registr
         rollback(&committed);
         return Err(error);
     }
-    if request.force {
-        Ok(RegisterOutcome::Registered { entry })
-    } else {
-        Ok(RegisterOutcome::Registered { entry })
-    }
+    Ok(RegisterOutcome::Registered { entry })
 }
 
 /// Resolves the install source for one custom model profile (§7.4/D-13):
@@ -308,8 +304,7 @@ pub fn resolve_install_source(
                     profile.as_str()
                 ),
                 cause: format!(
-                    "recorded dir: {} (file missing or hash changed: {file})",
-                    dir
+                    "recorded dir: {dir} (file missing or hash changed: {file})"
                 ),
                 suggestion: "local models reinstall from local files only - never \
                      fall back to network; provide the matching files: \
@@ -958,11 +953,7 @@ mod tests {
         // DIRECTORY so the copy fails AFTER the model committed.
         std::fs::remove_file(dir.join("mmproj-F16.gguf")).unwrap();
         std::fs::create_dir_all(dir.join("mmproj-F16.gguf")).unwrap();
-        let pins_dropped = json
-            .replace(
-                "\"projector\": { \"file\": \"mmproj-F16.gguf\" }",
-                "\"projector\": { \"file\": \"mmproj-F16.gguf\" }",
-            );
+        let pins_dropped = json;
         // Recompute pins from the STILL-VALID model and the (now broken)
         // projector: resolution fails at hash time → transaction aborts
         // BEFORE any commit (the cleanest two-phase discriminator is the

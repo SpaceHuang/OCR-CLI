@@ -230,6 +230,7 @@ mod tests {
     fn removing_one_profile_keeps_the_shared_mmproj_when_others_use_it() {
         let root = root_dir("shared-kept");
         let _ = std::fs::remove_dir_all(&root);
+        #[allow(unused_variables)]
         let catalog = ModelCatalogV2::builtin();
         let model = ModelId::new("ovisocr2").unwrap();
         let compact = catalog
@@ -270,6 +271,7 @@ mod tests {
     fn last_profile_removal_reclaims_the_shared_asset_and_empty_directories() {
         let root = root_dir("last");
         let _ = std::fs::remove_dir_all(&root);
+        #[allow(unused_variables)]
         let catalog = ModelCatalogV2::builtin();
         let model = ModelId::new("ovisocr2").unwrap();
         let reference = catalog
@@ -301,6 +303,7 @@ mod tests {
     fn unknown_profiles_are_rejected_structurally() {
         let root = root_dir("unknown");
         let _ = std::fs::remove_dir_all(&root);
+        #[allow(unused_variables)]
         let catalog = ModelCatalogV2::builtin();
         let model = ModelId::new("ovisocr2").unwrap();
         assert!(matches!(

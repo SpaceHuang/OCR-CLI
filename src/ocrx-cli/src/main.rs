@@ -52,68 +52,168 @@ impl ocrx_inference_api::InstallInteraction for CustomInstallInteraction {
         &mut self,
         _proposals: &[ocrx_inference_api::DownloadProposal],
     ) -> Result<bool, ocrx_inference_api::InferenceError> {
-        let manifest = &self.manifest;
-        let local = manifest
-            .assets
-            .iter()
-            .all(|asset| !asset.source.is_remote());
-        let total: u64 = manifest.assets.iter().map(|asset| asset.byte_len).sum();
-        println!("This is a CUSTOM model. ocrx did not vet its weights, license, or source.");
-        println!(
-            "  model     : {} (adapter={}, rev={})",
-            manifest.model.as_str(),
-            manifest.adapter_binding.adapter.as_str(),
-            manifest.source_revision
-        );
-        println!(
-            "  files     : {} - {} bytes total",
-            manifest.assets.len(),
-            total
-        );
-        for asset in &manifest.assets {
-            match &asset.source {
-                ocrx_inference_api::AssetSource::Https(url) => println!(
-                    "    {}  {url}",
-                    asset.relative_path
-                ),
-                ocrx_inference_api::AssetSource::Local { dir, file } => println!(
-                    "    {}  local copy from {}",
-                    asset.relative_path,
-                    Path::new(dir).join(file).display()
-                ),
-            }
-        }
-        if local {
-            println!("  source    : local directory - files are COPIED, no network access occurs");
-        }
-        println!(
-            "  license   : {} (declared, NOT verified)",
-            manifest.license_id
-        );
-        if manifest.provenance.url.is_empty() {
-            println!("  provenance: (none - local import)");
-        } else {
-            println!(
-                "  provenance: {} (declared, NOT verified)",
-                manifest.provenance.url
-            );
-        }
-        if local {
-            println!("  integrity : sha256 pinned from these exact files (TOFU) - re-verified after copy");
-        } else {
-            println!("  integrity : sha256 pinned - verified after download");
-            println!("  note      : URLs above are the initial request URLs; the downloader follows HTTPS");
-            println!("              redirects - the final host may differ and is recorded in the receipt");
-            println!("              as a redacted effective URL (scheme://host/path, credentials stripped).");
-        }
-        println!("              weights are parsed by the native llama.cpp runtime in-process.");
-        println!("              only install models from sources you trust.");
-        print!("Download and install? [y/N] ");
+        print!("{}", custom_consent_text(&self.manifest));
         use std::io::Write as _;
         let _ = std::io::stdout().flush();
         let mut answer = String::new();
         let _ = std::io::stdin().read_line(&mut answer);
         Ok(matches!(answer.trim().to_ascii_lowercase().as_str(), "y" | "yes"))
+    }
+}
+
+/// The B-13/B-13b consent face (testable rendering): mode-aware per-asset
+/// ACTUAL download source (the declared initial URL for remote, the copy
+/// dir for local), declared-not-verified license/provenance listed
+/// SEPARATELY (a mismatched provenance host never masks the real source),
+/// and the native-parsing residual-risk note (review BLOCK-7).
+fn custom_consent_text(manifest: &ocrx_inference_api::ModelManifest) -> String {
+    let local = manifest
+        .assets
+        .iter()
+        .all(|asset| !asset.source.is_remote());
+    let total: u64 = manifest.assets.iter().map(|asset| asset.byte_len).sum();
+    let mut text = String::new();
+    text.push_str("This is a CUSTOM model. ocrx did not vet its weights, license, or source.
+");
+    text.push_str(&format!(
+        "  model     : {} (adapter={}, rev={})
+",
+        manifest.model.as_str(),
+        manifest.adapter_binding.adapter.as_str(),
+        manifest.source_revision
+    ));
+    text.push_str(&format!(
+        "  files     : {} - {} bytes total
+",
+        manifest.assets.len(),
+        total
+    ));
+    for asset in &manifest.assets {
+        match &asset.source {
+            ocrx_inference_api::AssetSource::Https(url) => {
+                text.push_str(&format!("    {}  {url}
+", asset.relative_path));
+            }
+            ocrx_inference_api::AssetSource::Local { dir, file } => {
+                text.push_str(&format!(
+                    "    {}  local copy from {}
+",
+                    asset.relative_path,
+                    Path::new(dir).join(file).display()
+                ));
+            }
+        }
+    }
+    if local {
+        text.push_str(
+            "  source    : local directory - files are COPIED, no network access occurs
+",
+        );
+    }
+    text.push_str(&format!(
+        "  license   : {} (declared, NOT verified)
+",
+        manifest.license_id
+    ));
+    if manifest.provenance.url.is_empty() {
+        text.push_str("  provenance: (none - local import)
+");
+    } else {
+        text.push_str(&format!(
+            "  provenance: {} (declared, NOT verified)
+",
+            manifest.provenance.url
+        ));
+    }
+    if local {
+        text.push_str("  integrity : sha256 pinned from these exact files (TOFU) - re-verified after copy
+");
+    } else {
+        text.push_str("  integrity : sha256 pinned - verified after download
+");
+        text.push_str("  note      : URLs above are the initial request URLs; the downloader follows HTTPS
+");
+        text.push_str("              redirects - the final host may differ and is recorded in the receipt
+");
+        text.push_str("              as a redacted effective URL (scheme://host/path, credentials stripped).
+");
+    }
+    text.push_str("              weights are parsed by the native llama.cpp runtime in-process.
+");
+    text.push_str("              only install models from sources you trust.
+");
+    text.push_str("Download and install? [y/N] ");
+    text
+}
+
+#[cfg(test)]
+mod custom_consent_tests {
+    use super::*;
+
+    #[test]
+    fn consent_text_exposes_the_actual_sources_not_just_provenance() {
+        // Review BLOCK-7 discriminator: the provenance host DIFFERS from
+        // the per-asset source hosts — the consent face must show BOTH,
+        // with provenance marked declared-NOT-verified.
+        let manifest = ocrx_inference_api::ModelManifest {
+            schema_version: 2,
+            model: ocrx_inference_api::ModelId::new("consent-ft").unwrap(),
+            profile: ocrx_inference_api::ProfileId::new("balanced").unwrap(),
+            display_name: "Consent".to_owned(),
+            family: "Ovis".to_owned(),
+            quantization: "Q5_K_M".to_owned(),
+            source_revision: "a1b2c3d4e5f6".to_owned(),
+            assets: vec![ocrx_inference_api::AssetDescriptor {
+                role: ocrx_inference_api::AssetRole::new("model").unwrap(),
+                required: true,
+                scope: ocrx_inference_api::AssetScope::Profile,
+                relative_path: "model.gguf".to_owned(),
+                sha256: "a".repeat(64),
+                byte_len: 123,
+                source: ocrx_inference_api::AssetSource::Https(
+                    "https://files.example.org/dl/model.gguf".to_owned(),
+                ),
+            }],
+            runtime_binding: ocrx_inference_api::BindingRequirement {
+                runtime: ocrx_inference_api::RuntimeId::new("llama.cpp").unwrap(),
+                wrapper_version: "0.1.161".to_owned(),
+                sys_version: "0.1.161".to_owned(),
+                upstream_revision: "d".repeat(40),
+            },
+            adapter_binding: ocrx_inference_api::AdapterRequirement {
+                adapter: ocrx_inference_api::AdapterId::new("ovisocr2").unwrap(),
+                version: "0.1.0".to_owned(),
+            },
+            license_id: "apache-2.0".to_owned(),
+            provenance: ocrx_inference_api::AssetProvenance {
+                provider: "self".to_owned(),
+                url: "https://git.example.org/ml/ft".to_owned(),
+            },
+        };
+        let text = custom_consent_text(&manifest);
+        assert!(text.contains("https://files.example.org/dl/model.gguf"), "{text}");
+        assert!(text.contains("https://git.example.org/ml/ft"), "{text}");
+        assert!(text.contains("declared, NOT verified"));
+        assert!(text.contains("initial request URLs"));
+        assert!(text.contains("only install models from sources you trust"));
+        assert!(text.contains("Download and install? [y/N]"));
+    }
+
+    #[test]
+    fn local_consent_declares_zero_network_and_the_copy_dir() {
+        let mut manifest = ocrx_models::builtin::ovisocr2::ovisocr2_manifest("compact")
+            .expect("builtin manifest");
+        manifest.model = ocrx_inference_api::ModelId::new("local-ft").unwrap();
+        for asset in &mut manifest.assets {
+            asset.source = ocrx_inference_api::AssetSource::Local {
+                dir: "D:\\models\\ft".to_owned(),
+                file: asset.relative_path.clone(),
+            };
+        }
+        let text = custom_consent_text(&manifest);
+        assert!(text.contains("no network access occurs"), "{text}");
+        assert!(text.contains("local copy from D:\\models\\ft"));
+        assert!(text.contains("TOFU"));
     }
 }
 mod platform_paths;
@@ -1683,6 +1783,18 @@ fn main() {
                     // (frozen shape on creation, SS83 item 8).
                     println!("model={}", model.as_str());
                 } else {
+                    // §7.1 degradation face: corrupt registry entries are
+                    // skipped with a registry_corrupt warning; the builtin
+                    // directory stays fully functional.
+                    let (custom_entries, custom_warnings) = composed
+                        .inference
+                        .manager()
+                        .registry()
+                        .list_with_warnings();
+                    for warning in &custom_warnings {
+                        eprintln!("{warning}");
+                    }
+                    let _ = custom_entries;
                     match composed.inference.manager().list() {
                         Ok(summaries) => {
                             for summary in summaries {
@@ -2614,14 +2726,19 @@ fn run_scan_via_application(options: ScanOptions) -> ! {
             .and_then(|manifest| {
                 ocrx_inference::verify::verify_content(&cache_root, &manifest)
             });
+        // B-10 vs B-11b: a MISSING asset is `model_not_installed`; bytes
+        // that FAIL the re-hash are `hash_mismatch` (the tampered-cache
+        // face — hashes are fine nowhere, the cache changed on disk).
         match readiness {
             Ok(()) => {}
-            Err(_) => {
+            Err(ocrx_inference_api::InferenceError::MissingAsset(path)) => {
                 let message = format!(
                     "custom model '{}' is not installed (profile {}) — scan never downloads assets",
                     options.model,
                     profile_id.as_str()
                 );
+                let suggestion = "run: ocrx model install --model <id> <profile>                                   (the consent gate lives there)"
+                    .to_owned();
                 if options.report == "json" {
                     println!(
                         "{}",
@@ -2629,14 +2746,40 @@ fn run_scan_via_application(options: ScanOptions) -> ! {
                             code: 4,
                             kind: "model_not_installed".to_owned(),
                             message: message.clone(),
-                            cause: Some("asset readiness check failed (re-hashed from disk)".to_owned()),
-                            suggestion: Some("run: ocrx model install --model <id> <profile> (the consent gate lives there)".to_owned()),
+                            cause: Some(format!("missing asset: {path}")),
+                            suggestion: Some(suggestion),
                         }
                         .to_json()
                     );
                 } else {
                     eprintln!("error code=4 kind=model_not_installed {message}");
-                    eprintln!("  fix  : ocrx model install --model {} {} (the consent gate lives there; a tampered cache points at `ocrx model verify`)", options.model, profile_id.as_str());
+                    eprintln!("  fix  : {suggestion}");
+                }
+                std::process::exit(4);
+            }
+            Err(error) => {
+                let message = format!(
+                    "cached assets of custom model '{}' (profile {}) changed on disk",
+                    options.model,
+                    profile_id.as_str()
+                );
+                let suggestion = "ocrx model verify --model <id> <profile> to confirm,                                   or remove + install again".to_owned();
+                if options.report == "json" {
+                    println!(
+                        "{}",
+                        ocrx_output::ErrorReport {
+                            code: 4,
+                            kind: "hash_mismatch".to_owned(),
+                            message: message.clone(),
+                            cause: Some(error.to_string()),
+                            suggestion: Some(suggestion),
+                        }
+                        .to_json()
+                    );
+                } else {
+                    eprintln!("error code=4 kind=hash_mismatch {message}");
+                    eprintln!("  cause: {error}");
+                    eprintln!("  fix  : {suggestion}");
                 }
                 std::process::exit(4);
             }
@@ -5434,6 +5577,270 @@ model=ovisocr3
         let builtin = String::from_utf8(output.stdout).unwrap();
         assert!(!builtin.contains("\"origin\""), "{builtin}");
         assert!(!builtin.contains("\"sha256\""));
+        let _ = std::fs::remove_dir_all(&cache);
+    }
+
+    #[test]
+    fn cli_custom_scan_derives_ovisocr3_semantics_from_the_declared_adapter() {
+        // V6 end-to-end: a custom model declaring adapter=ovisocr3 runs the
+        // OVISOCR3 pack bytes through the capture harness — semantics ride
+        // the ADAPTER, not the model id (D-6).
+        let cache =
+            std::env::temp_dir().join(format!("ocrx-v6-adapter-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&cache);
+        let assets_dir = cache.join("gguf");
+        std::fs::create_dir_all(&assets_dir).unwrap();
+        std::fs::write(assets_dir.join("mmproj-F16.gguf"), b"mmproj-bytes-12").unwrap();
+        std::fs::write(assets_dir.join("ft-Q8.gguf"), b"model-bytes!").unwrap();
+        let manifest = r#"{
+            "schema_version": 1,
+            "model": "v6-ovis3-ft",
+            "display_name": "V6 Fixture",
+            "family": "Ovis",
+            "adapter": "ovisocr3",
+            "license_id": "apache-2.0",
+            "provenance": { "provider": "self", "url": "" },
+            "projector": { "file": "mmproj-F16.gguf" },
+            "profiles": { "quality": { "file": "ft-Q8.gguf", "quantization": "Q8_0" } }
+        }"#;
+        let path = cache.join("v6.json");
+        std::fs::write(&path, manifest).unwrap();
+        let output = run_cli_with_cache(
+            &[
+                "model",
+                "register",
+                path.to_str().unwrap(),
+                "--assets",
+                assets_dir.to_str().unwrap(),
+            ],
+            &cache,
+        );
+        assert!(output.status.success(), "register");
+        let pdf = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../benchmarks/fixtures/pdf/normal-1-page.pdf");
+        let capture = cache.join("prompts.txt");
+        let output_dir = cache.join("out");
+        let output = run_cli_with_env(
+            &[
+                "scan",
+                pdf.to_str().unwrap(),
+                "--model",
+                "v6-ovis3-ft",
+                "--pdf-mode",
+                "ocr",
+                "-o",
+                output_dir.to_str().unwrap(),
+            ],
+            &[
+                ("OCRX_MODEL_CACHE", cache.to_str().unwrap()),
+                (
+                    "OCRX_PDFIUM_LIBRARY",
+                    pdfium_library_for_tests().to_str().unwrap(),
+                ),
+                ("OCRX_E2E_CAPTURE_OUT", capture.to_str().unwrap()),
+            ],
+        );
+        assert!(output.status.success(), "capture scan: {output:?}");
+        let prompts = std::fs::read_to_string(&capture).unwrap();
+        assert!(!prompts.is_empty(), "OCR pages must reach the backend");
+        let pack = ocrx_scan::ocr::prompt::pack_for_adapter(
+            &ocrx_inference_api::AdapterId::new("ovisocr3").unwrap(),
+        );
+        for prompt in prompts.split("---PROMPT---\n").filter(|p| !p.is_empty()) {
+            assert_eq!(
+                prompt.trim_end_matches('\n'),
+                pack.prompt,
+                "pack rides the adapter"
+            );
+        }
+        // The result model object reports the DECLARED adapter.
+        let result = std::fs::read_to_string(output_dir.join("result.json")).unwrap();
+        assert!(result.contains("\"adapter\":\"ovisocr3\""), "{result}");
+        assert!(result.contains("\"origin\":\"custom\""));
+        let _ = std::fs::remove_dir_all(&cache);
+    }
+
+    #[test]
+    fn cli_custom_registry_corruption_degrades_list_and_builtin_faces() {
+        // V7: a corrupt registry entry is skipped with a warning; the
+        // builtin directory stays fully functional (normal exit).
+        let cache =
+            std::env::temp_dir().join(format!("ocrx-corrupt-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&cache);
+        let fixture_dir = cache.join("fixtures");
+        std::fs::create_dir_all(&fixture_dir).unwrap();
+        let path = fixture_dir.join("ok-ft.json");
+        std::fs::write(&path, custom_model_fixture("ok-ft")).unwrap();
+        let output = run_cli_with_cache(
+            &["model", "register", path.to_str().unwrap()],
+            &cache,
+        );
+        assert!(output.status.success());
+        let registry_dir = cache.join("ocrx").join("registry").join("custom-models");
+        std::fs::write(registry_dir.join("broken.json"), b"{ not json").unwrap();
+        let output = run_cli_with_cache(&["model", "list"], &cache);
+        assert!(output.status.success(), "corruption never blocks");
+        let stdout = String::from_utf8(output.stdout).unwrap();
+        assert_eq!(
+            stdout,
+            "model=ovisocr2
+model=ovisocr3
+model=ok-ft
+",
+            "the well-formed entry still lists: {stdout}"
+        );
+        let stderr = String::from_utf8(output.stderr).unwrap();
+        assert!(stderr.contains("corrupt registry entry"), "{stderr}");
+        assert!(stderr.contains("broken.json"), "names the file: {stderr}");
+        let _ = std::fs::remove_dir_all(&cache);
+    }
+
+    #[test]
+    fn cli_overridden_cache_root_is_the_single_resolution_for_all_faces() {
+        // D-22/V1 exemption discriminator: with OCRX_MODEL_CACHE set, the
+        // management faces AND the scan-side resolution share the SAME
+        // unified root (the historical dual-root fork is fixed) — the
+        // custom model registered in the override root is VISIBLE to the
+        // scan face (list/plan/doctor read the same registry).
+        let cache =
+            std::env::temp_dir().join(format!("ocrx-d22-root-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&cache);
+        let fixture_dir = cache.join("fixtures");
+        std::fs::create_dir_all(&fixture_dir).unwrap();
+        let path = fixture_dir.join("root-ft.json");
+        std::fs::write(&path, custom_model_fixture("root-ft")).unwrap();
+        let output = run_cli_with_cache(
+            &["model", "register", path.to_str().unwrap()],
+            &cache,
+        );
+        assert!(output.status.success(), "register into the override root");
+        // The plan face (scan-side resolution) sees the override-root entry.
+        let output = run_cli_with_cache(
+            &[
+                "model",
+                "recommend",
+                "--model",
+                "root-ft",
+                "balanced",
+                "--report",
+                "json",
+            ],
+            &cache,
+        );
+        assert!(output.status.success(), "plan resolves in the override root");
+        let stdout = String::from_utf8(output.stdout).unwrap();
+        assert!(stdout.contains("\"model\":\"root-ft\""), "{stdout}");
+        assert!(stdout.contains("\"cache_root\":"));
+        // doctor --model resolves the custom model from the same root.
+        let output = run_cli_with_cache(
+            &["doctor", "--model", "root-ft"],
+            &cache,
+        );
+        assert!(output.status.success(), "doctor custom face");
+        let stdout = String::from_utf8(output.stdout).unwrap();
+        assert!(stdout.contains("origin=custom adapter=ovisocr2"), "{stdout}");
+        let _ = std::fs::remove_dir_all(&cache);
+    }
+
+    #[test]
+    fn cli_e2e_builtin_weights_reregistered_as_a_custom_id_scan_end_to_end() {
+        // V2 real-weights smoke (gated: OCRX_E2E_MODEL=1 + installed
+        // ovisocr2 compact): the builtin weights register under an
+        // INDEPENDENT id via --assets (TOFU pins the same bytes) and scan
+        // one real PDF page end-to-end — zero new weights prove the full
+        // custom pipeline (requirement V2).
+        if std::env::var_os("OCRX_E2E_MODEL").is_none() {
+            eprintln!("skipped: set OCRX_E2E_MODEL=1 with installed ovisocr2 assets");
+            return;
+        }
+        let builtin_root = ocrx_models::default_cache_root();
+        let revision = ocrx_inference::builtin::OVISOCR2_REVISION;
+        let model_file = builtin_root
+            .join("ocrx")
+            .join("models")
+            .join("ovisocr2")
+            .join(revision)
+            .join("compact")
+            .join("model.gguf");
+        let mmproj_file = builtin_root
+            .join("ocrx")
+            .join("models")
+            .join("ovisocr2")
+            .join(revision)
+            .join("mmproj-F16.gguf");
+        if !model_file.is_file() || !mmproj_file.is_file() {
+            eprintln!("skipped: builtin ovisocr2 assets not installed");
+            return;
+        }
+        // Copy the weights into the fixture dir (register COPIES sources;
+        // reusing the cache files directly would make the "copy" a same-
+        // volume move-in-place that pins the LIVE cache files).
+        let cache =
+            std::env::temp_dir().join(format!("ocrx-e2e-custom-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&cache);
+        let assets_dir = cache.join("weights");
+        std::fs::create_dir_all(&assets_dir).unwrap();
+        std::fs::hard_link(&model_file, assets_dir.join("e2e-Q4_K_M.gguf"))
+            .or_else(|_| std::fs::copy(&model_file, assets_dir.join("e2e-Q4_K_M.gguf")).map(|_| ()))
+            .expect("weights available");
+        std::fs::hard_link(&mmproj_file, assets_dir.join("e2e-mmproj-F16.gguf"))
+            .or_else(|_| {
+                std::fs::copy(&mmproj_file, assets_dir.join("e2e-mmproj-F16.gguf")).map(|_| ())
+            })
+            .expect("mmproj available");
+        let manifest = r#"{
+            "schema_version": 1,
+            "model": "e2e-custom-ovis2",
+            "display_name": "E2E custom alias of the builtin weights",
+            "family": "Ovis",
+            "adapter": "ovisocr2",
+            "license_id": "apache-2.0",
+            "provenance": { "provider": "local-alias", "url": "" },
+            "projector": { "file": "e2e-mmproj-F16.gguf" },
+            "profiles": { "compact": { "file": "e2e-Q4_K_M.gguf", "quantization": "Q4_K_M" } }
+        }"#;
+        let path = cache.join("e2e.json");
+        std::fs::write(&path, manifest).unwrap();
+        let output = run_cli_with_cache(
+            &[
+                "model",
+                "register",
+                path.to_str().unwrap(),
+                "--assets",
+                assets_dir.to_str().unwrap(),
+                "--report",
+                "json",
+            ],
+            &cache,
+        );
+        assert!(output.status.success(), "TOFU register: {output:?}");
+        let pdf = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../benchmarks/fixtures/pdf/normal-1-page.pdf");
+        let output_dir = cache.join("out");
+        let output = run_cli_with_env(
+            &[
+                "scan",
+                pdf.to_str().unwrap(),
+                "--model",
+                "e2e-custom-ovis2",
+                "--pdf-mode",
+                "ocr",
+                "-o",
+                output_dir.to_str().unwrap(),
+            ],
+            &[
+                ("OCRX_MODEL_CACHE", cache.to_str().unwrap()),
+                (
+                    "OCRX_PDFIUM_LIBRARY",
+                    pdfium_library_for_tests().to_str().unwrap(),
+                ),
+            ],
+        );
+        assert!(output.status.success(), "real scan: {output:?}");
+        let result = std::fs::read_to_string(output_dir.join("result.json")).unwrap();
+        assert!(ocrx_core::is_valid_json(&result));
+        assert!(result.contains("\"origin\":\"custom\""), "{result}");
+        assert!(result.contains("\"id\":\"e2e-custom-ovis2\""));
         let _ = std::fs::remove_dir_all(&cache);
     }
 

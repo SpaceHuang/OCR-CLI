@@ -258,6 +258,7 @@ pub fn install(context: InstallContext<'_>) -> Result<InstallReceipt, InferenceE
 /// Offline/license/disk/transport/hash categories; a failed transaction
 /// never exposes half a valid asset set (reverse-order rollback restores
 /// the previous bytes, `.part` files are cleaned).
+#[allow(clippy::missing_panics_doc)] // expect on ticker join is infallible (stop-flag thread)
 pub fn install_with_report(
     context: InstallContext<'_>,
 ) -> Result<InstallRunReport, InferenceError> {

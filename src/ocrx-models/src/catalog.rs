@@ -26,6 +26,11 @@ pub fn is_builtin(model: &ModelId) -> bool {
 /// # Errors
 ///
 /// [`InferenceError::UnsupportedModel`] for ids in neither layer.
+///
+/// # Panics
+///
+/// Never: the frozen builtin profiles are compile-time constants; custom
+/// vocabulary profiles are validated at registration.
 pub fn layered_profiles(
     cache_root: &Path,
     model: &ModelId,
@@ -51,6 +56,10 @@ pub fn layered_profiles(
 /// # Errors
 ///
 /// [`InferenceError::UnsupportedModel`] / [`InferenceError::UnsupportedProfile`].
+///
+/// # Panics
+///
+/// Never: expansion validates its own output before returning.
 pub fn layered_manifest(
     cache_root: &Path,
     model: &ModelId,
@@ -78,6 +87,10 @@ pub fn layered_manifest(
 /// # Errors
 ///
 /// [`InferenceError::UnsupportedModel`] for ids in neither layer.
+///
+/// # Panics
+///
+/// Never: builtin models always declare profiles.
 pub fn layered_adapter(
     cache_root: &Path,
     model: &ModelId,
@@ -104,6 +117,10 @@ pub fn layered_adapter(
 ///
 /// [`InferenceError::UnsupportedModel`], the memory floor, or
 /// [`InferenceError::UnsupportedProfile`].
+///
+/// # Panics
+///
+/// Never: registered custom models always declare 1-4 profiles.
 pub fn layered_resolve_profile(
     cache_root: &Path,
     model: &ModelId,

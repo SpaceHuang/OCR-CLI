@@ -135,13 +135,20 @@ impl Transport for CurlTransport {
                 output.status.code()
             )));
         }
-        let effective = String::from_utf8_lossy(&output.stdout)
-            .lines()
-            .rev()
-            .find(|line| line.starts_with("http"))
-            .map(str::to_owned);
-        Ok(effective.as_deref().map(crate::custom::manifest::redact_url))
+        Ok(parse_effective_url(&String::from_utf8_lossy(&output.stdout))
+            .map(|url| crate::custom::manifest::redact_url(&url)))
     }
+}
+
+/// Extracts the `%{url_effective}` line from curl's stdout (the write-out
+/// face is the LAST http line). Visible for tests.
+#[must_use]
+pub fn parse_effective_url(stdout: &str) -> Option<String> {
+    stdout
+        .lines()
+        .rev()
+        .find(|line| line.starts_with("http"))
+        .map(str::to_owned)
 }
 
 /// One fake route: URL prefix → controlled bytes or controlled failure.
@@ -263,6 +270,25 @@ impl LocalCopyTransport {
 #[cfg(test)]
 mod local_copy_tests {
     use super::*;
+
+    #[test]
+    fn effective_url_parsing_takes_the_last_http_line() {
+        let stdout = "progress noise
+https://cdn.example.com/model.gguf?X-Amz-Signature=secret
+";
+        assert_eq!(
+            parse_effective_url(stdout).as_deref(),
+            Some("https://cdn.example.com/model.gguf?X-Amz-Signature=secret")
+        );
+        // Sanitized face: the signature query never leaves transport.
+        let sanitized = parse_effective_url(stdout)
+            .map(|url| crate::custom::manifest::redact_url(&url))
+            .unwrap();
+        assert_eq!(sanitized, "https://cdn.example.com/model.gguf");
+        assert!(!sanitized.contains("secret"));
+        assert_eq!(parse_effective_url("no url here
+"), None);
+    }
 
     #[test]
     fn local_copy_serves_files_with_zero_network_semantics() {
