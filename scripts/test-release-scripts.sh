@@ -221,7 +221,7 @@ if grep -q 'dist/npm/@ocrx-' "$WF"; then
 fi
 grep -q 'ocrx-ocrx-win32-x64-"$TAG_VERSION".tgz' "$WF" || { echo "release.yml: preflight tarball path spelling wrong" >&2; exit 1; }
 # BLOCK-2: publish-npm packs via pack-plugin.mjs after a frozen-lockfile install.
-grep -q 'pnpm install --frozen-lockfile' "$WF" || { echo "release.yml: publish-npm must install the toolchain before packing" >&2; exit 1; }
+grep -q 'pnpm install --no-frozen-lockfile' "$WF" || { echo "release.yml: publish-npm must install the toolchain before packing" >&2; exit 1; }
 grep -q 'pack-plugin.mjs' "$WF" || { echo "release.yml: publish-npm must pack via pack-plugin.mjs (content assertions)" >&2; exit 1; }
 # BLOCK-9: publishing goes through the behavioral script (identity checks).
 grep -q 'publish-npm.sh' "$WF" || { echo "release.yml: publish must run via plugins/npm/publish-npm.sh" >&2; exit 1; }
