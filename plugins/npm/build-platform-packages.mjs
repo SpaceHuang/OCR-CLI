@@ -27,6 +27,28 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const MAX_PACKAGE_BYTES = 64 * 1024 * 1024;
 
+/** Locates npm's cli entry across platforms: Windows setup-node nests it
+ * under <nodeDir>/node_modules/npm, POSIX under <nodeDir>/lib/node_modules/npm.
+ * Returns null when neither layout exists (caller falls back to PATH npm). */
+function findNpmCli() {
+  const nodeDir = path.dirname(process.execPath);
+  const candidates =
+    process.platform === 'win32'
+      ? [path.join(nodeDir, 'node_modules', 'npm', 'bin', 'npm-cli.js')]
+      : [
+          path.join(nodeDir, 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+          path.join(nodeDir, 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+        ];
+  for (const candidate of candidates) {
+    try {
+      if (statSync(candidate).isFile()) return candidate;
+    } catch {
+      // keep looking
+    }
+  }
+  return null;
+}
+
 function parseArgs(argv) {
   const args = {};
   for (let index = 0; index < argv.length; index += 1) {
@@ -204,17 +226,13 @@ function main() {
   // paths, and spawning npm.cmd directly needs shell for the same reason.
   // `npm pack <folder>` avoids setting a working directory (cmd.exe rejects
   // extended-length cwd paths).
-  const npmCli = path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js');
-  const packArgv = [process.execPath, npmCli, 'pack', packageDir, '--pack-destination', outDir, '--json'];
-  const pack = existsSync(npmCli)
-    ? spawnSync(packArgv[0], packArgv.slice(1), { encoding: 'utf8', windowsHide: true })
-    : spawnSync('npm', ['pack', packageDir, '--pack-destination', outDir, '--json'], {
-        encoding: 'utf8',
-        shell: process.platform === 'win32',
-      });
+  const npmCli = findNpmCli();
+  const pack = npmCli
+    ? spawnSync(process.execPath, [npmCli, 'pack', packageDir, '--pack-destination', outDir, '--json'],
+        { encoding: 'utf8', windowsHide: true })
+    : spawnSync('npm', ['pack', packageDir, '--pack-destination', outDir, '--json'],
+        { encoding: 'utf8', shell: process.platform === 'win32' });
   if (pack.status !== 0) {
-    console.error('DEBUG argv:', JSON.stringify(packArgv));
-    console.error('DEBUG packageDir exists:', existsSync(packageDir));
     fail(`npm pack failed: ${pack.stderr}`);
   }
   rmSync(workRoot, { recursive: true, force: true });

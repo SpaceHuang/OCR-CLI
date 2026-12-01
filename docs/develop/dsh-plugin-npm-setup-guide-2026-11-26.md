@@ -24,14 +24,13 @@
 
 ## ☑ 第 3 步：开启 2FA（3 分钟）
 
+> **2026-11-28 实测更新**：npm 账号已并入 GitHub 账号体系，2FA **只支持 Security Key / Passkey（WebAuthn）路线**——Authenticator App（TOTP）的新增注册已被平台取消，设置页只剩 "Security key" 一个选项，这是现状而非页面缺失。
+
 1. 头像菜单（右上角）→ **Account**（或直达 <https://www.npmjs.com/settings/~/profile>）；
 2. 找到 **Two-Factor Authentication** → **Enable 2FA**；
-3. 方式二选一：
-   - **Authenticator App**（推荐）：Microsoft Authenticator / Google Authenticator / 1Password 扫码；
-   - **Security Key**：WebAuthn（YubiKey、Touch ID、Windows Hello 均可）；
-4. 输入一次验证码确认；
-5. **把恢复码（recovery codes）抄下来存进密码管理器**——手机丢了这是唯一救生索；
-6. 2FA 档位保持默认（登录 + 敏感操作）即可；**不影响 CI**——细粒度令牌发布时不需要 OTP。
+3. 会弹出 **Windows 安全中心**（Windows Hello：PIN / 人脸）——按提示完成验证即可激活；注意此时弹出的二维码是 passkey **跨设备交接码**，要用**手机相机**（不是 Authenticator App）扫，给手机也注册一个 passkey；
+4. **至少注册两个凭据**（这台电脑的 Windows Hello + 手机的 passkey）——npm 对 passkey 类 2FA 不提供恢复码，全部凭据丢失即账号不可用；
+5. 2FA 档位保持默认（登录 + 敏感操作）即可；**不影响 CI**——细粒度令牌发布时不需要 OTP。
 
 ## ☑ 第 4 步：创建 `@ocrx` 组织（2 分钟）
 
