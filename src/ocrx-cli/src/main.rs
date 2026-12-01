@@ -4487,6 +4487,26 @@ mod tests {
         command
     }
 
+    /// Resolves a usable pdfium library for render-requiring tests, or
+    /// `None` when none exists — the CI contract (ci.yml: unit/integration
+    /// tests SELF-SKIP without runtime pdfium; only the plugin-integration
+    /// job installs it). Cross-platform: vendored dll/dylib/so first, then
+    /// the ambient `OCRX_PDFIUM_LIBRARY`.
+    fn test_pdfium_library() -> Option<PathBuf> {
+        let workspace = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let vendored = [
+            workspace.join("vendor/pdfium/bin/pdfium.dll"),
+            workspace.join("vendor/pdfium/lib/libpdfium.dylib"),
+            workspace.join("vendor/pdfium/lib/libpdfium.so"),
+        ];
+        if let Some(found) = vendored.iter().find(|path| path.is_file()) {
+            return Some(found.clone());
+        }
+        std::env::var_os("OCRX_PDFIUM_LIBRARY")
+            .map(PathBuf::from)
+            .filter(|path| path.is_file())
+    }
+
     /// The vendored PDFium library directory: the repo root itself, or the
     /// main checkout two levels up from a nested worktree.
     fn pdfium_library_for_tests() -> PathBuf {
@@ -5528,6 +5548,10 @@ model=ovisocr3
             &cache,
         );
         assert!(output.status.success(), "local register");
+        let Some(pdfium) = test_pdfium_library() else {
+            eprintln!("skipping: no vendored or OCRX_PDFIUM_LIBRARY pdfium available");
+            return;
+        };
         let pdf = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("../../benchmarks/fixtures/pdf/normal-1-page.pdf");
         let capture = cache.join("prompts.txt");
@@ -5545,10 +5569,7 @@ model=ovisocr3
             ],
             &[
                 ("OCRX_MODEL_CACHE", cache.to_str().unwrap()),
-                (
-                    "OCRX_PDFIUM_LIBRARY",
-                    pdfium_library_for_tests().to_str().unwrap(),
-                ),
+                ("OCRX_PDFIUM_LIBRARY", pdfium.to_str().unwrap()),
                 ("OCRX_E2E_CAPTURE_OUT", capture.to_str().unwrap()),
             ],
         );
@@ -5653,6 +5674,10 @@ model=ovisocr3
             &cache,
         );
         assert!(output.status.success(), "register");
+        let Some(pdfium) = test_pdfium_library() else {
+            eprintln!("skipping: no vendored or OCRX_PDFIUM_LIBRARY pdfium available");
+            return;
+        };
         let pdf = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("../../benchmarks/fixtures/pdf/normal-1-page.pdf");
         let capture = cache.join("prompts.txt");
@@ -5670,10 +5695,7 @@ model=ovisocr3
             ],
             &[
                 ("OCRX_MODEL_CACHE", cache.to_str().unwrap()),
-                (
-                    "OCRX_PDFIUM_LIBRARY",
-                    pdfium_library_for_tests().to_str().unwrap(),
-                ),
+                ("OCRX_PDFIUM_LIBRARY", pdfium.to_str().unwrap()),
                 ("OCRX_E2E_CAPTURE_OUT", capture.to_str().unwrap()),
             ],
         );
