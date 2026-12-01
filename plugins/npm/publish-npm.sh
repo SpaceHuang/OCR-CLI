@@ -83,8 +83,24 @@ fi
 
 publish() {
   local tarball="$1" pkg="$2"
-  npm publish --access public "$tarball"
-  echo "published $pkg@$VERSION from $tarball"
+  # Publish against the OFFICIAL registry explicitly: runner or user .npmrc
+  # files often point at a mirror (npmmirror etc.), which is read-only and
+  # would reject publishes with a confusing auth error.
+  local err_file
+  err_file=$(mktemp)
+  if npm publish --access public --registry=https://registry.npmjs.org "$tarball" 2>"$err_file"; then
+    rm -f "$err_file"
+    echo "published $pkg@$VERSION from $tarball"
+    return 0
+  fi
+  # Publish failed: distinguish EOTP (the account's 2FA mode demands OTP even
+  # for token publishes — unfixable from CI, must be changed on npmjs.com)
+  # from other errors, so the runner output explains itself.
+  if grep -q 'EOTP' "$err_file"; then
+    fail "npm publish rejected with EOTP: the npm account's 2FA mode demands a one-time password even for token publishes. Change the account 2FA mode to 'Authorization only' on npmjs.com (Account -> Two-Factor Authentication), then re-run this job."
+  fi
+  fail "npm publish failed: $(tail -3 "$err_file" | tr '
+' ' ')"
 }
 
 # Order is frozen (plan stage 8): platform packages FIRST — the plugin's

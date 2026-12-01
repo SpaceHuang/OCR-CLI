@@ -30,7 +30,7 @@
 2. 找到 **Two-Factor Authentication** → **Enable 2FA**；
 3. 会弹出 **Windows 安全中心**（Windows Hello：PIN / 人脸）——按提示完成验证即可激活；注意此时弹出的二维码是 passkey **跨设备交接码**，要用**手机相机**（不是 Authenticator App）扫，给手机也注册一个 passkey；
 4. **至少注册两个凭据**（这台电脑的 Windows Hello + 手机的 passkey）——npm 对 passkey 类 2FA 不提供恢复码，全部凭据丢失即账号不可用；
-5. 2FA 档位保持默认（登录 + 敏感操作）即可；**不影响 CI**——细粒度令牌发布时不需要 OTP。
+5. **2FA 档位必须改为 "Authorization only"**（Account → Two-Factor Authentication 页面可改）——默认档位 "Authorization and writes" 会对**所有写操作（含 token 发布）要求 OTP**，CI 无法输入 OTP，publish 必报 EOTP（2026-11-29 首次发布实测踩坑）；"Authorization only" 只对登录要求验证，token 发布畅通。
 
 ## ☑ 第 4 步：创建 `@ocrx` 组织（2 分钟）
 
