@@ -23,7 +23,7 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 
 use ocrx_inference_api::{
-    AssetDescriptor, AssetProvenance, AssetRole, AssetScope, InferenceError, ModelId,
+    AssetDescriptor, AssetProvenance, AssetRole, AssetScope, AssetSource, InferenceError, ModelId,
 };
 
 use crate::transport::Transport;
@@ -149,7 +149,7 @@ impl LayoutModelManifest {
                     asset.role
                 )));
             }
-            if !asset.source_url.starts_with("https://") {
+            if !asset.source.is_remote() {
                 return Err(InferenceError::InvalidManifest(format!(
                     "asset {} source_url is not HTTPS-pinned",
                     asset.role
@@ -270,7 +270,7 @@ pub fn paddlex_layout_manifest(
                 relative_path: asset.file.clone(),
                 sha256: asset.sha256.to_ascii_lowercase(),
                 byte_len: asset.size_bytes,
-                source_url: format!("{base}/{}", asset.file),
+                source: AssetSource::Https(format!("{base}/{}", asset.file)),
             })
         })
         .collect::<Result<Vec<_>, InferenceError>>()?;
@@ -319,7 +319,12 @@ pub fn ensure_layout_assets(
                 })?;
             }
             let part = path.with_extension("part");
-            transport.download(&asset.source_url, &part)?;
+            let AssetSource::Https(url) = &asset.source else {
+                return Err(InferenceError::InvalidManifest(
+                    "layout assets are always https-pinned".into(),
+                ));
+            };
+            transport.download(url, &part)?;
             verify_file(&part, &asset.sha256, asset.byte_len)?;
             std::fs::rename(&part, &path).map_err(|error| {
                 InferenceError::Transport(format!("cache commit failed: {error}"))
@@ -398,11 +403,14 @@ mod tests {
         assert_eq!(weights.relative_path, "inference.pdiparams");
         assert!(weights.required);
         assert_eq!(weights.scope, AssetScope::Revision);
-        assert!(
-            weights
-                .source_url
-                .starts_with("https://hf-mirror.com/PaddlePaddle/PP-DocLayoutV2/resolve/")
+        assert_eq!(
+            weights.source.as_https_url(),
+            Some(weights.source.as_https_url().expect("layout is https")),
+            "layout assets stay https-pinned"
         );
+        assert!(weights.source.as_https_url().is_some_and(|url| {
+            url.starts_with("https://hf-mirror.com/PaddlePaddle/PP-DocLayoutV2/resolve/")
+        }));
         // Preprocessing params come from the manifest (never call-site
         // hardcoded) — the values the B0'/pairing runs actually used.
         assert_eq!(manifest.runtime.target_size, 800);
@@ -438,7 +446,9 @@ mod tests {
             relative_path: file.to_owned(),
             sha256: ocrx_primitives::sha256(bytes),
             byte_len: bytes.len() as u64,
-            source_url: format!("https://hf-mirror.invalid/ppv2/resolve/testrev/{file}"),
+            source: ocrx_inference_api::AssetSource::Https(format!(
+                "https://hf-mirror.invalid/ppv2/resolve/testrev/{file}"
+            )),
         };
         LayoutModelManifest {
             schema_version: 1,
@@ -490,13 +500,13 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
         let bytes = b"layout graph bytes";
         let fake = FakeTransport::new();
-        fake.serve(&manifest.assets[0].source_url, bytes);
+        fake.serve(manifest.assets[0].source.as_https_url().unwrap(), bytes);
         let paths = ensure_layout_assets(&root, &manifest, &fake).unwrap();
         assert_eq!(paths.len(), 1);
         assert_eq!(std::fs::read(&paths[0]).unwrap(), bytes);
         assert_eq!(
             fake.requested_urls(),
-            vec![manifest.assets[0].source_url.clone()]
+            vec![manifest.assets[0].source.as_https_url().unwrap().to_owned()]
         );
         // No .part litter next to the committed asset.
         assert!(!paths[0].with_extension("part").exists());
@@ -509,7 +519,10 @@ mod tests {
         let root = cache("wrong_bytes");
         let _ = std::fs::remove_dir_all(&root);
         let fake = FakeTransport::new();
-        fake.serve(&manifest.assets[0].source_url, b"corrupted");
+        fake.serve(
+            manifest.assets[0].source.as_https_url().unwrap(),
+            b"corrupted",
+        );
         assert!(matches!(
             ensure_layout_assets(&root, &manifest, &fake),
             Err(InferenceError::HashMismatch(_))

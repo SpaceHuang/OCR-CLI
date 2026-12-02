@@ -16,6 +16,23 @@ pub trait Transport {
     /// Returns [`InferenceError::Transport`] for failures;
     /// implementations must refuse non-HTTPS URLs.
     fn download(&self, url: &str, destination: &Path) -> Result<(), InferenceError>;
+
+    /// Downloads AND reports the effective (post-redirect) URL, SANITIZED
+    /// to `scheme://host/path` (requirement D-23③: the raw effective URL —
+    /// whose query often carries signatures — lives only in transport
+    /// memory and never enters any output face). The default keeps the
+    /// plain face (no tracking) for fakes and local copies.
+    ///
+    /// # Errors
+    ///
+    /// Same categories as [`Transport::download`].
+    fn download_tracked(
+        &self,
+        url: &str,
+        destination: &Path,
+    ) -> Result<Option<String>, InferenceError> {
+        self.download(url, destination).map(|()| None)
+    }
 }
 
 /// HTTPS-only curl production transport (same frozen flags as the legacy
@@ -84,6 +101,56 @@ impl Transport for CurlTransport {
             )))
         }
     }
+
+    fn download_tracked(
+        &self,
+        url: &str,
+        destination: &Path,
+    ) -> Result<Option<String>, InferenceError> {
+        // D-23③: `--write-out "%{url_effective}"` reports the FINAL
+        // (post-redirect) URL on stdout; the sanitized form is the only
+        // value that leaves this function — signatures in the query are
+        // stripped here (B.0 credential exception).
+        if !url.starts_with("https://") {
+            return Err(InferenceError::Transport(format!(
+                "non-HTTPS asset source refused: {url}"
+            )));
+        }
+        if let Some(parent) = destination.parent() {
+            std::fs::create_dir_all(parent).map_err(|error| {
+                InferenceError::Transport(format!("unable to create destination: {error}"))
+            })?;
+        }
+        let destination_str = destination
+            .to_str()
+            .ok_or_else(|| InferenceError::Transport("destination path is not UTF-8".into()))?;
+        let mut command = curl_download_command(url, destination_str);
+        command.arg("--write-out").arg("\n%{url_effective}");
+        let output = command
+            .output()
+            .map_err(|error| InferenceError::Transport(error.to_string()))?;
+        if !output.status.success() {
+            return Err(InferenceError::Transport(format!(
+                "curl failed with status {:?}",
+                output.status.code()
+            )));
+        }
+        Ok(
+            parse_effective_url(&String::from_utf8_lossy(&output.stdout))
+                .map(|url| crate::custom::manifest::redact_url(&url)),
+        )
+    }
+}
+
+/// Extracts the `%{url_effective}` line from curl's stdout (the write-out
+/// face is the LAST http line). Visible for tests.
+#[must_use]
+pub fn parse_effective_url(stdout: &str) -> Option<String> {
+    stdout
+        .lines()
+        .rev()
+        .find(|line| line.starts_with("http"))
+        .map(str::to_owned)
 }
 
 /// One fake route: URL prefix → controlled bytes or controlled failure.
@@ -168,6 +235,88 @@ impl Transport for FakeTransport {
             }
             Err(error) => Err(error.clone()),
         }
+    }
+}
+
+/// Local copy transport (requirement D-13, review BLOCK-1 revision): serves
+/// pinned local sources through the SAME staging/hash/transaction pipeline
+/// as remote downloads — only the fetch differs (plain file copy, ZERO
+/// network). Integrity rides the pinned sha256 like every other asset.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct LocalCopyTransport;
+
+impl LocalCopyTransport {
+    /// Copies `dir/file` onto the staged `destination` path.
+    ///
+    /// # Errors
+    ///
+    /// [`InferenceError::MissingAsset`] when the source file is absent;
+    /// [`InferenceError::Transport`] for copy failures.
+    pub fn copy(&self, dir: &Path, file: &str, destination: &Path) -> Result<(), InferenceError> {
+        let source = dir.join(file);
+        if !source.is_file() {
+            return Err(InferenceError::MissingAsset(
+                source.to_string_lossy().into_owned(),
+            ));
+        }
+        if let Some(parent) = destination.parent() {
+            std::fs::create_dir_all(parent)
+                .map_err(|error| InferenceError::Transport(error.to_string()))?;
+        }
+        std::fs::copy(&source, destination)
+            .map(|_| ())
+            .map_err(|error| InferenceError::Transport(format!("local copy failed: {error}")))
+    }
+}
+
+#[cfg(test)]
+mod local_copy_tests {
+    use super::*;
+
+    #[test]
+    fn effective_url_parsing_takes_the_last_http_line() {
+        let stdout = "progress noise
+https://cdn.example.com/model.gguf?X-Amz-Signature=secret
+";
+        assert_eq!(
+            parse_effective_url(stdout).as_deref(),
+            Some("https://cdn.example.com/model.gguf?X-Amz-Signature=secret")
+        );
+        // Sanitized face: the signature query never leaves transport.
+        let sanitized = parse_effective_url(stdout)
+            .map(|url| crate::custom::manifest::redact_url(&url))
+            .unwrap();
+        assert_eq!(sanitized, "https://cdn.example.com/model.gguf");
+        assert!(!sanitized.contains("secret"));
+        assert_eq!(
+            parse_effective_url(
+                "no url here
+"
+            ),
+            None
+        );
+    }
+
+    #[test]
+    fn local_copy_serves_files_with_zero_network_semantics() {
+        let root = std::env::temp_dir().join(format!("ocrx-local-copy-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join("model.gguf"), b"gguf-bytes").unwrap();
+        let destination = root.join("staged").join("model.gguf.part");
+        LocalCopyTransport
+            .copy(&root, "model.gguf", &destination)
+            .unwrap();
+        assert_eq!(std::fs::read(&destination).unwrap(), b"gguf-bytes");
+        // Missing source → MissingAsset naming the resolved path.
+        let error = LocalCopyTransport
+            .copy(&root, "absent.gguf", &destination)
+            .unwrap_err();
+        assert!(
+            matches!(error, InferenceError::MissingAsset(ref path) if path.contains("absent.gguf")),
+            "{error:?}"
+        );
+        let _ = std::fs::remove_dir_all(&root);
     }
 }
 

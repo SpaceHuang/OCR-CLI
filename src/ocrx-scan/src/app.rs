@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 
 use ocrx_core::{PageClassification, PageType, PdfReasonCode, ProcessingMethod, QualityTier};
 use ocrx_inference_api::{
-    InferenceService, InstallPolicy, PrepareRequest, StaticInferenceIdentity,
+    AdapterId, InferenceService, InstallPolicy, PrepareRequest, StaticInferenceIdentity,
 };
 use ocrx_output::{
     PageIncomplete, PageMarkdown, PdfIdentity, ScanCompatibility, ScanOcrSide, ScanRoute,
@@ -129,6 +129,11 @@ pub struct DocumentOptions {
     /// O3-T16: the requested model id ("ovisocr2" default — the frozen
     /// default face; "ovisocr3" rides the CLI gate open in the same task).
     pub model: String,
+    /// D-6 adapter-keyed derivation (custom-model requirement §9.1): the
+    /// protocol adapter the requested model binds to (CLI-resolved through
+    /// the layered catalog). Execution semantics — prompt pack, ladder —
+    /// key off THIS id; scan never resolves user registries itself.
+    pub adapter: String,
     pub install: InstallPolicy,
     /// R2.5: the table-reread configuration (Some = `--table-reread on`
     /// with the layout model resolved through the R2.0 manifest chain).
@@ -161,6 +166,7 @@ impl Default for DocumentOptions {
             requested_profile: "auto".to_owned(),
             requested_device: "auto".to_owned(),
             model: "ovisocr2".to_owned(),
+            adapter: "ovisocr2".to_owned(),
             install: InstallPolicy::offline(),
             reread: None,
             structure_reread: None,
@@ -589,7 +595,8 @@ impl ScanApplication {
         let request_model = ocrx_inference_api::ModelId::new(&options.model).map_err(|error| {
             std::io::Error::new(std::io::ErrorKind::InvalidData, error.to_string())
         })?;
-        let pack = crate::ocr::prompt::pack_for(&request_model);
+        let adapter = AdapterId::new(&options.adapter).expect("CLI-resolved adapter id is valid");
+        let pack = crate::ocr::prompt::pack_for_adapter(&adapter);
         let side = ScanOcrSide {
             prompt_id: pack.id.to_owned(),
             prompt_version: pack.version.to_owned(),
@@ -1081,7 +1088,7 @@ impl ScanApplication {
                     .filter(|value| !value.is_empty())
                     .map(std::path::PathBuf::from),
                 // Option-a mitigation: per-model degeneration ladder.
-                ladder: crate::ladder_for_model(&request_model),
+                ladder: crate::ladder_for_adapter(&adapter),
                 // SP-T01 round-6: the effective base grid (resolved
                 // per-model default), recorded in boundary samples.
                 base_image_tokens: options.max_image_tokens,

@@ -47,6 +47,8 @@ ALLOWED_DEPS: dict[str, set[str]] = {
         "ocrx-inference-api",
         "ocrx-output",
         "ocrx-pdf",
+        # M4.2/D-64 layout-model constants (manifest-freeze data face).
+        "ocrx-models",
     },
     "ocrx-eval": {
         "ocrx-core",
@@ -68,6 +70,9 @@ ALLOWED_DEPS: dict[str, set[str]] = {
         "ocrx-scan",
         "ocrx-output",
         "ocrx-skill",
+        # The composition root drives ModelManagerImpl directly (plan 8.13);
+        # custom-model faces extend that data face.
+        "ocrx-models",
     },
 }
 
@@ -104,6 +109,12 @@ FORBIDDEN_SOURCES: dict[str, list[str]] = {
     "ocrx-output": ["ocrx_scan::", "ocrx_eval::"],
     "ocrx-models": ["ocrx_runtime::", "ocrx_pdf::", "ocrx_inference::"],
 }
+
+# Custom-ocr-model requirement (§12 architecture check): the USER REGISTRY
+# resolution lives ONLY in `ocrx-models` — `ocrx-inference`/`ocrx-scan`
+# stay unaware of custom models (they see manifest v2 and adapter ids only).
+CUSTOM_REGISTRY_TOKENS = ["CustomRegistry", "custom::registry", "custom_models"]
+CUSTOM_UNAWARE_CRATES = ["ocrx-inference", "ocrx-scan", "ocrx-inference-api"]
 
 DEP_RE = re.compile(r"^(?:([\w-]+)\s*=\s*(?:\{[^}]*?path\s*=\s*\"|\")\.\./([\w-]+))", re.M)
 # `path = "../ocrx-xxx"` inside a dependency block of Cargo.toml
@@ -174,6 +185,22 @@ def main() -> int:
                     rel = rs_file.relative_to(WORKSPACE)
                     violations.append(
                         f"{crate}: forbidden identifier {needle!r} in {rel}"
+                    )
+
+    # Custom-registry awareness check (custom-ocr-model §12).
+    for crate in CUSTOM_UNAWARE_CRATES:
+        crate_dir = SRC / crate / "src"
+        if not crate_dir.is_dir():
+            continue
+        for rs_file in crate_dir.rglob("*.rs"):
+            text = rs_file.read_text(encoding="utf-8", errors="replace")
+            for needle in CUSTOM_REGISTRY_TOKENS:
+                if needle in text:
+                    rel = rs_file.relative_to(WORKSPACE)
+                    violations.append(
+                        f"{crate}: user-registry token {needle!r} must live in "
+                        "ocrx-models only (ocrx-inference/ocrx-scan stay custom-"
+                        f"unaware) in {rel}"
                     )
 
     if violations:

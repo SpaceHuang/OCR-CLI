@@ -7,7 +7,7 @@
 //! T088. `RetrySampling` comes from the inference API — the scan never
 //! references runtime types.
 
-use ocrx_inference_api::{ModelId, RetrySampling};
+use ocrx_inference_api::{AdapterId, RetrySampling};
 use ocrx_primitives::CancellationToken;
 use std::io;
 
@@ -137,12 +137,14 @@ pub const OVISOCR3_DEGENERATION_RETRY_LADDER: &[DegenerationRetryStep] = &[
     },
 ];
 
-/// The degeneration ladder for one model (option-a mitigation): OvisOCR3
-/// runs the sampling-first order; every other model (and an unregistered
-/// id) runs the frozen OvisOCR2 ladder unchanged.
+/// The degeneration ladder for one ADAPTER (option-a mitigation; D-6
+/// adapter-keyed derivation): the ovisocr3 adapter runs the sampling-first
+/// order; every other adapter (and an unregistered one) runs the frozen
+/// ladder unchanged. User models inherit the ladder of their DECLARED
+/// adapter (custom-model requirement §9.1).
 #[must_use]
-pub fn ladder_for_model(model: &ModelId) -> &'static [DegenerationRetryStep] {
-    match model.as_str() {
+pub fn ladder_for_adapter(adapter: &AdapterId) -> &'static [DegenerationRetryStep] {
+    match adapter.as_str() {
         "ovisocr3" => OVISOCR3_DEGENERATION_RETRY_LADDER,
         _ => DEGENERATION_RETRY_LADDER,
     }
@@ -161,7 +163,7 @@ mod ovisocr3_ladder_tests {
         // grid rung is a no-op there (the base budget is already 2048).
         // OvisOCR2 keeps the frozen order byte-identically; unknown models
         // fall back to the frozen ladder (safe default).
-        let ovisocr2 = crate::ladder_for_model(&ModelId::new("ovisocr2").unwrap());
+        let ovisocr2 = crate::ladder_for_adapter(&AdapterId::new("ovisocr2").unwrap());
         assert_eq!(ovisocr2[0].image_tokens, Some(2048));
         assert!(ovisocr2[0].sampling.is_none());
         assert_eq!(
@@ -176,7 +178,7 @@ mod ovisocr3_ladder_tests {
         assert_eq!(ovisocr2[2].render_budget, Some((4096, 4096)));
         assert_eq!(ovisocr2[2].image_tokens, Some(2048));
         assert!(ovisocr2[3].column_split);
-        let ovisocr3 = crate::ladder_for_model(&ModelId::new("ovisocr3").unwrap());
+        let ovisocr3 = crate::ladder_for_adapter(&AdapterId::new("ovisocr3").unwrap());
         assert_eq!(
             ovisocr3[0].sampling,
             Some(RetrySampling {
@@ -190,7 +192,7 @@ mod ovisocr3_ladder_tests {
         // ovisocr2 carries the adjudicated M2 rung (4 rungs).
         assert_eq!(ovisocr3.len(), 3);
         assert_eq!(ovisocr2.len(), 4);
-        let unknown = crate::ladder_for_model(&ModelId::new("qwen3.8").unwrap());
+        let unknown = crate::ladder_for_adapter(&AdapterId::new("qwen3-vl").unwrap());
         assert_eq!(unknown.as_ptr(), ovisocr2.as_ptr());
     }
 

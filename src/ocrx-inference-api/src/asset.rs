@@ -32,8 +32,48 @@ pub struct AssetDescriptor {
     /// Pinned lowercase SHA-256 of the file content.
     pub sha256: String,
     pub byte_len: u64,
+    /// Where the pinned bytes come from (D-13 narrow extension).
+    pub source: AssetSource,
+}
+
+/// Where a pinned asset comes from (requirement D-13, review BLOCK-1
+/// revision): pinned HTTPS for builtin/remote-custom manifests, or a local
+/// directory copy for `--assets` imports. Local sources never face HTTPS
+/// validation — the register transaction pins their hashes (TOFU, D-10).
+///
+/// Untagged serialization: [`AssetSource::Https`] round-trips as a plain
+/// string so the builtin receipt/plan JSON faces stay byte-identical (G2);
+/// [`AssetSource::Local`] serializes as `{"dir":…,"file":…}`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum AssetSource {
     /// Pinned HTTPS source URL.
-    pub source_url: String,
+    Https(String),
+    /// Local copy source: the recorded assets directory + file name.
+    Local {
+        /// The registry-recorded original `--assets` directory.
+        dir: String,
+        /// Safe single-segment file name inside `dir`.
+        file: String,
+    },
+}
+
+impl AssetSource {
+    /// The pinned HTTPS URL when this is a remote source.
+    #[must_use]
+    pub fn as_https_url(&self) -> Option<&str> {
+        match self {
+            Self::Https(url) => Some(url),
+            Self::Local { .. } => None,
+        }
+    }
+
+    /// Whether this asset installs from the network (`false` = local copy,
+    /// zero network — requirement D-21).
+    #[must_use]
+    pub const fn is_remote(&self) -> bool {
+        matches!(self, Self::Https(_))
+    }
 }
 
 /// Runtime binding a model requires (frozen wrapper/sys/upstream values).
@@ -173,11 +213,31 @@ impl ModelManifest {
                     asset.role, asset.relative_path
                 )));
             }
-            if !asset.source_url.starts_with("https://") {
-                return Err(InferenceError::InvalidManifest(format!(
-                    "asset {} source must be pinned HTTPS",
-                    asset.role
-                )));
+            match &asset.source {
+                AssetSource::Https(url) => {
+                    if !url.starts_with("https://") {
+                        return Err(InferenceError::InvalidManifest(format!(
+                            "asset {} source must be pinned HTTPS",
+                            asset.role
+                        )));
+                    }
+                }
+                // D-13: local copy sources skip HTTPS validation entirely;
+                // only the directory and file-segment safety faces apply.
+                AssetSource::Local { dir, file } => {
+                    if dir.trim().is_empty() {
+                        return Err(InferenceError::InvalidManifest(format!(
+                            "asset {} has an empty local source directory",
+                            asset.role
+                        )));
+                    }
+                    if !is_safe_relative_path(file) {
+                        return Err(InferenceError::InvalidManifest(format!(
+                            "asset {} has an unsafe local source file {:?}",
+                            asset.role, file
+                        )));
+                    }
+                }
             }
         }
         if self.runtime_binding.wrapper_version.trim().is_empty()
@@ -286,8 +346,53 @@ mod tests {
             relative_path: path.to_owned(),
             sha256: "a".repeat(64),
             byte_len: 100,
-            source_url: "https://example.invalid/a.gguf".to_owned(),
+            source: AssetSource::Https("https://example.invalid/a.gguf".to_owned()),
         }
+    }
+
+    #[test]
+    fn https_sources_serialize_as_plain_strings_for_receipt_compat() {
+        // G2: the builtin receipt JSON face serializes `source_url` as the
+        // plain URL string — the untagged enum must round-trip identically.
+        let json =
+            serde_json::to_string(&AssetSource::Https("https://x.invalid/a.gguf".into())).unwrap();
+        assert_eq!(json, "\"https://x.invalid/a.gguf\"");
+        let round: AssetSource = serde_json::from_str(&json).unwrap();
+        assert_eq!(round, AssetSource::Https("https://x.invalid/a.gguf".into()));
+    }
+
+    #[test]
+    fn local_sources_skip_https_validation_but_face_safety_rules() {
+        // D-13: local copy sources are legal inside an otherwise-valid
+        // manifest (no HTTPS pin, D-10 TOFU covers integrity).
+        let mut manifest = manifest(vec![
+            descriptor("model", "model.gguf", AssetScope::Profile),
+            descriptor("mmproj", "mmproj.gguf", AssetScope::Revision),
+        ]);
+        manifest.assets[0].source = AssetSource::Local {
+            dir: "D:\\models\\my-ft".to_owned(),
+            file: "model.gguf".to_owned(),
+        };
+        assert_eq!(manifest.validate(), Ok(()));
+        assert!(!manifest.assets[0].source.is_remote());
+        assert!(manifest.assets[0].source.as_https_url().is_none());
+        // Empty dir / unsafe file are rejected.
+        manifest.assets[0].source = AssetSource::Local {
+            dir: "  ".to_owned(),
+            file: "model.gguf".to_owned(),
+        };
+        assert!(matches!(
+            manifest.validate(),
+            Err(InferenceError::InvalidManifest(_))
+        ));
+        manifest.assets[0].source = AssetSource::Local {
+            dir: "D:\\models".to_owned(),
+            file: "../escape.gguf".to_owned(),
+        };
+        assert!(matches!(
+            manifest.validate(),
+            Err(InferenceError::InvalidManifest(_))
+        ));
     }
 
     fn manifest(assets: Vec<AssetDescriptor>) -> ModelManifest {
@@ -363,7 +468,7 @@ mod tests {
             Err(InferenceError::InvalidManifest(_))
         ));
         let mut invalid = manifest(vec![descriptor("model", "model.gguf", AssetScope::Profile)]);
-        invalid.assets[0].source_url = "http://example.invalid/a.gguf".to_owned();
+        invalid.assets[0].source = AssetSource::Https("http://example.invalid/a.gguf".to_owned());
         assert!(matches!(
             invalid.validate(),
             Err(InferenceError::InvalidManifest(_))

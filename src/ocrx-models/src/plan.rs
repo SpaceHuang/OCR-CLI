@@ -12,8 +12,6 @@ use std::path::{Path, PathBuf};
 
 use ocrx_inference_api::{InferenceError, ModelId};
 
-use crate::catalog::ModelCatalogV2;
-use crate::recommend::recommend_profile;
 use crate::verify;
 
 /// One planned download asset (manifest order).
@@ -21,7 +19,25 @@ use crate::verify;
 pub struct InstallPlanAsset {
     pub role: String,
     pub path: PathBuf,
+    /// Shared builtin/custom field (requirement D-21, review RBLK-3):
+    /// NOT a new key — the builtin plan keeps it in place.
     pub size_bytes: u64,
+    /// D-21 mode-aware source shape (custom plans only): `{kind:"https",
+    /// url}` | `{kind:"local", dir, file}` — the plugin reads `source.kind`
+    /// with zero heuristics (SS13.4). Omitted for builtin plans (G2).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source: Option<PlanAssetSource>,
+    /// D-9 (custom plans only): the pinned digest. Omitted for builtins.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sha256: Option<String>,
+}
+
+/// D-21 source shape (serialize-only DTO).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum PlanAssetSource {
+    Https { url: String },
+    Local { dir: String, file: String },
 }
 
 /// Machine-readable install plan, schema_version 1 (plan D-4). Serialized by
@@ -40,6 +56,15 @@ pub struct InstallPlan {
     pub assets: Vec<InstallPlanAsset>,
     pub installed: bool,
     pub cache_root: PathBuf,
+    /// D-9 conditional-additive (custom plans only). `None` = builtin, and
+    /// ALL additive keys below stay omitted so the builtin plan JSON stays
+    /// byte-identical (G2, review BLOCK-4).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub origin: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub license_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub provenance_url: Option<String>,
 }
 
 /// Inputs for [`InstallPlan::resolve`].
@@ -66,28 +91,42 @@ impl InstallPlan {
     /// Unknown model, memory below the profile floor, or cache-layout
     /// rejection.
     pub fn resolve(request: PlanRequest<'_>) -> Result<Self, InferenceError> {
-        let catalog = ModelCatalogV2::builtin();
+        // Layered (custom-ocr-model requirement §10.1): builtin catalog ⊕
+        // user registry. Custom `auto` rides the fixed-vocabulary order
+        // (D-20), builtin keeps the frozen memory ladder.
         let profile = match request.profile {
             Some(explicit) => explicit.clone(),
-            None => {
-                let profiles = catalog.profiles(request.model)?;
-                let names: Vec<&str> = profiles
-                    .iter()
-                    .map(ocrx_inference_api::ProfileId::as_str)
-                    .collect();
-                recommend_profile(&names, request.memory_gb)?
-            }
+            None => crate::catalog::layered_resolve_profile(
+                request.cache_root,
+                request.model,
+                "auto",
+                request.memory_gb,
+            )?,
         };
-        let manifest = catalog.manifest(request.model, &profile)?;
+        let manifest =
+            crate::catalog::layered_manifest(request.cache_root, request.model, &profile)?;
+        let is_custom = !crate::catalog::is_builtin(request.model);
         let mut assets = Vec::new();
         let mut size_bytes = 0_u64;
         for asset in &manifest.assets {
             let path = crate::cache::asset_cache_path(request.cache_root, &manifest, &asset.role)?;
             size_bytes = size_bytes.saturating_add(asset.byte_len);
+            let source = is_custom.then(|| match &asset.source {
+                ocrx_inference_api::AssetSource::Https(url) => {
+                    PlanAssetSource::Https { url: url.clone() }
+                }
+                ocrx_inference_api::AssetSource::Local { dir, file } => PlanAssetSource::Local {
+                    dir: dir.clone(),
+                    file: file.clone(),
+                },
+            });
+            let sha256 = is_custom.then(|| asset.sha256.clone());
             assets.push(InstallPlanAsset {
                 role: asset.role.as_str().to_owned(),
                 path,
                 size_bytes: asset.byte_len,
+                source,
+                sha256,
             });
         }
         // `installed` uses the same size+sha256 face as install's idempotent
@@ -112,6 +151,9 @@ impl InstallPlan {
             assets,
             installed,
             cache_root: request.cache_root.to_path_buf(),
+            origin: is_custom.then_some("custom"),
+            license_id: is_custom.then(|| manifest.license_id.clone()),
+            provenance_url: is_custom.then(|| manifest.provenance.url.clone()),
         })
     }
 }
@@ -280,6 +322,107 @@ mod tests {
             pinned.size_bytes, ladder.size_bytes,
             "non-ladder rung differs"
         );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    fn custom_entry(root: &std::path::Path, model: &str, local: bool) {
+        let entry = crate::custom::registry::test_support::entry(
+            model,
+            "ovisocr2",
+            &[("balanced", "Q5_K_M")],
+            if local {
+                Some(root.to_str().unwrap())
+            } else {
+                None
+            },
+        );
+        crate::custom::registry::CustomRegistry::new(root)
+            .write(&entry)
+            .unwrap();
+    }
+
+    #[test]
+    fn builtin_plan_keeps_zero_new_keys_byte_identically() {
+        // V9/G2 paired discriminator (review BLOCK-4): the builtin plan JSON
+        // has NO additive keys — origin/license_id/source/sha256 absent.
+        let root = std::env::temp_dir().join(format!("ocrx-plan-bi-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let plan = plan_for("ovisocr3", 32, &root);
+        let json = serde_json::to_string(&plan).unwrap();
+        assert!(!json.contains("\"origin\""), "{json}");
+        assert!(!json.contains("\"license_id\""), "{json}");
+        assert!(!json.contains("\"provenance_url\""), "{json}");
+        assert!(!json.contains("\"source\""), "{json}");
+        assert!(!json.contains("\"sha256\""), "{json}");
+        assert!(json.contains("\"size_bytes\""), "shared field stays");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn custom_remote_plan_carries_the_mode_aware_source_faces() {
+        // V9 custom-remote shape: origin + license_id + provenance_url +
+        // per-asset {kind:"https", url} + sha256.
+        let root = std::env::temp_dir().join(format!("ocrx-plan-cr-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        custom_entry(&root, "plan-remote-ft", false);
+        let plan = InstallPlan::resolve(PlanRequest {
+            model: &ModelId::new("plan-remote-ft").unwrap(),
+            memory_gb: 32,
+            default_model: "ovisocr3",
+            cache_root: &root,
+            profile: Some(&ProfileId::new("balanced").unwrap()),
+        })
+        .unwrap();
+        assert_eq!(plan.origin, Some("custom"));
+        assert_eq!(plan.license_id.as_deref(), Some("apache-2.0"));
+        for asset in &plan.assets {
+            let source = asset.source.as_ref().expect("custom plans carry sources");
+            match source {
+                PlanAssetSource::Https { url } => {
+                    assert!(url.starts_with("https://e.invalid/"), "{url}")
+                }
+                PlanAssetSource::Local { .. } => panic!("remote plan has local sources"),
+            }
+            assert_eq!(asset.sha256.as_deref().map(str::len), Some(64));
+        }
+        let json = serde_json::to_string(&plan).unwrap();
+        assert!(json.contains("\"kind\":\"https\""), "{json}");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    #[allow(clippy::case_sensitive_file_extension_comparisons)] // D-15 pins lowercase .gguf
+    fn custom_local_plan_carries_local_copy_sources_and_no_fake_urls() {
+        // V9 custom-local shape (review RBLK-3): {kind:"local", dir, file};
+        // the legacy url face is EMPTY (no pseudo-URL), zero network.
+        let root = std::env::temp_dir().join(format!("ocrx-plan-cl-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        custom_entry(&root, "plan-local-ft", true);
+        let plan = InstallPlan::resolve(PlanRequest {
+            model: &ModelId::new("plan-local-ft").unwrap(),
+            memory_gb: 32,
+            default_model: "ovisocr3",
+            cache_root: &root,
+            profile: Some(&ProfileId::new("balanced").unwrap()),
+        })
+        .unwrap();
+        for asset in &plan.assets {
+            match asset.source.as_ref().expect("local sources") {
+                PlanAssetSource::Local { dir, file } => {
+                    assert!(!dir.is_empty() && file.ends_with(".gguf"));
+                }
+                PlanAssetSource::Https { .. } => panic!("local plan has https sources"),
+            }
+        }
+        // No pseudo-URLs: the legacy url face lives on the manager trait
+        // item (empty for local) — here the source shape IS the truth.
+        assert!(
+            plan.assets
+                .iter()
+                .all(|asset| matches!(asset.source, Some(PlanAssetSource::Local { .. })))
+        );
+        let json = serde_json::to_string(&plan).unwrap();
+        assert!(json.contains("\"kind\":\"local\""), "{json}");
         let _ = std::fs::remove_dir_all(&root);
     }
 

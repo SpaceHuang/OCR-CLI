@@ -43,7 +43,9 @@ pub enum InstallEvent<'a> {
     },
     DownloadStart {
         role: &'a str,
-        url: &'a str,
+        /// The pinned source face (mode-aware, D-21): the CLI renders the
+        /// URL for remote downloads and a local-copy line for local assets.
+        source: &'a ocrx_inference_api::AssetSource,
         byte_len: u64,
         attempt: u32,
     },
@@ -156,6 +158,11 @@ pub struct InstallContext<'a> {
     /// Register a best-effort signal handler that purges THIS transaction's
     /// `.part` files before exiting (plan D-7; the CLI enables it).
     pub handle_signals: bool,
+    /// D-9 conditional-additive origin (requirement custom-ocr-model):
+    /// `Some("custom")` adds `origin`/`provenance_url` (+ per-asset
+    /// sanitized effective URLs) to the receipt; `None` (builtin) keeps
+    /// the receipt byte-identical (G2).
+    pub origin: Option<&'a str>,
 }
 
 /// Emits an event when an observer is attached.
@@ -251,6 +258,7 @@ pub fn install(context: InstallContext<'_>) -> Result<InstallReceipt, InferenceE
 /// Offline/license/disk/transport/hash categories; a failed transaction
 /// never exposes half a valid asset set (reverse-order rollback restores
 /// the previous bytes, `.part` files are cleaned).
+#[allow(clippy::missing_panics_doc)] // expect on ticker join is infallible (stop-flag thread)
 pub fn install_with_report(
     context: InstallContext<'_>,
 ) -> Result<InstallRunReport, InferenceError> {
@@ -264,7 +272,12 @@ pub fn install_with_report(
     if verify_content(cache_root, manifest).is_ok() {
         let receipt_path = receipt_path(cache_root, manifest)?;
         if !receipt_path.is_file() {
-            write_receipt(cache_root, manifest)?;
+            write_receipt(
+                cache_root,
+                manifest,
+                context.origin,
+                &std::collections::BTreeMap::new(),
+            )?;
         }
         let verify = verify_report_for(cache_root, manifest, observer)?;
         emit(observer, InstallEvent::Done);
@@ -309,7 +322,7 @@ pub fn install_with_report(
             .filter_map(|role| {
                 manifest.asset(role).map(|asset| DownloadProposal {
                     role: role.clone(),
-                    url: asset.source_url.clone(),
+                    url: asset.source.as_https_url().unwrap_or_default().to_owned(),
                     byte_len: asset.byte_len,
                     license_id: manifest.license_id.clone(),
                 })
@@ -381,6 +394,12 @@ pub fn install_with_report(
     let mut download_report = DownloadReport::default();
     let mut verify_report = VerifyReport::default();
     let mut transferred_any_asset = false;
+    // D-23③: per-role sanitized effective URLs (the raw form lives only
+    // in transport memory; only the redacted face is stored here).
+    let effective_urls = std::sync::Arc::new(std::sync::Mutex::new(std::collections::BTreeMap::<
+        String,
+        String,
+    >::new()));
     // The ticker observes the in-flight `.part` from its own thread, so the
     // whole download loop runs inside a scope that outlives every ticker.
     let result = std::thread::scope(|scope| {
@@ -408,7 +427,7 @@ pub fn install_with_report(
                     observer,
                     InstallEvent::DownloadStart {
                         role: role.as_str(),
-                        url: &descriptor.source_url,
+                        source: &descriptor.source,
                         byte_len: descriptor.byte_len,
                         attempt,
                     },
@@ -426,7 +445,25 @@ pub fn install_with_report(
                         ticker_stop,
                     );
                 });
-                let outcome = transport.download(&descriptor.source_url, part);
+                let outcome = match &descriptor.source {
+                    ocrx_inference_api::AssetSource::Https(url) => {
+                        transport.download_tracked(url, part).map(|effective| {
+                            // D-23③: keep only the sanitized effective URL.
+                            if let Some(sanitized) = effective {
+                                effective_urls
+                                    .lock()
+                                    .expect("effective-url mutex")
+                                    .insert(role.as_str().to_owned(), sanitized);
+                            }
+                        })
+                    }
+                    // D-13: local assets ride LocalCopyTransport through the
+                    // SAME staging/hash/transaction pipeline — only the fetch
+                    // differs (file copy, zero network).
+                    ocrx_inference_api::AssetSource::Local { dir, file } => {
+                        crate::transport::LocalCopyTransport.copy(Path::new(dir), file, part)
+                    }
+                };
                 stop.store(true, std::sync::atomic::Ordering::SeqCst);
                 let _ = ticker.join();
                 match outcome {
@@ -484,7 +521,12 @@ pub fn install_with_report(
         }
         return Err(error);
     }
-    write_receipt(cache_root, manifest)?;
+    write_receipt(
+        cache_root,
+        manifest,
+        context.origin,
+        &effective_urls.lock().expect("effective-url mutex").clone(),
+    )?;
     // Aggregate rate over the whole run (0 when nothing transferred).
     let elapsed_secs = started.elapsed().as_secs_f64();
     download_report.downloaded = transferred_any_asset;
@@ -575,19 +617,32 @@ impl SignalPurgeGuard {
     }
 }
 
-/// Advisory revision-level install lock (upstream hardening): `create_new`
-/// means a holder is detected atomically; a lock whose recorded PID is no
-/// longer alive is reclaimed. The holder PID is written into the file so a
-/// crashed process's lock is distinguishable from a live one.
-struct InstallLock {
+/// Advisory lock (upstream hardening): `create_new` means a holder is
+/// detected atomically; a lock whose recorded PID is no longer alive is
+/// reclaimed. The holder PID is written into the file so a crashed
+/// process's lock is distinguishable from a live one. Shared by the
+/// install transaction (`.install.lock`) and the register/unregister
+/// registry transaction (`registry.lock`, requirement §7.1) — the same
+/// advisory-lock family.
+pub(crate) struct InstallLock {
     path: std::path::PathBuf,
     owner: String,
-    file: std::fs::File,
+    // NOTE: no open file handle is retained — on Windows an open handle
+    // blocks the Drop-time `remove_file`, leaving a stale lock that the
+    // SAME process then cannot re-acquire (the holder PID is still alive).
+    // The lock semantics ride the file's existence, not the handle.
 }
 
 impl InstallLock {
     fn acquire(directory: &std::path::Path) -> Result<Self, InferenceError> {
-        let path = directory.join(".install.lock");
+        Self::acquire_named(directory, ".install.lock")
+    }
+
+    pub(crate) fn acquire_named(
+        directory: &std::path::Path,
+        file_name: &str,
+    ) -> Result<Self, InferenceError> {
+        let path = directory.join(file_name);
         let create = || {
             std::fs::OpenOptions::new()
                 .write(true)
@@ -627,7 +682,8 @@ impl InstallLock {
             .map_err(|_| InferenceError::InstallLocked(path.to_string_lossy().into_owned()))?;
         file.flush()
             .map_err(|_| InferenceError::InstallLocked(path.to_string_lossy().into_owned()))?;
-        Ok(Self { path, owner, file })
+        drop(file);
+        Ok(Self { path, owner })
     }
 }
 
@@ -841,7 +897,13 @@ struct ReceiptAsset<'a> {
     sha256: &'a str,
     byte_len: u64,
     scope: &'a str,
-    source_url: &'a str,
+    /// Untagged [`AssetSource`]: builtin (Https) serializes as the plain
+    /// URL string — the receipt face stays byte-identical (G2).
+    source_url: &'a ocrx_inference_api::AssetSource,
+    /// D-23③ conditional-additive: the SANITIZED post-redirect URL
+    /// (`scheme://host/path`); omitted for builtin receipts.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    effective_url: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -854,11 +916,26 @@ struct ReceiptFile<'a> {
     assets: Vec<ReceiptAsset<'a>>,
     runtime_binding: &'a ocrx_inference_api::BindingRequirement,
     adapter_binding: &'a ocrx_inference_api::AdapterRequirement,
+    /// D-9 conditional-additive (custom models only): audit origin.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    origin: Option<&'a str>,
+    /// D-9 conditional-additive (custom only): declared-but-NOT-verified
+    /// provenance URL.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    provenance_url: Option<&'a str>,
 }
 
 /// Writes the deterministic receipt JSON (stable field order via the
-/// serde struct declaration; assets keep manifest order).
-fn write_receipt(cache_root: &Path, manifest: &ModelManifest) -> Result<(), InferenceError> {
+/// serde struct declaration; assets keep manifest order). Custom models
+/// add `origin`/`provenance_url`/per-asset sanitized `effective_url`
+/// (D-9/D-23③); builtin receipts stay byte-identical (all additive
+/// fields omitted, G2).
+fn write_receipt(
+    cache_root: &Path,
+    manifest: &ModelManifest,
+    origin: Option<&str>,
+    effective_urls: &std::collections::BTreeMap<String, String>,
+) -> Result<(), InferenceError> {
     let path = receipt_path(cache_root, manifest)?;
     let file = ReceiptFile {
         schema_version: 1,
@@ -877,11 +954,18 @@ fn write_receipt(cache_root: &Path, manifest: &ModelManifest) -> Result<(), Infe
                     ocrx_inference_api::AssetScope::Profile => "profile",
                     ocrx_inference_api::AssetScope::Revision => "revision",
                 },
-                source_url: &asset.source_url,
+                source_url: &asset.source,
+                effective_url: if origin.is_some() {
+                    effective_urls.get(asset.role.as_str()).cloned()
+                } else {
+                    None
+                },
             })
             .collect(),
         runtime_binding: &manifest.runtime_binding,
         adapter_binding: &manifest.adapter_binding,
+        origin,
+        provenance_url: origin.map(|_| manifest.provenance.url.as_str()),
     };
     let json = serde_json::to_string(&file)
         .map_err(|error| InferenceError::InvalidManifest(error.to_string()))?;
@@ -944,7 +1028,9 @@ mod tests {
                     relative_path: "model.gguf".into(),
                     sha256: ocrx_primitives::sha256(b"model-bytes"),
                     byte_len: 11,
-                    source_url: "https://example.invalid/model.gguf".into(),
+                    source: ocrx_inference_api::AssetSource::Https(
+                        "https://example.invalid/model.gguf".into(),
+                    ),
                 },
                 AssetDescriptor {
                     role: AssetRole::new("mmproj").unwrap(),
@@ -953,7 +1039,9 @@ mod tests {
                     relative_path: "mmproj.gguf".into(),
                     sha256: ocrx_primitives::sha256(b"mmproj-bytes"),
                     byte_len: 12,
-                    source_url: "https://example.invalid/mmproj.gguf".into(),
+                    source: ocrx_inference_api::AssetSource::Https(
+                        "https://example.invalid/mmproj.gguf".into(),
+                    ),
                 },
             ],
             runtime_binding: BindingRequirement {
@@ -1031,6 +1119,7 @@ mod tests {
             observer: None,
             progress_interval: None,
             handle_signals: false,
+            origin: None,
         }
     }
 
@@ -1394,6 +1483,7 @@ mod tests {
             observer: Some(observer),
             progress_interval: None,
             handle_signals: false,
+            origin: None,
         }
     }
 

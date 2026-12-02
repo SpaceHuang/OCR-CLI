@@ -3,10 +3,149 @@
 //! The catalog only registers compiled-in manifest data. There is no dynamic
 //! registration, no directory scanning, and no plugin loading (plan §2.2).
 
+use std::path::Path;
+
 use ocrx_inference_api::{InferenceError, ModelId, ModelManifest, ProfileId};
 
 use crate::builtin::ovisocr2::{self, OVISOCR2_PROFILES};
 use crate::builtin::ovisocr3::{self, OVISOCR3_PROFILES};
+use crate::custom::expand;
+use crate::custom::registry::CustomRegistry;
+
+/// Whether the id resolves from the compiled-in builtin catalog. The user
+/// registry (custom layer) is EVERYTHING else — the id syntax is validated
+/// upstream (§6.2), not here.
+#[must_use]
+pub fn is_builtin(model: &ModelId) -> bool {
+    matches!(model.as_str(), "ovisocr2" | "ovisocr3")
+}
+
+/// The layered profile list for one model: builtin ⊕ user registry (D-11:
+/// custom profiles ride the fixed vocabulary order, D-20).
+///
+/// # Errors
+///
+/// [`InferenceError::UnsupportedModel`] for ids in neither layer.
+///
+/// # Panics
+///
+/// Never: the frozen builtin profiles are compile-time constants; custom
+/// vocabulary profiles are validated at registration.
+pub fn layered_profiles(
+    cache_root: &Path,
+    model: &ModelId,
+) -> Result<Vec<ProfileId>, InferenceError> {
+    if is_builtin(model) {
+        return ModelCatalogV2::builtin().profiles(model);
+    }
+    let entry = CustomRegistry::new(cache_root)
+        .get(model.as_str())
+        .ok_or_else(|| InferenceError::UnsupportedModel(model.to_string()))?;
+    Ok(entry
+        .effective_manifest
+        .ordered_profiles()
+        .into_iter()
+        .map(|name| ProfileId::new(name).expect("vocabulary profile is valid"))
+        .collect())
+}
+
+/// The layered manifest resolution for one (model, profile): builtin
+/// manifests come from the frozen catalog; custom manifests are expanded
+/// from the registry entry (§6.3) with the recorded assets dir (D-13).
+///
+/// # Errors
+///
+/// [`InferenceError::UnsupportedModel`] / [`InferenceError::UnsupportedProfile`].
+///
+/// # Panics
+///
+/// Never: expansion validates its own output before returning.
+pub fn layered_manifest(
+    cache_root: &Path,
+    model: &ModelId,
+    profile: &ProfileId,
+) -> Result<ModelManifest, InferenceError> {
+    if is_builtin(model) {
+        return ModelCatalogV2::builtin().manifest(model, profile);
+    }
+    let entry = CustomRegistry::new(cache_root)
+        .get(model.as_str())
+        .ok_or_else(|| InferenceError::UnsupportedModel(model.to_string()))?;
+    let assets_dir = entry.source_assets_dir.as_deref().map(Path::new);
+    let expanded = expand::expand(&entry.effective_manifest, &entry.revision, assets_dir)
+        .map_err(|error| InferenceError::InvalidManifest(error.to_string()))?;
+    expanded
+        .into_iter()
+        .find(|manifest| manifest.profile == *profile)
+        .ok_or_else(|| InferenceError::UnsupportedProfile(profile.to_string()))
+}
+
+/// The adapter id a model's execution semantics derive from (D-6/D-16):
+/// builtin manifests report their own adapter binding (no hardcoded
+/// coincidence); custom models read the registry entry's declared adapter.
+///
+/// # Errors
+///
+/// [`InferenceError::UnsupportedModel`] for ids in neither layer.
+///
+/// # Panics
+///
+/// Never: builtin models always declare profiles.
+pub fn layered_adapter(cache_root: &Path, model: &ModelId) -> Result<String, InferenceError> {
+    if is_builtin(model) {
+        let builtin = ModelCatalogV2::builtin();
+        let profiles = builtin.profiles(model)?;
+        let manifest = builtin.manifest(
+            model,
+            profiles.first().expect("builtin models have profiles"),
+        )?;
+        return Ok(manifest.adapter_binding.adapter.as_str().to_owned());
+    }
+    CustomRegistry::new(cache_root)
+        .get(model.as_str())
+        .map(|entry| entry.effective_manifest.adapter)
+        .ok_or_else(|| InferenceError::UnsupportedModel(model.to_string()))
+}
+
+/// The layered profile selection: builtin keeps the frozen memory ladder;
+/// custom `auto` resolves to the first DECLARED entry of the fixed
+/// vocabulary (D-20, never the JSON order, never the memory ladder) with
+/// the <6 GiB floor error unchanged (§7.4).
+///
+/// # Errors
+///
+/// [`InferenceError::UnsupportedModel`], the memory floor, or
+/// [`InferenceError::UnsupportedProfile`].
+///
+/// # Panics
+///
+/// Never: registered custom models always declare 1-4 profiles.
+pub fn layered_resolve_profile(
+    cache_root: &Path,
+    model: &ModelId,
+    requested: &str,
+    memory_gb: u64,
+) -> Result<ProfileId, InferenceError> {
+    if is_builtin(model) {
+        return ModelCatalogV2::builtin().resolve_profile(model, requested, memory_gb);
+    }
+    let profiles = layered_profiles(cache_root, model)?;
+    if requested == "auto" {
+        if memory_gb < 6 {
+            return Err(InferenceError::UnsupportedProfile(format!(
+                "memory below the 6 GiB profile floor ({memory_gb} GiB)"
+            )));
+        }
+        return Ok(profiles
+            .first()
+            .expect("registered custom models declare 1-4 profiles")
+            .clone());
+    }
+    if profiles.iter().any(|profile| profile.as_str() == requested) {
+        return Ok(ProfileId::new(requested).expect("checked profile id is valid"));
+    }
+    Err(InferenceError::UnsupportedProfile(requested.to_owned()))
+}
 
 /// Static registry of the built-in manifests.
 #[derive(Debug, Clone, Default)]

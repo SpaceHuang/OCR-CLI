@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "model": "my-ovis2-finetune",
+  "display_name": "My OvisOCR2 Finetune (v2 corpus)",
+  "family": "Ovis",
+  "adapter": "ovisocr2",
+  "license_id": "apache-2.0",
+  "provenance": {
+    "provider": "self-converted",
+    "url": "https://git.example.com/ml/finetune-2"
+  },
+  "source_revision": "8a22290a0c42dbcf84739d6d4c2763f877494ae0",
+  "projector": {
+    "file": "mmproj-F16.gguf",
+    "sha256": "<64 hex — copy from the HF file row or `sha256sum mmproj-F16.gguf`>",
+    "size_bytes": 204987079,
+    "source_url": "https://huggingface.co/Abiray/OvisOCR2-GGUF/resolve/8a22290a/mmproj-F16.gguf"
+  },
+  "profiles": {
+    "balanced": {
+      "file": "finetune-Q5_K_M.gguf",
+      "sha256": "<64 hex>",
+      "size_bytes": 577998720,
+      "quantization": "Q5_K_M",
+      "source_url": "https://git.example.com/ml/finetune-2/releases/download/v2/finetune-Q5_K_M.gguf"
+    }
+  }
+}

@@ -26,7 +26,7 @@ pub mod resume;
 pub mod state;
 pub mod structure_engine;
 
-pub use state::ladder_for_model;
+pub use state::ladder_for_adapter;
 pub mod window;
 
 #[cfg(test)]

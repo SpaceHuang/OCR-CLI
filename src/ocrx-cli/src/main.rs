@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 use ocrx_models::recommend as model_recommend;
 
 mod compose;
+mod custom_commands;
 
 use ocrx_inference_api::{DeviceManager as _, ModelManager as _};
 
@@ -25,6 +26,221 @@ impl ocrx_inference_api::InstallInteraction for TrustedInstallInteraction {
         _proposals: &[ocrx_inference_api::DownloadProposal],
     ) -> Result<bool, ocrx_inference_api::InferenceError> {
         Ok(true)
+    }
+}
+
+/// The custom-model consent gate (requirement §8/B-13/B-13b, D-8/D-21):
+/// mode-aware per-asset source display (remote = the DECLARED initial
+/// request URL + a redirect disclosure; local = the actual copy dir +
+/// zero-network statement), declared-not-verified license/provenance, and
+/// the native-parsing residual-risk note. Terminal-only: declining aborts
+/// with zero download (the installer treats a declined proposal as `Offline`).
+struct CustomInstallInteraction {
+    manifest: ocrx_inference_api::ModelManifest,
+}
+
+impl CustomInstallInteraction {
+    fn new(manifest: &ocrx_inference_api::ModelManifest) -> Self {
+        Self {
+            manifest: manifest.clone(),
+        }
+    }
+}
+
+impl ocrx_inference_api::InstallInteraction for CustomInstallInteraction {
+    fn confirm_download(
+        &mut self,
+        _proposals: &[ocrx_inference_api::DownloadProposal],
+    ) -> Result<bool, ocrx_inference_api::InferenceError> {
+        print!("{}", custom_consent_text(&self.manifest));
+        use std::io::Write as _;
+        let _ = std::io::stdout().flush();
+        let mut answer = String::new();
+        let _ = std::io::stdin().read_line(&mut answer);
+        Ok(matches!(
+            answer.trim().to_ascii_lowercase().as_str(),
+            "y" | "yes"
+        ))
+    }
+}
+
+/// The B-13/B-13b consent face (testable rendering): mode-aware per-asset
+/// ACTUAL download source (the declared initial URL for remote, the copy
+/// dir for local), declared-not-verified license/provenance listed
+/// SEPARATELY (a mismatched provenance host never masks the real source),
+/// and the native-parsing residual-risk note (review BLOCK-7).
+fn custom_consent_text(manifest: &ocrx_inference_api::ModelManifest) -> String {
+    let local = manifest
+        .assets
+        .iter()
+        .all(|asset| !asset.source.is_remote());
+    let total: u64 = manifest.assets.iter().map(|asset| asset.byte_len).sum();
+    let mut text = String::new();
+    text.push_str(
+        "This is a CUSTOM model. ocrx did not vet its weights, license, or source.
+",
+    );
+    text.push_str(&format!(
+        "  model     : {} (adapter={}, rev={})
+",
+        manifest.model.as_str(),
+        manifest.adapter_binding.adapter.as_str(),
+        manifest.source_revision
+    ));
+    text.push_str(&format!(
+        "  files     : {} - {} bytes total
+",
+        manifest.assets.len(),
+        total
+    ));
+    for asset in &manifest.assets {
+        match &asset.source {
+            ocrx_inference_api::AssetSource::Https(url) => {
+                text.push_str(&format!(
+                    "    {}  {url}
+",
+                    asset.relative_path
+                ));
+            }
+            ocrx_inference_api::AssetSource::Local { dir, file } => {
+                text.push_str(&format!(
+                    "    {}  local copy from {}
+",
+                    asset.relative_path,
+                    Path::new(dir).join(file).display()
+                ));
+            }
+        }
+    }
+    if local {
+        text.push_str(
+            "  source    : local directory - files are COPIED, no network access occurs
+",
+        );
+    }
+    text.push_str(&format!(
+        "  license   : {} (declared, NOT verified)
+",
+        manifest.license_id
+    ));
+    if manifest.provenance.url.is_empty() {
+        text.push_str(
+            "  provenance: (none - local import)
+",
+        );
+    } else {
+        text.push_str(&format!(
+            "  provenance: {} (declared, NOT verified)
+",
+            manifest.provenance.url
+        ));
+    }
+    if local {
+        text.push_str(
+            "  integrity : sha256 pinned from these exact files (TOFU) - re-verified after copy
+",
+        );
+    } else {
+        text.push_str(
+            "  integrity : sha256 pinned - verified after download
+",
+        );
+        text.push_str(
+            "  note      : URLs above are the initial request URLs; the downloader follows HTTPS
+",
+        );
+        text.push_str(
+            "              redirects - the final host may differ and is recorded in the receipt
+",
+        );
+        text.push_str(
+            "              as a redacted effective URL (scheme://host/path, credentials stripped).
+",
+        );
+    }
+    text.push_str(
+        "              weights are parsed by the native llama.cpp runtime in-process.
+",
+    );
+    text.push_str(
+        "              only install models from sources you trust.
+",
+    );
+    text.push_str("Download and install? [y/N] ");
+    text
+}
+
+#[cfg(test)]
+mod custom_consent_tests {
+    use super::*;
+
+    #[test]
+    fn consent_text_exposes_the_actual_sources_not_just_provenance() {
+        // Review BLOCK-7 discriminator: the provenance host DIFFERS from
+        // the per-asset source hosts — the consent face must show BOTH,
+        // with provenance marked declared-NOT-verified.
+        let manifest = ocrx_inference_api::ModelManifest {
+            schema_version: 2,
+            model: ocrx_inference_api::ModelId::new("consent-ft").unwrap(),
+            profile: ocrx_inference_api::ProfileId::new("balanced").unwrap(),
+            display_name: "Consent".to_owned(),
+            family: "Ovis".to_owned(),
+            quantization: "Q5_K_M".to_owned(),
+            source_revision: "a1b2c3d4e5f6".to_owned(),
+            assets: vec![ocrx_inference_api::AssetDescriptor {
+                role: ocrx_inference_api::AssetRole::new("model").unwrap(),
+                required: true,
+                scope: ocrx_inference_api::AssetScope::Profile,
+                relative_path: "model.gguf".to_owned(),
+                sha256: "a".repeat(64),
+                byte_len: 123,
+                source: ocrx_inference_api::AssetSource::Https(
+                    "https://files.example.org/dl/model.gguf".to_owned(),
+                ),
+            }],
+            runtime_binding: ocrx_inference_api::BindingRequirement {
+                runtime: ocrx_inference_api::RuntimeId::new("llama.cpp").unwrap(),
+                wrapper_version: "0.1.161".to_owned(),
+                sys_version: "0.1.161".to_owned(),
+                upstream_revision: "d".repeat(40),
+            },
+            adapter_binding: ocrx_inference_api::AdapterRequirement {
+                adapter: ocrx_inference_api::AdapterId::new("ovisocr2").unwrap(),
+                version: "0.1.0".to_owned(),
+            },
+            license_id: "apache-2.0".to_owned(),
+            provenance: ocrx_inference_api::AssetProvenance {
+                provider: "self".to_owned(),
+                url: "https://git.example.org/ml/ft".to_owned(),
+            },
+        };
+        let text = custom_consent_text(&manifest);
+        assert!(
+            text.contains("https://files.example.org/dl/model.gguf"),
+            "{text}"
+        );
+        assert!(text.contains("https://git.example.org/ml/ft"), "{text}");
+        assert!(text.contains("declared, NOT verified"));
+        assert!(text.contains("initial request URLs"));
+        assert!(text.contains("only install models from sources you trust"));
+        assert!(text.contains("Download and install? [y/N]"));
+    }
+
+    #[test]
+    fn local_consent_declares_zero_network_and_the_copy_dir() {
+        let mut manifest =
+            ocrx_models::builtin::ovisocr2::ovisocr2_manifest("compact").expect("builtin manifest");
+        manifest.model = ocrx_inference_api::ModelId::new("local-ft").unwrap();
+        for asset in &mut manifest.assets {
+            asset.source = ocrx_inference_api::AssetSource::Local {
+                dir: "D:\\models\\ft".to_owned(),
+                file: asset.relative_path.clone(),
+            };
+        }
+        let text = custom_consent_text(&manifest);
+        assert!(text.contains("no network access occurs"), "{text}");
+        assert!(text.contains("local copy from D:\\models\\ft"));
+        assert!(text.contains("TOFU"));
     }
 }
 mod platform_paths;
@@ -62,6 +278,15 @@ enum CliCommand {
         non_interactive: bool,
         /// C2/D-4: machine-readable face, accepted on recommend/install only.
         report_json: bool,
+        /// check/register: the positional manifest path (§5.4/§7.2).
+        manifest: Option<String>,
+        /// register/install: the local assets directory (§7.2/D-13).
+        assets: Option<String>,
+        /// register/unregister override (§7.2-7/§7.3).
+        force: bool,
+        /// D-18: the single-shot explicit accept bit (custom non-interactive
+        /// install); never persisted, never env-fed.
+        license_accepted: bool,
     },
     Skill {
         action: String,
@@ -222,12 +447,10 @@ fn parse_scan_args(args: &[&str]) -> Result<ScanOptions, String> {
             "--model" => {
                 index += 1;
                 let model = required_value(args, index, "--model")?;
-                // O3-T16: the scan gate opens to the registered models
-                // (DEFAULT_MODEL unchanged; unknown ids share the frozen
-                // error spelling).
-                if !SUPPORTED_MODELS.contains(&model) {
-                    return Err(format!("unsupported model: {model}"));
-                }
+                // §10.1: syntax validation only — the layered directory
+                // (builtin ⊕ custom registry) resolves at execution time;
+                // `SUPPORTED_MODELS` stays for help/diagnostics.
+                validate_model_selector(model)?;
                 model.clone_into(&mut options.model);
                 options.model_explicit = true;
             }
@@ -370,11 +593,11 @@ fn parse_scan_args(args: &[&str]) -> Result<ScanOptions, String> {
     validate_output_policy(Path::new(&options.inputs[0]), &output_dir, &[])?;
     validate_numeric_options(
         options.dpi,
-        Some(
-            options
-                .max_image_tokens
-                .unwrap_or_else(|| default_max_image_tokens(&options.model)),
-        ),
+        Some(options.max_image_tokens.unwrap_or_else(|| {
+            default_max_image_tokens(
+                &resolve_model_adapter(&options.model).unwrap_or_else(|| options.model.clone()),
+            )
+        })),
         options.max_output_tokens,
         options.context_size,
     )?;
@@ -430,8 +653,8 @@ fn resolve_implicit_default_selection_or_exit(options: &ScanOptions) -> (String,
     }
 }
 
-fn default_max_image_tokens(model: &str) -> u32 {
-    if model == "ovisocr3" { 2048 } else { 1024 }
+fn default_max_image_tokens(adapter: &str) -> u32 {
+    if adapter == "ovisocr3" { 2048 } else { 1024 }
 }
 
 /// Resolves the X1.1 multi-input set: directories expand to their `*.pdf`
@@ -868,14 +1091,111 @@ fn validate_numeric_options(
     Ok(())
 }
 
+/// §10.1 layered unknown-model face: names the builtin set, the registered
+/// custom set, and the registration entry point (B-10).
+fn layered_unknown_model_message(model: &str) -> String {
+    let registry =
+        ocrx_models::custom::registry::CustomRegistry::new(&ocrx_models::default_cache_root());
+    let custom_face = {
+        let ids: Vec<String> = registry.list().iter().map(|e| e.model.clone()).collect();
+        if ids.is_empty() {
+            "(none registered)".to_owned()
+        } else {
+            ids.join(", ")
+        }
+    };
+    format!(
+        "unknown model '{model}' — builtin: {}; custom: {custom_face}; see \"ocrx model register --help\"",
+        SUPPORTED_MODELS.join(", ")
+    )
+}
+
+/// Whether the error is the layered-catalog unknown-model category (§10.1).
+fn is_unknown_model_error(error: &ocrx_inference_api::InferenceError) -> bool {
+    matches!(
+        error,
+        ocrx_inference_api::InferenceError::UnsupportedModel(_)
+    )
+}
+
+/// Emits the layered unknown-model face (human stderr, or the schema-v1
+/// failure object for `--report json`) and exits 4 (§10.1/B-10).
+fn exit_unknown_model(selected: &str, report_json: bool) -> ! {
+    let message = layered_unknown_model_message(selected);
+    if report_json {
+        println!(
+            "{}",
+            ocrx_output::ErrorReport {
+                code: 4,
+                kind: "unknown_model".to_owned(),
+                message: message.clone(),
+                cause: Some(format!(
+                    "'{selected}' is in neither the builtin catalog nor the user registry"
+                )),
+                suggestion: Some("see \"ocrx model register --help\"".to_owned()),
+            }
+            .to_json()
+        );
+    } else {
+        eprintln!("{message}");
+    }
+    std::process::exit(4);
+}
+
+/// Resolves the SUCCESS-face revision from the layered manifest (D-16:
+/// never a builtin-id match — custom revisions derive from the effective
+/// manifest hash; builtin values are the same constants).
+fn layered_revision(
+    manager: &ocrx_models::ModelManagerImpl,
+    model: &ocrx_inference_api::ModelId,
+    profile: &ocrx_inference_api::ProfileId,
+) -> String {
+    manager
+        .manifest(model, profile)
+        .map(|manifest| manifest.source_revision)
+        .unwrap_or_default()
+}
+
+/// §10.1 parse-layer selector rule: SYNTAX only — the layered directory
+/// (builtin ⊕ user registry) resolves at execution time, so unknown-but
+/// well-formed ids reach the layered unknown-model face instead of a
+/// parser rejection. `auto` stays reserved (the implicit-default keyword).
+fn validate_model_selector(value: &str) -> Result<(), String> {
+    let charset_ok = !value.is_empty()
+        && value.len() <= 32
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-');
+    if value == "auto" {
+        return Err(format!(
+            "invalid model selector: {value} (auto is the reserved profile keyword)"
+        ));
+    }
+    if !charset_ok {
+        return Err(format!(
+            "invalid model selector: {value} (ids are [a-z0-9-], length 1-32)"
+        ));
+    }
+    Ok(())
+}
+
+/// Resolves the adapter a model's execution semantics derive from (D-6)
+/// through the layered catalog, without composing a full runtime.
+fn resolve_model_adapter(model: &str) -> Option<String> {
+    let id = ocrx_inference_api::ModelId::new(model).ok()?;
+    ocrx_models::catalog::layered_adapter(&ocrx_models::default_cache_root(), &id).ok()
+}
+
 /// BLOCK-2: the model-dependent half of the numeric gate — the context
 /// must fit the image/output/prompt budget of the RESOLVED model. Runs
 /// after the D-50 default resolution (the pre-parse gate used the
 /// unresolved model's budget and rejected legal fallback configurations).
 fn validate_context_gate(options: &ScanOptions) -> Result<(), String> {
-    let image_budget = options
-        .max_image_tokens
-        .unwrap_or_else(|| default_max_image_tokens(&options.model));
+    let image_budget = options.max_image_tokens.unwrap_or_else(|| {
+        default_max_image_tokens(
+            &resolve_model_adapter(&options.model).unwrap_or_else(|| options.model.clone()),
+        )
+    });
     let output_budget = options.max_output_tokens.unwrap_or(16_384);
     let context_budget = options.context_size.unwrap_or(20_480);
     let required = image_budget
@@ -973,9 +1293,9 @@ fn parse_command(args: &[&str]) -> Result<CliCommand, String> {
                         let Some(&value) = rest.get(index) else {
                             return Err("unsupported or incomplete command: doctor".to_owned());
                         };
-                        if !SUPPORTED_MODELS.contains(&value) {
-                            return Err(format!("unsupported model: {value}"));
-                        }
+                        // §10.1: syntax validation only (layered resolution
+                        // at execution time).
+                        validate_model_selector(value)?;
                         model = Some(value.to_owned());
                     }
                     _ => return Err("unsupported or incomplete command: doctor".to_owned()),
@@ -997,7 +1317,14 @@ fn parse_command(args: &[&str]) -> Result<CliCommand, String> {
                 offline: false,
                 non_interactive: false,
                 report_json: false,
+                manifest: None,
+                assets: None,
+                force: false,
+                license_accepted: false,
             })
+        }
+        ["model", action, rest @ ..] if matches!(*action, "check" | "register" | "unregister") => {
+            parse_custom_model_command(action, rest)
         }
         ["model", action, rest @ ..]
             if matches!(
@@ -1019,6 +1346,16 @@ fn parse_model_command(action: &str, args: &[&str]) -> Result<CliCommand, String
     let mut profile = None;
     let mut offline = false;
     let mut non_interactive = false;
+    // D-18/D-13: the explicit single-shot accept bit and the local
+    // reinstall source — install only.
+    let install_only_flag = |action: &str, flag: &str| -> Result<(), String> {
+        if action != "install" {
+            return Err(format!("model {action} does not support {flag}"));
+        }
+        Ok(())
+    };
+    let mut license_accepted = false;
+    let mut assets = None;
     // C2/D-4: `--report json` is the machine-readable face; exactly the
     // recommend and install subcommands accept it (plan §6 阶段 2 — the
     // list/info/verify and --progress/--model-profile bans stay frozen).
@@ -1030,12 +1367,22 @@ fn parse_model_command(action: &str, args: &[&str]) -> Result<CliCommand, String
             flag @ ("--offline" | "--non-interactive") if action == "remove" => {
                 return Err(format!("model {action} does not support {flag}"));
             }
+            "--license-accepted" => {
+                install_only_flag(action, "--license-accepted")?;
+                license_accepted = true;
+            }
+            "--assets" => {
+                install_only_flag(action, "--assets")?;
+                index += 1;
+                let value = required_value(args, index, "--assets")?;
+                assets = Some(value.to_owned());
+            }
             "--model" => {
                 index += 1;
                 let value = required_value(args, index, "--model")?;
-                if !SUPPORTED_MODELS.contains(&value) {
-                    return Err(format!("unsupported model: {value}"));
-                }
+                // §10.1: syntax validation only (layered resolution at
+                // execution time).
+                validate_model_selector(value)?;
                 model = Some(value.to_owned());
             }
             "--report" => {
@@ -1074,6 +1421,69 @@ fn parse_model_command(action: &str, args: &[&str]) -> Result<CliCommand, String
         offline,
         non_interactive,
         report_json,
+        manifest: None,
+        assets,
+        force: false,
+        license_accepted,
+    })
+}
+
+/// §7.2/§5.4/§7.3: the custom-model command faces (`model check`,
+/// `model register`, `model unregister`). Positional argument = the
+/// manifest path (check/register) or the model id (unregister).
+fn parse_custom_model_command(action: &str, args: &[&str]) -> Result<CliCommand, String> {
+    let mut manifest = None;
+    let mut assets = None;
+    let mut force = false;
+    let mut report_json = false;
+    let mut index = 0;
+    while index < args.len() {
+        match args[index] {
+            "--assets" => {
+                index += 1;
+                let value = required_value(args, index, "--assets")?;
+                assets = Some(value.to_owned());
+            }
+            "--force" => force = true,
+            "--report" => {
+                index += 1;
+                let value = required_value(args, index, "--report")?;
+                if value != "json" {
+                    return Err(format!("unsupported model report format: {value}"));
+                }
+                report_json = true;
+            }
+            value if !value.starts_with('-') => {
+                if manifest.is_some() {
+                    return Err(format!("unexpected model argument: {value}"));
+                }
+                manifest = Some(value.to_owned());
+            }
+            other => return Err(format!("unsupported model flag: {other}")),
+        }
+        index += 1;
+    }
+    if action == "unregister" {
+        // The positional argument is the model ID (selector rules apply).
+        if let Some(id) = &manifest {
+            validate_model_selector(id)?;
+        } else {
+            return Err("model unregister requires a model id".to_owned());
+        }
+    } else if manifest.is_none() {
+        return Err(format!("model {action} requires a manifest path"));
+    }
+    Ok(CliCommand::Model {
+        action: action.to_owned(),
+        model: None,
+        profile: None,
+        offline: false,
+        non_interactive: false,
+        report_json,
+        manifest,
+        assets,
+        force,
+        license_accepted: false,
     })
 }
 
@@ -1098,7 +1508,7 @@ fn classify_install_error(
         ),
         E::LicenseRequired => (
             4,
-            "license",
+            "license_required",
             "model install blocked: license acceptance required".to_owned(),
         ),
         E::InstallLocked(_) => (4, "lock", format!("model install failed: {error}")),
@@ -1117,12 +1527,22 @@ fn eprint_install_progress(event: &ocrx_models::install::InstallEvent<'_>) {
         E::LockAcquired { pid } => eprintln!("install lock-acquired pid={pid}"),
         E::DownloadStart {
             role,
-            url,
+            source,
             byte_len,
             attempt,
-        } => eprintln!(
-            "install download-start role={role} url={url} bytes={byte_len} attempt={attempt}"
-        ),
+        } => {
+            // Mode-aware progress face (D-21): remote shows the pinned URL;
+            // local copies show the source path and carry no URL at all.
+            let source_face = match source {
+                ocrx_inference_api::AssetSource::Https(url) => format!("url={url}"),
+                ocrx_inference_api::AssetSource::Local { dir, file } => {
+                    format!("local_copy={}", Path::new(dir).join(file).display())
+                }
+            };
+            eprintln!(
+                "install download-start role={role} {source_face} bytes={byte_len} attempt={attempt}"
+            );
+        }
         E::DownloadProgress {
             role,
             bytes,
@@ -1201,16 +1621,24 @@ fn main() {
             // The resolver only reads model_explicit/profile; build the
             // minimal probe face from the parse results.
             let (selected, resolved_profile) = match model {
-                Some(explicit) => (explicit, None),
+                Some(ref explicit) => (explicit.clone(), None),
                 None => match resolve_implicit_default_pair(false, "auto", snapshot.memory_gb) {
                     Some(Ok(pair)) => (pair.0, Some(pair.1)),
                     Some(Err(_)) | None => (DEFAULT_MODEL.to_owned(), None),
                 },
             };
-            let cache_root = std::env::var_os("OCRX_MODEL_CACHE")
-                .filter(|value| !value.is_empty())
-                .map(PathBuf::from)
-                .unwrap_or_else(ocrx_inference::default_cache_root);
+            // D-14: the cache root resolves through the single entry.
+            let cache_root = ocrx_inference::default_cache_root();
+            // §10.1: an explicit selector must resolve in the layered
+            // directory (builtin ⊕ user registry) — otherwise the layered
+            // unknown-model face (B-10).
+            if model.is_some() {
+                let model_id = ocrx_inference_api::ModelId::new(&selected)
+                    .unwrap_or_else(|_| unreachable!("validated selector"));
+                if ocrx_models::catalog::layered_adapter(&cache_root, &model_id).is_err() {
+                    exit_unknown_model(&selected, json);
+                }
+            }
             let diagnostics = doctor_diagnostics_from_snapshot(
                 &snapshot,
                 &cache_root,
@@ -1218,10 +1646,52 @@ fn main() {
                 resolved_profile.as_deref(),
             );
             let backend_display = doctor_backend_display(&diagnostics);
+            // D-9 conditional-additive custom face (SS 10.3): resolve the
+            // adapter + derived revision for custom selectors.
+            let model_id = ocrx_inference_api::ModelId::new(&selected)
+                .unwrap_or_else(|_| unreachable!("validated selector"));
+            let custom_face = if composed.inference.manager().is_custom(&model_id) {
+                let first_profile = composed
+                    .inference
+                    .manager()
+                    .profiles(&model_id)
+                    .unwrap_or_default()
+                    .first()
+                    .cloned();
+                let resolved = first_profile.and_then(|profile| {
+                    composed
+                        .inference
+                        .manager()
+                        .manifest(&model_id, &profile)
+                        .ok()
+                });
+                resolved.map(|manifest| {
+                    (
+                        manifest.adapter_binding.adapter.to_string(),
+                        manifest.source_revision.clone(),
+                    )
+                })
+            } else {
+                None
+            };
             if json {
                 println!(
                     "{}",
-                    doctor_json_report(snapshot, &selected, resolved_profile.as_deref())
+                    doctor_json_report(
+                        snapshot,
+                        &selected,
+                        resolved_profile.as_deref(),
+                        custom_face.as_ref().map(|(a, r)| (a.as_str(), r.as_str())),
+                    )
+                );
+            } else if let Some((adapter, revision)) = custom_face {
+                println!(
+                    "model={} backend={} image_token_limit={} memory_gb={} metal_available={} origin=custom adapter={adapter} revision={revision}",
+                    selected,
+                    backend_display,
+                    diagnostics.image_token_limit,
+                    snapshot.memory_gb,
+                    snapshot.metal_available
                 );
             } else {
                 println!(
@@ -1236,11 +1706,22 @@ fn main() {
         }
         CliCommand::Model {
             action,
+            manifest,
+            assets,
+            force,
+            report_json,
+            ..
+        } if action == "check" || action == "register" || action == "unregister" => {
+            custom_commands::run(&action, manifest, assets, force, report_json);
+        }
+        CliCommand::Model {
+            action,
             model,
             profile,
             offline: _,
             non_interactive: _,
             report_json,
+            ..
         } if action == "list" || action == "info" || action == "recommend" => {
             // T071: everything flows through the production ModelManager
             // (compose root); the default output strings stay byte-identical
@@ -1324,10 +1805,24 @@ fn main() {
             }
             if action == "list" {
                 if narrowed {
+                    // §10.1: the selector must resolve in the layered
+                    // directory (unknown ids get the layered face).
+                    if composed.inference.manager().adapter_of(&model).is_err() {
+                        exit_unknown_model(model.as_str(), false);
+                    }
                     // Explicit selector: list exactly that model's line
                     // (frozen shape on creation, SS83 item 8).
                     println!("model={}", model.as_str());
                 } else {
+                    // §7.1 degradation face: corrupt registry entries are
+                    // skipped with a registry_corrupt warning; the builtin
+                    // directory stays fully functional.
+                    let (custom_entries, custom_warnings) =
+                        composed.inference.manager().registry().list_with_warnings();
+                    for warning in &custom_warnings {
+                        eprintln!("{warning}");
+                    }
+                    let _ = custom_entries;
                     match composed.inference.manager().list() {
                         Ok(summaries) => {
                             for summary in summaries {
@@ -1344,6 +1839,9 @@ fn main() {
                 let detail = match composed.inference.manager().info(&model) {
                     Ok(detail) => detail,
                     Err(error) => {
+                        if is_unknown_model_error(&error) {
+                            exit_unknown_model(&selected, report_json);
+                        }
                         eprintln!("model info failed: {error:?}");
                         std::process::exit(4);
                     }
@@ -1364,6 +1862,15 @@ fn main() {
                     profiles.join(","),
                     installed.join(",")
                 );
+                // Â§7.4 (D-9 conditional-additive): custom models append the
+                // audit line; the builtin face stays byte-identical.
+                if composed.inference.manager().is_custom(&model) {
+                    println!(
+                        "origin=custom adapter={} revision={}",
+                        detail.adapter.adapter.as_str(),
+                        detail.summary.revision
+                    );
+                }
             } else {
                 let snapshot = composed.inference.devices().snapshot();
                 match composed.inference.manager().recommend(&model, &snapshot) {
@@ -1380,9 +1887,17 @@ fn main() {
                             .unwrap_or_else(|_| "unavailable".to_owned())
                     ),
                     Err(error) => {
+                        if is_unknown_model_error(&error) {
+                            exit_unknown_model(&selected, report_json);
+                        }
                         eprintln!("profile recommendation failed: {error:?}");
                         std::process::exit(6);
                     }
+                }
+                // Â§7.4: the memory ladder is calibrated to the adapter's
+                // builtin size class - custom models get the honesty note.
+                if composed.inference.manager().is_custom(&model) {
+                    println!("note: estimates assume the adapter's builtin size class");
                 }
             }
         }
@@ -1393,7 +1908,14 @@ fn main() {
             offline,
             non_interactive,
             report_json,
+            assets,
+            license_accepted,
+            ..
         } => {
+            if action != "install" && assets.is_some() {
+                eprintln!("model {action} does not support --assets");
+                std::process::exit(2);
+            }
             let Some(profile) = profile else {
                 eprintln!("model {action} requires a profile");
                 std::process::exit(2);
@@ -1401,16 +1923,10 @@ fn main() {
             // O3-T09: the selector defaults to the historical DEFAULT_MODEL
             // so the default success strings stay byte-identical.
             let selected = model.unwrap_or_else(|| DEFAULT_MODEL.to_owned());
-            let revision = match selected.as_str() {
-                "ovisocr2" => ocrx_inference::builtin::OVISOCR2_REVISION,
-                "ovisocr3" => ocrx_inference::builtin::ovisocr3::OVISOCR3_REVISION,
-                other => unreachable!("model selector validated by the CLI parser: {other}"),
-            };
-            let cache_root = std::env::var_os("OCRX_MODEL_CACHE")
-                .filter(|value| !value.is_empty())
-                .map(PathBuf::from)
-                .unwrap_or_else(ocrx_inference::default_cache_root);
-            let mut composed = compose::compose(Some(cache_root));
+            // D-14: the cache root resolves through the single entry
+            // (default_cache_root reads OCRX_MODEL_CACHE).
+            let cache_root = ocrx_inference::default_cache_root();
+            let mut composed = compose::compose(Some(cache_root.clone()));
             match action.as_str() {
                 "verify" => {
                     // T072: verify = content + registry binding via the
@@ -1420,10 +1936,20 @@ fn main() {
                     let profile_id = ocrx_inference_api::ProfileId::new(&profile)
                         .unwrap_or_else(|_| unreachable!("profile parsed by CLI"));
                     match composed.inference.manager().verify(&model, &profile_id) {
-                        Ok(()) => println!(
-                            "model={selected} profile={profile} revision={revision} status=installed"
-                        ),
+                        Ok(()) => {
+                            // D-16: the display revision reads from the
+                            // resolved manifest (success path only — error
+                            // faces keep their frozen spellings).
+                            let revision =
+                                layered_revision(composed.inference.manager(), &model, &profile_id);
+                            println!(
+                                "model={selected} profile={profile} revision={revision} status=installed"
+                            );
+                        }
                         Err(error) => {
+                            if is_unknown_model_error(&error) {
+                                exit_unknown_model(&selected, false);
+                            }
                             eprintln!("model verification failed: {error:?}");
                             std::process::exit(4);
                         }
@@ -1442,6 +1968,99 @@ fn main() {
                         .unwrap_or_else(|_| unreachable!("pinned model id"));
                     let profile_id = ocrx_inference_api::ProfileId::new(&profile)
                         .unwrap_or_else(|_| unreachable!("profile parsed by CLI"));
+                    // D-8/D-18/D-13 custom branch: the source is resolved
+                    // FIRST (explicit --assets vs the recorded local dir,
+                    // zero-network failure faces), then the consent gate
+                    // decides (interactive B-13/B-13b rendering, or the
+                    // explicit accept bit in non-interactive mode — the
+                    // manager policy gate raises `license_required` BEFORE
+                    // any network when the bit is missing). Builtins keep
+                    // the trusted-accept wiring byte-identical (D-18).
+                    if composed.inference.manager().is_custom(&model) {
+                        let custom_manifest =
+                            match ocrx_models::custom::transaction::resolve_install_source(
+                                &cache_root,
+                                &model,
+                                &profile_id,
+                                assets.as_deref().map(PathBuf::from).as_deref(),
+                            ) {
+                                Ok(manifest) => manifest,
+                                Err(error) => crate::custom_commands::exit_registration_error(
+                                    &error,
+                                    report_json,
+                                ),
+                            };
+                        let mut interaction: Box<dyn ocrx_inference_api::InstallInteraction> =
+                            if non_interactive {
+                                Box::new(ocrx_inference_api::NonInteractive)
+                            } else {
+                                Box::new(CustomInstallInteraction::new(&custom_manifest))
+                            };
+                        let progress_closure = |event: &ocrx_models::install::InstallEvent<'_>| {
+                            eprint_install_progress(event);
+                        };
+                        let observer: Option<ocrx_models::install::InstallObserver<'_>> =
+                            if report_json {
+                                let observer: &(
+                                     dyn Fn(&ocrx_models::install::InstallEvent<'_>) + Send + Sync
+                                 ) = &progress_closure;
+                                Some(observer)
+                            } else {
+                                None
+                            };
+                        match composed
+                            .inference
+                            .manager_mut()
+                            .install_reported_for_manifest(
+                                &custom_manifest,
+                                offline,
+                                non_interactive,
+                                license_accepted,
+                                interaction.as_mut(),
+                                observer,
+                            ) {
+                            Ok(report) => {
+                                let revision = custom_manifest.source_revision.clone();
+                                println!(
+                                    "model={selected} profile={profile} revision={revision} status=installed"
+                                );
+                                if report_json {
+                                    println!(
+                                        "{}",
+                                        serde_json::to_string(&report).unwrap_or_else(
+                                            |_| unreachable!("run report serializes")
+                                        )
+                                    );
+                                }
+                            }
+                            Err(error) => {
+                                if is_unknown_model_error(&error) {
+                                    exit_unknown_model(&selected, report_json);
+                                }
+                                let (code, kind, message) = classify_install_error(&error);
+                                if report_json {
+                                    println!(
+                                        "{}",
+                                        ocrx_output::ErrorReport {
+                                            code,
+                                            kind: kind.to_owned(),
+                                            message,
+                                            cause: Some(error.to_string()),
+                                            suggestion: (!license_accepted)
+                                                .then(|| "run interactively, or add --license-accepted for this one invocation (never persisted)".to_owned()),
+                                        }
+                                        .to_json()
+                                    );
+                                } else {
+                                    eprintln!("{message}");
+                                }
+                                std::process::exit(i32::from(code));
+                            }
+                        }
+                        // The custom face ends here (the builtin face below
+                        // keeps its frozen wiring).
+                        return;
+                    }
                     let mut interaction = TrustedInstallInteraction;
                     let progress_closure = |event: &ocrx_models::install::InstallEvent<'_>| {
                         eprint_install_progress(event);
@@ -1465,6 +2084,8 @@ fn main() {
                         observer,
                     ) {
                         Ok(report) => {
+                            let revision =
+                                layered_revision(composed.inference.manager(), &model, &profile_id);
                             println!(
                                 "model={selected} profile={profile} revision={revision} status=installed"
                             );
@@ -1477,6 +2098,9 @@ fn main() {
                             }
                         }
                         Err(error) => {
+                            if is_unknown_model_error(&error) {
+                                exit_unknown_model(&selected, report_json);
+                            }
                             let (code, kind, message) = classify_install_error(&error);
                             if report_json {
                                 println!(
@@ -1509,6 +2133,9 @@ fn main() {
                             println!("model={selected} profile={profile} status=removed")
                         }
                         Err(error) => {
+                            if is_unknown_model_error(&error) {
+                                exit_unknown_model(&selected, false);
+                            }
                             eprintln!("model removal failed: {error:?}");
                             std::process::exit(9);
                         }
@@ -2084,13 +2711,108 @@ fn run_scan_via_application(options: ScanOptions) -> ! {
     let window_depth = resolve_window_depth(&options.device);
     let pdfium_dir = pdfium_library_from_environment();
     let mut composed = compose::compose(None);
+    // D-6/D-16: the adapter the execution semantics derive from resolves
+    // through the LAYERED catalog (builtin ⊕ user registry); unknown ids
+    // fail here with the layered unknown-model face (§10.1).
+    let selected_model = ocrx_inference_api::ModelId::new(&options.model)
+        .unwrap_or_else(|_| unreachable!("model selector validated by the CLI parser"));
+    let resolved_adapter = match composed.inference.manager().adapter_of(&selected_model) {
+        Ok(adapter) => adapter,
+        Err(error) => {
+            eprintln!("{}", layered_unknown_model_message(&options.model));
+            let _ = error;
+            std::process::exit(4);
+        }
+    };
+    // D-19 (custom scan NEVER auto-downloads) + D-9: a custom model gets a
+    // pre-flight readiness face — the layered manifest's content is
+    // re-verified FROM DISK (rehash; a tampered cache is caught here) and
+    // a missing/broken asset fails with `model_not_installed` pointing at
+    // `model install` (the consent gate) — BEFORE any runtime or network
+    // work. Builtin scans keep the frozen bootstrap behavior.
+    let scan_is_custom = composed.inference.manager().is_custom(&selected_model);
+    if scan_is_custom {
+        let cache_root = ocrx_inference::default_cache_root();
+        let profile_id = ocrx_models::catalog::layered_resolve_profile(
+            &cache_root,
+            &selected_model,
+            &options.profile,
+            composed.inference.devices().snapshot().memory_gb,
+        )
+        .unwrap_or_else(|_| {
+            ocrx_inference_api::ProfileId::new("balanced").expect("balanced is a valid profile id")
+        });
+        let readiness = composed
+            .inference
+            .manager()
+            .manifest(&selected_model, &profile_id)
+            .and_then(|manifest| ocrx_inference::verify::verify_content(&cache_root, &manifest));
+        // B-10 vs B-11b: a MISSING asset is `model_not_installed`; bytes
+        // that FAIL the re-hash are `hash_mismatch` (the tampered-cache
+        // face — hashes are fine nowhere, the cache changed on disk).
+        match readiness {
+            Ok(()) => {}
+            Err(ocrx_inference_api::InferenceError::MissingAsset(path)) => {
+                let message = format!(
+                    "custom model '{}' is not installed (profile {}) — scan never downloads assets",
+                    options.model,
+                    profile_id.as_str()
+                );
+                let suggestion = "run: ocrx model install --model <id> <profile>                                   (the consent gate lives there)"
+                    .to_owned();
+                if options.report == "json" {
+                    println!(
+                        "{}",
+                        ocrx_output::ErrorReport {
+                            code: 4,
+                            kind: "model_not_installed".to_owned(),
+                            message: message.clone(),
+                            cause: Some(format!("missing asset: {path}")),
+                            suggestion: Some(suggestion),
+                        }
+                        .to_json()
+                    );
+                } else {
+                    eprintln!("error code=4 kind=model_not_installed {message}");
+                    eprintln!("  fix  : {suggestion}");
+                }
+                std::process::exit(4);
+            }
+            Err(error) => {
+                let message = format!(
+                    "cached assets of custom model '{}' (profile {}) changed on disk",
+                    options.model,
+                    profile_id.as_str()
+                );
+                let suggestion = "ocrx model verify --model <id> <profile> to confirm,                                   or remove + install again".to_owned();
+                if options.report == "json" {
+                    println!(
+                        "{}",
+                        ocrx_output::ErrorReport {
+                            code: 4,
+                            kind: "hash_mismatch".to_owned(),
+                            message: message.clone(),
+                            cause: Some(error.to_string()),
+                            suggestion: Some(suggestion),
+                        }
+                        .to_json()
+                    );
+                } else {
+                    eprintln!("error code=4 kind=hash_mismatch {message}");
+                    eprintln!("  cause: {error}");
+                    eprintln!("  fix  : {suggestion}");
+                }
+                std::process::exit(4);
+            }
+        }
+    }
     let app_options = ocrx_scan::DocumentOptions {
         pdf_mode: options.pdf_mode.clone(),
         quality_tier: options.quality_tier.clone(),
         dpi: options.dpi.unwrap_or(300),
         max_image_tokens: options
             .max_image_tokens
-            .unwrap_or_else(|| default_max_image_tokens(&options.model)),
+            .unwrap_or_else(|| default_max_image_tokens(&resolved_adapter)),
         max_output_tokens: options.max_output_tokens.unwrap_or(16_384),
         context_size: options.context_size.unwrap_or(20_480),
         resume: options.resume,
@@ -2100,10 +2822,14 @@ fn run_scan_via_application(options: ScanOptions) -> ! {
         requested_profile: options.profile.clone(),
         requested_device: options.device.clone(),
         model: options.model.clone(),
+        adapter: resolved_adapter.clone(),
         install: ocrx_inference_api::InstallPolicy {
             offline: options.offline,
             non_interactive: options.non_interactive,
-            license_accepted: true,
+            // D-19: custom scans NEVER auto-download (the pre-flight gate
+            // above already routed missing assets to `model install`);
+            // builtins keep the trusted bootstrap behavior.
+            license_accepted: !scan_is_custom,
         },
         reread: reread.clone(),
         structure_reread: structure_reread.clone(),
@@ -2227,6 +2953,7 @@ fn run_scan_via_application(options: ScanOptions) -> ! {
         }
         let result_json = serialize_scan_result(&ScanResultFields {
             model_identity: document.identity.as_ref(),
+            model_origin: if scan_is_custom { Some("custom") } else { None },
             status: if document.summary.failed_pages == 0
                 && document.summary.truncated_pages == 0
                 && document.summary.degenerated_pages == 0
@@ -2524,6 +3251,10 @@ struct ScanResultFields<'a> {
     /// non-default models derives from it; the default (ovisocr2) shape
     /// keeps the historical frozen string byte-identically.
     model_identity: Option<&'a ocrx_inference_api::InferenceIdentity>,
+    /// D-9/D-17 (custom-ocr-model): `Some("custom")` marks a user-model
+    /// scan; the model object gains the conditional-additive `origin` key
+    /// and ALWAYS serializes through JSON escaping (no raw interpolation).
+    model_origin: Option<&'a str>,
     markdown_path: Option<&'a Path>,
     output_dir: &'a Path,
     profile: &'a str,
@@ -2573,18 +3304,26 @@ fn serialize_scan_result(fields: &ScanResultFields<'_>) -> String {
                     .find(|asset| asset.role.as_str() == "mmproj")
                     .map(|asset| asset.sha256.clone())
                     .unwrap_or_default();
+                // D-17 (review BLOCK-6): user-reachable display strings are
+                // JSON-ESCAPED (never raw interpolation — quotes, backslashes,
+                // and control characters in user manifests must not break
+                // the result.json or inject keys). Custom models add the
+                // conditional-additive `origin` key (D-9).
+                let origin = fields
+                    .model_origin
+                    .map_or_else(String::new, |origin| format!("\"origin\":\"{origin}\","));
                 format!(
-                    "{{\"id\":\"{}\",\"name\":\"{}\",\"family\":\"{}\",\"profile\":\"{}\",\"revision\":\"{}\",\"mmproj_revision\":\"{}\",\"adapter\":\"{}\",\"adapter_version\":\"{}\",\"prompt_schema_version\":1,\"runtime\":\"llama.cpp@{}\",\"quantization\":\"{}\"}}",
-                    identity.model.model.as_str(),
-                    identity.display.display_name,
-                    identity.display.family,
-                    identity.model.profile.as_str(),
-                    identity.model.source_revision,
-                    mmproj_revision,
-                    identity.adapter.adapter.as_str(),
-                    identity.adapter.version,
+                    "{{{origin}\"id\":{},\"name\":{},\"family\":{},\"profile\":{},\"revision\":{},\"mmproj_revision\":{},\"adapter\":{},\"adapter_version\":{},\"prompt_schema_version\":1,\"runtime\":\"llama.cpp@{}\",\"quantization\":{}}}",
+                    json_quote(identity.model.model.as_str()),
+                    json_quote(&identity.display.display_name),
+                    json_quote(&identity.display.family),
+                    json_quote(identity.model.profile.as_str()),
+                    json_quote(&identity.model.source_revision),
+                    json_quote(&mmproj_revision),
+                    json_quote(identity.adapter.adapter.as_str()),
+                    json_quote(&identity.adapter.version),
                     identity.runtime.wrapper_version,
-                    identity.display.quantization
+                    json_quote(&identity.display.quantization)
                 )
             }
             // The default-model shape is frozen byte-for-byte (SS83 item 5:
@@ -2701,12 +3440,13 @@ fn doctor_diagnostics_from_snapshot(
     // O3-T21/D-11: the readiness face derives its ladder and installed
     // overview from the SELECTED model's frozen catalog entries — the
     // no-flag shape (default model) stays byte-identical.
-    let catalog = ocrx_inference::ModelCatalogV2::builtin();
     let model_id =
         ocrx_inference_api::ModelId::new(model).unwrap_or_else(|_| unreachable!("validated id"));
-    let profiles = catalog
-        .profiles(&model_id)
-        .unwrap_or_else(|_| unreachable!("doctor model gate validated by the CLI parser"));
+    // Layered (D-16/D-11): the readiness face resolves profiles through the
+    // builtin ⊕ custom directory — the unreachable!() on unknown ids is
+    // gone (the caller guards resolvability; corrupt entries degrade).
+    let profiles =
+        ocrx_models::catalog::layered_profiles(cache_root, &model_id).unwrap_or_default();
     let profile_names: Vec<&str> = profiles
         .iter()
         .map(ocrx_inference_api::ProfileId::as_str)
@@ -2715,9 +3455,16 @@ fn doctor_diagnostics_from_snapshot(
     // recomputing with the single-model ladder produced a profile that
     // contradicted the scan's resolved pair at 6-7 GiB (review BLOCK-1).
     let recommended_profile = resolved_profile.map(ToOwned::to_owned).unwrap_or_else(|| {
-        ocrx_inference::recommend::recommend_profile(&profile_names, snapshot.memory_gb)
-            .map(|profile| profile.to_string())
-            .unwrap_or_else(|_| "unavailable".to_owned())
+        // Layered auto resolution (D-20 for custom models; the frozen
+        // memory ladder for builtins).
+        ocrx_models::catalog::layered_resolve_profile(
+            cache_root,
+            &model_id,
+            "auto",
+            snapshot.memory_gb,
+        )
+        .map(|profile| profile.to_string())
+        .unwrap_or_else(|_| "unavailable".to_owned())
     });
     let recommended_device = if snapshot.metal_available {
         "metal"
@@ -2734,16 +3481,14 @@ fn doctor_diagnostics_from_snapshot(
         .iter()
         .copied()
         .filter(|profile| {
-            catalog
-                .manifest(
-                    &model_id,
-                    &ocrx_inference_api::ProfileId::new(*profile).expect("checked id is valid"),
-                )
-                .ok()
-                .and_then(|manifest| {
-                    ocrx_inference::verify::is_installed(cache_root, &manifest).ok()
-                })
-                .unwrap_or(false)
+            ocrx_models::catalog::layered_manifest(
+                cache_root,
+                &model_id,
+                &ocrx_inference_api::ProfileId::new(*profile).expect("checked id is valid"),
+            )
+            .ok()
+            .and_then(|manifest| ocrx_inference::verify::is_installed(cache_root, &manifest).ok())
+            .unwrap_or(false)
         })
         .map(ToOwned::to_owned)
         .collect();
@@ -2751,7 +3496,10 @@ fn doctor_diagnostics_from_snapshot(
         platform: platform_paths::detect().as_str().to_owned(),
         backend: ocrx_inference_api::BackendId::new(recommended_device)
             .unwrap_or_else(|_| ocrx_inference_api::BackendId::new("cpu").expect("cpu is valid")),
-        image_token_limit: default_max_image_tokens(model),
+        // D-6: the budget derives from the model's ADAPTER default.
+        image_token_limit: default_max_image_tokens(
+            &resolve_model_adapter(model).unwrap_or_else(|| model.to_owned()),
+        ),
         memory_gb: snapshot.memory_gb,
         metal_available: snapshot.metal_available,
         cpu_available: snapshot.cpu_available,
@@ -2819,6 +3567,9 @@ fn print_help(topic: Option<&str>) {
         Some("doctor") => println!("ocrx doctor [--report json] [--model ovisocr2|ovisocr3]"),
         Some("model") => {
             println!("ocrx model list [--model ovisocr2|ovisocr3]");
+            println!("ocrx model check MANIFEST.json [--assets DIR] [--report json]");
+            println!("ocrx model register MANIFEST.json [--assets DIR] [--force] [--report json]");
+            println!("ocrx model unregister MODEL_ID [--force]");
             println!("ocrx model info [--model ovisocr2|ovisocr3] [PROFILE]");
             println!("ocrx model recommend [--model ovisocr2|ovisocr3]");
             println!(
@@ -2840,24 +3591,35 @@ fn current_platform() -> &'static str {
     platform_paths::detect().as_str()
 }
 
+#[allow(clippy::too_many_arguments)]
 fn doctor_json_report(
     snapshot: ocrx_inference_api::ResourceSnapshot,
     model: &str,
     resolved_profile: Option<&str>,
+    custom_face: Option<(&str, &str)>,
 ) -> String {
     let cache_root = std::env::var_os("OCRX_MODEL_CACHE")
         .filter(|value| !value.is_empty())
         .map(PathBuf::from)
         .unwrap_or_else(ocrx_inference::default_cache_root);
-    doctor_json_report_with_paths(snapshot, cache_root, None, model, resolved_profile)
+    doctor_json_report_with_paths(
+        snapshot,
+        cache_root,
+        None,
+        model,
+        resolved_profile,
+        custom_face,
+    )
 }
 
+#[allow(clippy::too_many_arguments)]
 fn doctor_json_report_with_paths(
     snapshot: ocrx_inference_api::ResourceSnapshot,
     cache_root: PathBuf,
     home: Option<&Path>,
     model: &str,
     resolved_profile: Option<&str>,
+    custom_face: Option<(&str, &str)>,
 ) -> String {
     // T073: doctor flows through the DeviceManager DTO shape. The injected
     // snapshot is ALREADY hardware∩compiled-intersected (production builds
@@ -2891,8 +3653,14 @@ fn doctor_json_report_with_paths(
         .map(|profile| format!("\"{profile}\""))
         .collect::<Vec<_>>()
         .join(",");
+    // D-9 conditional-additive custom face (requirement 10.3): origin/
+    // adapter/derived-revision ride ONLY custom-model doctor reports; the
+    // builtin shape stays byte-identical (the suffix stays empty).
+    let custom_fields = custom_face.map_or_else(String::new, |(adapter, revision)| {
+        format!(",\"origin\":\"custom\",\"adapter\":\"{adapter}\",\"revision\":\"{revision}\"")
+    });
     format!(
-        "{{\"schema_version\":2,\"version\":\"{}\",\"platform\":\"{platform}\",\"model\":\"{model}\",\"backend\":\"{backend}\",\"image_token_limit\":{},\"memory_gb\":{},\"metal_available\":{},\"cpu_available\":{},\"cache_root\":\"{}\",\"installed_profiles\":[{}],\"recommended_profile\":\"{profile}\",\"recommended_device\":\"{device}\",\"skill_installed\":{},\"profiles\":[{profiles_json}]}}",
+        "{{\"schema_version\":2,\"version\":\"{}\",\"platform\":\"{platform}\",\"model\":\"{model}\",\"backend\":\"{backend}\",\"image_token_limit\":{},\"memory_gb\":{},\"metal_available\":{},\"cpu_available\":{},\"cache_root\":\"{}\",\"installed_profiles\":[{}],\"recommended_profile\":\"{profile}\",\"recommended_device\":\"{device}\",\"skill_installed\":{},\"profiles\":[{profiles_json}]{custom_fields}}}",
         env!("CARGO_PKG_VERSION"),
         diagnostics.image_token_limit,
         diagnostics.memory_gb,
@@ -2904,7 +3672,7 @@ fn doctor_json_report_with_paths(
             .map(|profile| format!("\"{profile}\""))
             .collect::<Vec<_>>()
             .join(","),
-        skill_installed
+        skill_installed,
     )
 }
 
@@ -3473,7 +4241,12 @@ mod tests {
                 layout_regions: None,
             })
         );
-        assert!(parse_scan_args(&["input.pdf", "--model", "other"]).is_err());
+        // §10.1: "other" is well-formed ([a-z0-9-]) — it passes the parse
+        // gate and resolves at the layered execution face; malformed ids
+        // still reject.
+        assert!(parse_scan_args(&["input.pdf", "--model", "other"]).is_ok());
+        assert!(parse_scan_args(&["input.pdf", "--model", "qwen3.8"]).is_err());
+        assert!(parse_scan_args(&["input.pdf", "--model", "auto"]).is_err());
     }
 
     #[test]
@@ -3712,6 +4485,26 @@ mod tests {
             .args(["run", "--quiet", "--bin", "ocrx", "--"])
             .current_dir(env!("CARGO_MANIFEST_DIR"));
         command
+    }
+
+    /// Resolves a usable pdfium library for render-requiring tests, or
+    /// `None` when none exists — the CI contract (ci.yml: unit/integration
+    /// tests SELF-SKIP without runtime pdfium; only the plugin-integration
+    /// job installs it). Cross-platform: vendored dll/dylib/so first, then
+    /// the ambient `OCRX_PDFIUM_LIBRARY`.
+    fn test_pdfium_library() -> Option<PathBuf> {
+        let workspace = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let vendored = [
+            workspace.join("vendor/pdfium/bin/pdfium.dll"),
+            workspace.join("vendor/pdfium/lib/libpdfium.dylib"),
+            workspace.join("vendor/pdfium/lib/libpdfium.so"),
+        ];
+        if let Some(found) = vendored.iter().find(|path| path.is_file()) {
+            return Some(found.clone());
+        }
+        std::env::var_os("OCRX_PDFIUM_LIBRARY")
+            .map(PathBuf::from)
+            .filter(|path| path.is_file())
     }
 
     /// The vendored PDFium library directory: the repo root itself, or the
@@ -4079,11 +4872,20 @@ mod tests {
 
     #[test]
     fn cli_parameter_error_has_no_stdout_and_stable_exit_code() {
+        // §10.1: "other" is well-formed — it reaches the execution face
+        // and fails with the layered unknown-model message (exit 4, still
+        // zero stdout). Malformed selectors keep the usage face (exit 2).
         let output = run_cli(&["scan", "input.pdf", "--model", "other"]);
-        assert_eq!(output.status.code(), Some(2));
+        assert_eq!(output.status.code(), Some(4));
         assert!(output.stdout.is_empty());
         let stderr = String::from_utf8(output.stderr).unwrap();
-        assert!(stderr.contains("ovisocr2") || stderr.contains("model"));
+        assert!(
+            stderr.contains("unknown model 'other'") && stderr.contains("model"),
+            "stderr: {stderr}"
+        );
+        let output = run_cli(&["scan", "input.pdf", "--model", "qwen3.8"]);
+        assert_eq!(output.status.code(), Some(2));
+        assert!(output.stdout.is_empty());
     }
 
     #[test]
@@ -4122,9 +4924,19 @@ mod tests {
             }
             other => panic!("{other:?}"),
         }
-        // Unknown selector: scan-family error spelling (D-6).
+        // §10.1: syntax-only parse — well-formed unknown ids REACH the
+        // execution face (layered resolution); malformed ones reject.
+        match parse_command(&["model", "list", "--model", "my-custom-ft"]).unwrap() {
+            CliCommand::Model { model, .. } => assert_eq!(model.as_deref(), Some("my-custom-ft")),
+            other => panic!("{other:?}"),
+        }
         let error = parse_command(&["model", "list", "--model", "qwen3.8"]).unwrap_err();
-        assert_eq!(error, "unsupported model: qwen3.8");
+        assert_eq!(
+            error,
+            "invalid model selector: qwen3.8 (ids are [a-z0-9-], length 1-32)"
+        );
+        let error = parse_command(&["model", "list", "--model", "auto"]).unwrap_err();
+        assert!(error.contains("auto is the reserved profile keyword"));
         // Profile-required actions still require a profile under a selector.
         let error = parse_command(&["model", "install", "--model", "ovisocr3"]).unwrap_err();
         assert_eq!(error, "model install requires a profile");
@@ -4150,7 +4962,7 @@ mod tests {
         let table: [(E, u8, &str); 6] = [
             (E::Offline, 5, "offline"),
             (E::InsufficientDisk("no space".into()), 5, "disk"),
-            (E::LicenseRequired, 4, "license"),
+            (E::LicenseRequired, 4, "license_required"),
             (E::InstallLocked("locked".into()), 4, "lock"),
             (E::HashMismatch("bad hash".into()), 4, "hash"),
             (E::Transport("curl died".into()), 4, "transport"),
@@ -4252,15 +5064,836 @@ model=ovisocr3
             let stderr = String::from_utf8(output.stderr).unwrap();
             assert!(stderr.is_empty(), "{args:?} stderr={stderr}");
         }
-        // Unknown selector: no stdout, scan-family error on stderr, exit 2.
+        // §10.1: malformed selector = usage face (exit 2); well-formed
+        // unknown ids hit the layered list face (exit 4, no stdout).
         let output = run_cli_with_cache(&["model", "list", "--model", "qwen3.8"], &cache);
         assert_eq!(output.status.code(), Some(2));
         assert!(output.stdout.is_empty());
         assert!(
             String::from_utf8(output.stderr)
                 .unwrap()
-                .contains("unsupported model: qwen3.8")
+                .contains("invalid model selector: qwen3.8")
         );
+        let output = run_cli_with_cache(&["model", "list", "--model", "my-unknown-ft"], &cache);
+        assert_eq!(output.status.code(), Some(4));
+        assert!(output.stdout.is_empty());
+        assert!(
+            String::from_utf8(output.stderr)
+                .unwrap()
+                .contains("unknown model 'my-unknown-ft'")
+        );
+        let _ = std::fs::remove_dir_all(&cache);
+    }
+
+    fn custom_model_fixture(model: &str) -> String {
+        format!(
+            r#"{{
+            "schema_version": 1,
+            "model": "{model}",
+            "display_name": "CLI Fixture {model}",
+            "family": "Ovis",
+            "adapter": "ovisocr2",
+            "license_id": "apache-2.0",
+            "provenance": {{ "provider": "p", "url": "" }},
+            "projector": {{ "file": "mmproj-F16.gguf", "sha256": "{}", "size_bytes": 12, "source_url": "https://e.invalid/mmproj.gguf" }},
+            "profiles": {{
+                "balanced": {{ "file": "ft-Q5.gguf", "sha256": "{}", "size_bytes": 11, "quantization": "Q5_K_M", "source_url": "https://e.invalid/ft-Q5.gguf" }}
+            }}
+        }}"#,
+            "a".repeat(64),
+            "b".repeat(64),
+        )
+    }
+
+    #[test]
+    fn cli_custom_register_list_unregister_round_trip() {
+        // V2 skeleton: register (remote, zero download) → the model joins
+        // `model list` after the builtin rows → unregister removes it.
+        let cache =
+            std::env::temp_dir().join(format!("ocrx-custom-roundtrip-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&cache);
+        let fixture_dir = cache.join("fixtures");
+        std::fs::create_dir_all(&fixture_dir).unwrap();
+        let manifest_path = fixture_dir.join("round-ft.json");
+        std::fs::write(&manifest_path, custom_model_fixture("round-ft")).unwrap();
+        // check: pass + zero side effects.
+        let output =
+            run_cli_with_cache(&["model", "check", manifest_path.to_str().unwrap()], &cache);
+        assert!(output.status.success(), "check pass");
+        assert!(
+            String::from_utf8(output.stdout).unwrap().contains('✓'),
+            "text face shows the table"
+        );
+        assert!(!cache.join("ocrx").join("registry").exists(), "zero writes");
+        // register: summary + entry.
+        let output = run_cli_with_cache(
+            &["model", "register", manifest_path.to_str().unwrap()],
+            &cache,
+        );
+        assert!(output.status.success(), "register");
+        let stdout = String::from_utf8(output.stdout).unwrap();
+        assert!(stdout.contains("registering round-ft (adapter=ovisocr2)"));
+        assert!(stdout.contains("source=remote"));
+        assert!(stdout.contains("loadability is NOT checked"));
+        // list appends the custom row after the builtin rows (D-11).
+        let output = run_cli_with_cache(&["model", "list"], &cache);
+        let stdout = String::from_utf8(output.stdout).unwrap();
+        assert_eq!(
+            stdout, "model=ovisocr2\nmodel=ovisocr3\nmodel=round-ft\n",
+            "custom row appends: {stdout}"
+        );
+        // Idempotent re-register is a success.
+        let output = run_cli_with_cache(
+            &["model", "register", manifest_path.to_str().unwrap()],
+            &cache,
+        );
+        assert!(output.status.success());
+        assert!(
+            String::from_utf8(output.stdout)
+                .unwrap()
+                .contains("already registered")
+        );
+        // unregister + list back to builtin-only.
+        let output = run_cli_with_cache(&["model", "unregister", "round-ft"], &cache);
+        assert!(output.status.success());
+        let output = run_cli_with_cache(&["model", "list"], &cache);
+        assert_eq!(
+            String::from_utf8(output.stdout).unwrap(),
+            "model=ovisocr2\nmodel=ovisocr3\n"
+        );
+        let _ = std::fs::remove_dir_all(&cache);
+    }
+
+    #[test]
+    fn cli_custom_register_rejection_faces_carry_kind_and_zero_state() {
+        // V3: the B-01/B-07 faces + --report json machine object.
+        let cache = std::env::temp_dir().join(format!("ocrx-custom-reject-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&cache);
+        let fixture_dir = cache.join("fixtures");
+        std::fs::create_dir_all(&fixture_dir).unwrap();
+        let bad_adapter = custom_model_fixture("bad-ft")
+            .replace("\"adapter\": \"ovisocr2\"", "\"adapter\": \"qwen3-vl\"");
+        let path = fixture_dir.join("bad.json");
+        std::fs::write(&path, bad_adapter).unwrap();
+        let output = run_cli_with_cache(&["model", "check", path.to_str().unwrap()], &cache);
+        assert_eq!(output.status.code(), Some(4));
+        assert!(String::from_utf8(output.stdout).unwrap().contains('✗'));
+        // register refusal: kind + fix annotations on stderr, zero state.
+        let output = run_cli_with_cache(&["model", "register", path.to_str().unwrap()], &cache);
+        assert_eq!(output.status.code(), Some(4));
+        let stderr = String::from_utf8(output.stderr).unwrap();
+        assert!(stderr.contains("kind=incompatible_binding"), "{stderr}");
+        assert!(stderr.contains("fix  :"), "three-part face");
+        // --report json face: the schema-v1 failure object on stdout.
+        let output = run_cli_with_cache(
+            &[
+                "model",
+                "register",
+                path.to_str().unwrap(),
+                "--report",
+                "json",
+            ],
+            &cache,
+        );
+        assert_eq!(output.status.code(), Some(4));
+        let stdout = String::from_utf8(output.stdout).unwrap();
+        assert!(
+            stdout.contains("\"kind\":\"incompatible_binding\""),
+            "{stdout}"
+        );
+        assert!(stdout.contains("\"code\":4"));
+        // id conflict with the builtin catalog (B-07).
+        let builtin_id = custom_model_fixture("ovisocr2");
+        let path = fixture_dir.join("builtin.json");
+        std::fs::write(&path, builtin_id).unwrap();
+        let output = run_cli_with_cache(&["model", "register", path.to_str().unwrap()], &cache);
+        assert_eq!(output.status.code(), Some(4));
+        assert!(
+            String::from_utf8(output.stderr)
+                .unwrap()
+                .contains("kind=model_id_conflict")
+        );
+        let _ = std::fs::remove_dir_all(&cache);
+    }
+
+    #[test]
+    fn cli_custom_local_register_pins_and_copies_in_one_transaction() {
+        // Path B (§7.0): --assets registers + TOFU pins + copies in ONE
+        // transaction, zero network.
+        let cache = std::env::temp_dir().join(format!("ocrx-custom-local-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&cache);
+        let assets_dir = cache.join("gguf");
+        std::fs::create_dir_all(&assets_dir).unwrap();
+        std::fs::write(assets_dir.join("mmproj-F16.gguf"), b"mmproj-bytes-12").unwrap();
+        std::fs::write(assets_dir.join("ft-Q5.gguf"), b"model-bytes!").unwrap();
+        let manifest = r#"{
+            "schema_version": 1,
+            "model": "local-ft",
+            "display_name": "Local CLI Fixture",
+            "family": "Ovis",
+            "adapter": "ovisocr2",
+            "license_id": "apache-2.0",
+            "provenance": { "provider": "self", "url": "" },
+            "projector": { "file": "mmproj-F16.gguf" },
+            "profiles": { "balanced": { "file": "ft-Q5.gguf", "quantization": "Q5_K_M" } }
+        }"#;
+        let path = cache.join("local.json");
+        std::fs::write(&path, manifest).unwrap();
+        let output = run_cli_with_cache(
+            &[
+                "model",
+                "register",
+                path.to_str().unwrap(),
+                "--assets",
+                assets_dir.to_str().unwrap(),
+            ],
+            &cache,
+        );
+        assert!(output.status.success(), "local register");
+        let stdout = String::from_utf8(output.stdout).unwrap();
+        assert!(stdout.contains("pinned sha256") && stdout.contains("(from file)"));
+        assert!(stdout.contains("source=local"));
+        assert!(stdout.contains("hashes are now pinned"));
+        // The B-14 face: both files copied into the revision layout.
+        let registry = ocrx_models::custom::registry::CustomRegistry::new(&cache);
+        let entry = registry.get("local-ft").unwrap();
+        let revision_dir = cache
+            .join("ocrx")
+            .join("models")
+            .join("local-ft")
+            .join(&entry.revision);
+        assert!(revision_dir.join("mmproj-F16.gguf").is_file());
+        assert!(revision_dir.join("balanced").join("ft-Q5.gguf").is_file());
+        // TOFU: the entry pins the COMPUTED hash (the sha256 of the exact
+        // source bytes) — never a placeholder.
+        assert_eq!(
+            entry.effective_manifest.projector.sha256.as_deref(),
+            Some(ocrx_models::custom::test_sha256(b"mmproj-bytes-12").as_str())
+        );
+        let _ = std::fs::remove_dir_all(&cache);
+    }
+
+    fn local_register_fixture(cache: &std::path::Path) -> std::path::PathBuf {
+        let assets_dir = cache.join("gguf");
+        std::fs::create_dir_all(&assets_dir).unwrap();
+        std::fs::write(assets_dir.join("mmproj-F16.gguf"), b"mmproj-bytes-12").unwrap();
+        std::fs::write(assets_dir.join("ft-Q5.gguf"), b"model-bytes!").unwrap();
+        let manifest = r#"{
+            "schema_version": 1,
+            "model": "consent-ft",
+            "display_name": "Consent Fixture",
+            "family": "Ovis",
+            "adapter": "ovisocr2",
+            "license_id": "apache-2.0",
+            "provenance": { "provider": "self", "url": "" },
+            "projector": { "file": "mmproj-F16.gguf" },
+            "profiles": { "balanced": { "file": "ft-Q5.gguf", "quantization": "Q5_K_M" } }
+        }"#;
+        let path = cache.join("consent.json");
+        std::fs::write(&path, manifest).unwrap();
+        let output = run_cli_with_cache(
+            &[
+                "model",
+                "register",
+                path.to_str().unwrap(),
+                "--assets",
+                assets_dir.to_str().unwrap(),
+            ],
+            cache,
+        );
+        assert!(output.status.success(), "fixture register");
+        assets_dir
+    }
+
+    #[test]
+    fn cli_custom_install_requires_explicit_consent_and_never_downloads() {
+        // V5/D-19 first leg: non-interactive without the accept bit ->
+        // `license_required` exit 4 BEFORE any transfer (zero network by
+        // construction - the policy gate fires first).
+        let cache = std::env::temp_dir().join(format!("ocrx-consent-no-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&cache);
+        local_register_fixture(&cache);
+        // The register transaction already copies+installs; remove the
+        // profile so install has PENDING assets and the policy gate is
+        // actually exercised (the idempotent short circuit must not mask
+        // the consent gate).
+        let output = run_cli_with_cache(
+            &["model", "remove", "--model", "consent-ft", "balanced"],
+            &cache,
+        );
+        assert!(output.status.success(), "remove");
+        let output = run_cli_with_cache(
+            &[
+                "model",
+                "install",
+                "--model",
+                "consent-ft",
+                "balanced",
+                "--non-interactive",
+            ],
+            &cache,
+        );
+        assert_eq!(output.status.code(), Some(4));
+        assert!(String::from_utf8(output.stdout).unwrap().is_empty());
+        let stderr = String::from_utf8(output.stderr).unwrap();
+        assert!(stderr.contains("license"), "stderr: {stderr}");
+        // --report json face: schema-v1 failure object with the fix hint.
+        let output = run_cli_with_cache(
+            &[
+                "model",
+                "install",
+                "--model",
+                "consent-ft",
+                "balanced",
+                "--non-interactive",
+                "--report",
+                "json",
+            ],
+            &cache,
+        );
+        assert_eq!(output.status.code(), Some(4));
+        let stdout = String::from_utf8(output.stdout).unwrap();
+        assert!(stdout.contains("\"kind\":\"license_required\""), "{stdout}");
+        let _ = std::fs::remove_dir_all(&cache);
+    }
+
+    #[test]
+    fn cli_custom_install_with_the_accept_bit_installs_and_audits_the_receipt() {
+        // V5/D-18: the accepted-then-successful command contract, plus the
+        // D-9/D-23 receipt face and the D-13 local reinstall matrix.
+        let cache = std::env::temp_dir().join(format!("ocrx-consent-ok-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&cache);
+        let assets_dir = local_register_fixture(&cache);
+        let output = run_cli_with_cache(
+            &[
+                "model",
+                "install",
+                "--model",
+                "consent-ft",
+                "balanced",
+                "--non-interactive",
+                "--license-accepted",
+            ],
+            &cache,
+        );
+        assert!(output.status.success(), "accept-bit install: {output:?}");
+        let stdout = String::from_utf8(output.stdout).unwrap();
+        assert!(stdout.contains("status=installed"), "{stdout}");
+        // The receipt carries the custom-only additive fields.
+        let registry = ocrx_models::custom::registry::CustomRegistry::new(&cache);
+        let entry = registry.get("consent-ft").unwrap();
+        let receipt_path = cache
+            .join("ocrx")
+            .join("models")
+            .join("consent-ft")
+            .join(&entry.revision)
+            .join("balanced")
+            .join("install-receipt.json");
+        let receipt = std::fs::read_to_string(&receipt_path).unwrap();
+        assert!(receipt.contains("\"origin\":\"custom\""), "{receipt}");
+        assert!(receipt.contains("\"provenance_url\":"));
+        assert!(
+            receipt.contains("\"source_url\":{\"dir\":"),
+            "local source shape: {receipt}"
+        );
+        assert!(!receipt.contains("effective_url"), "local install: no URL");
+        // D-13 reinstall matrix: explicit --assets AND the recorded dir
+        // (implicit) both succeed; a changed source fails with
+        // asset_source_changed and zero network.
+        let output = run_cli_with_cache(
+            &["model", "remove", "--model", "consent-ft", "balanced"],
+            &cache,
+        );
+        assert!(output.status.success(), "remove");
+        let output = run_cli_with_cache(
+            &[
+                "model",
+                "install",
+                "--model",
+                "consent-ft",
+                "balanced",
+                "--non-interactive",
+                "--license-accepted",
+                "--assets",
+                assets_dir.to_str().unwrap(),
+            ],
+            &cache,
+        );
+        assert!(output.status.success(), "explicit --assets reinstall");
+        let output = run_cli_with_cache(
+            &["model", "remove", "--model", "consent-ft", "balanced"],
+            &cache,
+        );
+        assert!(output.status.success());
+        let output = run_cli_with_cache(
+            &[
+                "model",
+                "install",
+                "--model",
+                "consent-ft",
+                "balanced",
+                "--non-interactive",
+                "--license-accepted",
+            ],
+            &cache,
+        );
+        assert!(output.status.success(), "implicit recorded-dir reinstall");
+        // Tamper the source -> asset_source_changed (B-16).
+        std::fs::write(assets_dir.join("ft-Q5.gguf"), b"TAMPERED").unwrap();
+        let output = run_cli_with_cache(
+            &["model", "remove", "--model", "consent-ft", "balanced"],
+            &cache,
+        );
+        assert!(output.status.success());
+        let output = run_cli_with_cache(
+            &[
+                "model",
+                "install",
+                "--model",
+                "consent-ft",
+                "balanced",
+                "--non-interactive",
+                "--license-accepted",
+            ],
+            &cache,
+        );
+        assert_eq!(output.status.code(), Some(4));
+        let stderr = String::from_utf8(output.stderr).unwrap();
+        assert!(stderr.contains("kind=asset_source_changed"), "{stderr}");
+        let _ = std::fs::remove_dir_all(&cache);
+    }
+
+    #[test]
+    fn cli_custom_scan_missing_assets_fails_closed_with_zero_network() {
+        // V5/D-19: a REMOTE-registered custom model has no assets — the
+        // scan readiness gate fails with `model_not_installed` (exit 4,
+        // --report json face) BEFORE any runtime/network work. The scan
+        // NEVER auto-downloads custom assets.
+        let cache = std::env::temp_dir().join(format!("ocrx-scan-d19-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&cache);
+        let fixture_dir = cache.join("fixtures");
+        std::fs::create_dir_all(&fixture_dir).unwrap();
+        let path = fixture_dir.join("scan-ft.json");
+        std::fs::write(&path, custom_model_fixture("scan-ft")).unwrap();
+        let output = run_cli_with_cache(&["model", "register", path.to_str().unwrap()], &cache);
+        assert!(output.status.success(), "remote register");
+        let pdf = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../benchmarks/fixtures/pdf/normal-1-page.pdf");
+        let output = run_cli_with_env(
+            &[
+                "scan",
+                pdf.to_str().unwrap(),
+                "--model",
+                "scan-ft",
+                "--report",
+                "json",
+                "-o",
+                cache.join("out").to_str().unwrap(),
+            ],
+            &[
+                ("OCRX_MODEL_CACHE", cache.to_str().unwrap()),
+                (
+                    "OCRX_PDFIUM_LIBRARY",
+                    pdfium_library_for_tests().to_str().unwrap(),
+                ),
+            ],
+        );
+        assert_eq!(output.status.code(), Some(4), "D-19 zero-download gate");
+        let stdout = String::from_utf8(output.stdout).unwrap();
+        assert!(
+            stdout.contains("\"kind\":\"model_not_installed\""),
+            "failure object: {stdout}"
+        );
+        assert!(
+            stdout.contains("scan never downloads assets"),
+            "zero-download statement rides the failure object: {stdout}"
+        );
+        let _ = std::fs::remove_dir_all(&cache);
+    }
+
+    #[test]
+    fn cli_custom_scan_result_json_carries_origin_custom_and_parses() {
+        // V2/G6 + D-17: a LOCAL custom model (register installs it) scans
+        // end-to-end through the capture harness (zero real weights); the
+        // result.json model object carries `origin:custom` and parses as
+        // JSON despite user-controlled display strings.
+        let cache = std::env::temp_dir().join(format!("ocrx-scan-origin-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&cache);
+        let assets_dir = cache.join("gguf");
+        std::fs::create_dir_all(&assets_dir).unwrap();
+        std::fs::write(assets_dir.join("mmproj-F16.gguf"), b"mmproj-bytes-12").unwrap();
+        std::fs::write(assets_dir.join("ft-Q5.gguf"), b"model-bytes!").unwrap();
+        // D-17 probe: display strings carry quotes/backslashes/newlines.
+        let manifest = r#"{
+            "schema_version": 1,
+            "model": "origin-ft",
+            "display_name": "Quote\"Name\\Slash\nNewline",
+            "family": "Ovis",
+            "adapter": "ovisocr2",
+            "license_id": "apache-2.0",
+            "provenance": { "provider": "self", "url": "" },
+            "projector": { "file": "mmproj-F16.gguf" },
+            "profiles": { "balanced": { "file": "ft-Q5.gguf", "quantization": "Q5_K_M" } }
+        }"#;
+        let path = cache.join("origin.json");
+        std::fs::write(&path, manifest).unwrap();
+        let output = run_cli_with_cache(
+            &[
+                "model",
+                "register",
+                path.to_str().unwrap(),
+                "--assets",
+                assets_dir.to_str().unwrap(),
+            ],
+            &cache,
+        );
+        assert!(output.status.success(), "local register");
+        let Some(pdfium) = test_pdfium_library() else {
+            eprintln!("skipping: no vendored or OCRX_PDFIUM_LIBRARY pdfium available");
+            return;
+        };
+        let pdf = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../benchmarks/fixtures/pdf/normal-1-page.pdf");
+        let capture = cache.join("prompts.txt");
+        let output_dir = cache.join("out");
+        let output = run_cli_with_env(
+            &[
+                "scan",
+                pdf.to_str().unwrap(),
+                "--model",
+                "origin-ft",
+                "--pdf-mode",
+                "ocr",
+                "-o",
+                output_dir.to_str().unwrap(),
+            ],
+            &[
+                ("OCRX_MODEL_CACHE", cache.to_str().unwrap()),
+                ("OCRX_PDFIUM_LIBRARY", pdfium.to_str().unwrap()),
+                ("OCRX_E2E_CAPTURE_OUT", capture.to_str().unwrap()),
+            ],
+        );
+        assert!(output.status.success(), "capture scan: {output:?}");
+        let result = std::fs::read_to_string(output_dir.join("result.json")).unwrap();
+        assert!(
+            ocrx_core::is_valid_json(&result),
+            "D-17: escaped display strings keep result.json parseable"
+        );
+        assert!(result.contains("\"origin\":\"custom\""), "{result}");
+        assert!(
+            result.contains("Quote\\\"Name\\\\Slash\\nNewline"),
+            "values round-trip escaped: {result}"
+        );
+        let _ = std::fs::remove_dir_all(&cache);
+    }
+
+    #[test]
+    fn cli_custom_recommend_plan_json_carries_the_additive_faces() {
+        // V9 subprocess golden: the plan JSON for a REMOTE custom model
+        // carries origin/license_id/provenance_url + per-asset
+        // {kind:"https"} + sha256; the builtin plan face stays key-frozen.
+        let cache = std::env::temp_dir().join(format!("ocrx-plan-json-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&cache);
+        let fixture_dir = cache.join("fixtures");
+        std::fs::create_dir_all(&fixture_dir).unwrap();
+        let path = fixture_dir.join("plan-ft.json");
+        std::fs::write(&path, custom_model_fixture("plan-ft")).unwrap();
+        let output = run_cli_with_cache(&["model", "register", path.to_str().unwrap()], &cache);
+        assert!(output.status.success(), "register");
+        let output = run_cli_with_cache(
+            &[
+                "model",
+                "recommend",
+                "--model",
+                "plan-ft",
+                "balanced",
+                "--report",
+                "json",
+            ],
+            &cache,
+        );
+        assert!(output.status.success(), "recommend: {output:?}");
+        let stdout = String::from_utf8(output.stdout).unwrap();
+        assert!(stdout.contains("\"origin\":\"custom\""), "{stdout}");
+        assert!(stdout.contains("\"license_id\":\"apache-2.0\""));
+        assert!(stdout.contains("\"kind\":\"https\""));
+        assert!(stdout.contains("\"sha256\":\""));
+        assert!(stdout.contains("\"provenance_url\":"));
+        // The builtin plan face (same invocation shape) has zero new keys.
+        let output = run_cli_with_cache(
+            &[
+                "model",
+                "recommend",
+                "--model",
+                "ovisocr3",
+                "quality",
+                "--report",
+                "json",
+            ],
+            &cache,
+        );
+        assert!(output.status.success());
+        let builtin = String::from_utf8(output.stdout).unwrap();
+        assert!(!builtin.contains("\"origin\""), "{builtin}");
+        assert!(!builtin.contains("\"sha256\""));
+        let _ = std::fs::remove_dir_all(&cache);
+    }
+
+    #[test]
+    fn cli_custom_scan_derives_ovisocr3_semantics_from_the_declared_adapter() {
+        // V6 end-to-end: a custom model declaring adapter=ovisocr3 runs the
+        // OVISOCR3 pack bytes through the capture harness — semantics ride
+        // the ADAPTER, not the model id (D-6).
+        let cache = std::env::temp_dir().join(format!("ocrx-v6-adapter-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&cache);
+        let assets_dir = cache.join("gguf");
+        std::fs::create_dir_all(&assets_dir).unwrap();
+        std::fs::write(assets_dir.join("mmproj-F16.gguf"), b"mmproj-bytes-12").unwrap();
+        std::fs::write(assets_dir.join("ft-Q8.gguf"), b"model-bytes!").unwrap();
+        let manifest = r#"{
+            "schema_version": 1,
+            "model": "v6-ovis3-ft",
+            "display_name": "V6 Fixture",
+            "family": "Ovis",
+            "adapter": "ovisocr3",
+            "license_id": "apache-2.0",
+            "provenance": { "provider": "self", "url": "" },
+            "projector": { "file": "mmproj-F16.gguf" },
+            "profiles": { "quality": { "file": "ft-Q8.gguf", "quantization": "Q8_0" } }
+        }"#;
+        let path = cache.join("v6.json");
+        std::fs::write(&path, manifest).unwrap();
+        let output = run_cli_with_cache(
+            &[
+                "model",
+                "register",
+                path.to_str().unwrap(),
+                "--assets",
+                assets_dir.to_str().unwrap(),
+            ],
+            &cache,
+        );
+        assert!(output.status.success(), "register");
+        let Some(pdfium) = test_pdfium_library() else {
+            eprintln!("skipping: no vendored or OCRX_PDFIUM_LIBRARY pdfium available");
+            return;
+        };
+        let pdf = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../benchmarks/fixtures/pdf/normal-1-page.pdf");
+        let capture = cache.join("prompts.txt");
+        let output_dir = cache.join("out");
+        let output = run_cli_with_env(
+            &[
+                "scan",
+                pdf.to_str().unwrap(),
+                "--model",
+                "v6-ovis3-ft",
+                "--pdf-mode",
+                "ocr",
+                "-o",
+                output_dir.to_str().unwrap(),
+            ],
+            &[
+                ("OCRX_MODEL_CACHE", cache.to_str().unwrap()),
+                ("OCRX_PDFIUM_LIBRARY", pdfium.to_str().unwrap()),
+                ("OCRX_E2E_CAPTURE_OUT", capture.to_str().unwrap()),
+            ],
+        );
+        assert!(output.status.success(), "capture scan: {output:?}");
+        let prompts = std::fs::read_to_string(&capture).unwrap();
+        assert!(!prompts.is_empty(), "OCR pages must reach the backend");
+        let pack = ocrx_scan::ocr::prompt::pack_for_adapter(
+            &ocrx_inference_api::AdapterId::new("ovisocr3").unwrap(),
+        );
+        for prompt in prompts.split("---PROMPT---\n").filter(|p| !p.is_empty()) {
+            assert_eq!(
+                prompt.trim_end_matches('\n'),
+                pack.prompt,
+                "pack rides the adapter"
+            );
+        }
+        // The result model object reports the DECLARED adapter.
+        let result = std::fs::read_to_string(output_dir.join("result.json")).unwrap();
+        assert!(result.contains("\"adapter\":\"ovisocr3\""), "{result}");
+        assert!(result.contains("\"origin\":\"custom\""));
+        let _ = std::fs::remove_dir_all(&cache);
+    }
+
+    #[test]
+    fn cli_custom_registry_corruption_degrades_list_and_builtin_faces() {
+        // V7: a corrupt registry entry is skipped with a warning; the
+        // builtin directory stays fully functional (normal exit).
+        let cache = std::env::temp_dir().join(format!("ocrx-corrupt-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&cache);
+        let fixture_dir = cache.join("fixtures");
+        std::fs::create_dir_all(&fixture_dir).unwrap();
+        let path = fixture_dir.join("ok-ft.json");
+        std::fs::write(&path, custom_model_fixture("ok-ft")).unwrap();
+        let output = run_cli_with_cache(&["model", "register", path.to_str().unwrap()], &cache);
+        assert!(output.status.success());
+        let registry_dir = cache.join("ocrx").join("registry").join("custom-models");
+        std::fs::write(registry_dir.join("broken.json"), b"{ not json").unwrap();
+        let output = run_cli_with_cache(&["model", "list"], &cache);
+        assert!(output.status.success(), "corruption never blocks");
+        let stdout = String::from_utf8(output.stdout).unwrap();
+        assert_eq!(
+            stdout,
+            "model=ovisocr2
+model=ovisocr3
+model=ok-ft
+",
+            "the well-formed entry still lists: {stdout}"
+        );
+        let stderr = String::from_utf8(output.stderr).unwrap();
+        assert!(stderr.contains("corrupt registry entry"), "{stderr}");
+        assert!(stderr.contains("broken.json"), "names the file: {stderr}");
+        let _ = std::fs::remove_dir_all(&cache);
+    }
+
+    #[test]
+    fn cli_overridden_cache_root_is_the_single_resolution_for_all_faces() {
+        // D-22/V1 exemption discriminator: with OCRX_MODEL_CACHE set, the
+        // management faces AND the scan-side resolution share the SAME
+        // unified root (the historical dual-root fork is fixed) — the
+        // custom model registered in the override root is VISIBLE to the
+        // scan face (list/plan/doctor read the same registry).
+        let cache = std::env::temp_dir().join(format!("ocrx-d22-root-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&cache);
+        let fixture_dir = cache.join("fixtures");
+        std::fs::create_dir_all(&fixture_dir).unwrap();
+        let path = fixture_dir.join("root-ft.json");
+        std::fs::write(&path, custom_model_fixture("root-ft")).unwrap();
+        let output = run_cli_with_cache(&["model", "register", path.to_str().unwrap()], &cache);
+        assert!(output.status.success(), "register into the override root");
+        // The plan face (scan-side resolution) sees the override-root entry.
+        let output = run_cli_with_cache(
+            &[
+                "model",
+                "recommend",
+                "--model",
+                "root-ft",
+                "balanced",
+                "--report",
+                "json",
+            ],
+            &cache,
+        );
+        assert!(
+            output.status.success(),
+            "plan resolves in the override root"
+        );
+        let stdout = String::from_utf8(output.stdout).unwrap();
+        assert!(stdout.contains("\"model\":\"root-ft\""), "{stdout}");
+        assert!(stdout.contains("\"cache_root\":"));
+        // doctor --model resolves the custom model from the same root.
+        let output = run_cli_with_cache(&["doctor", "--model", "root-ft"], &cache);
+        assert!(output.status.success(), "doctor custom face");
+        let stdout = String::from_utf8(output.stdout).unwrap();
+        assert!(
+            stdout.contains("origin=custom adapter=ovisocr2"),
+            "{stdout}"
+        );
+        let _ = std::fs::remove_dir_all(&cache);
+    }
+
+    #[test]
+    fn cli_e2e_builtin_weights_reregistered_as_a_custom_id_scan_end_to_end() {
+        // V2 real-weights smoke (gated: OCRX_E2E_MODEL=1 + installed
+        // ovisocr2 compact): the builtin weights register under an
+        // INDEPENDENT id via --assets (TOFU pins the same bytes) and scan
+        // one real PDF page end-to-end — zero new weights prove the full
+        // custom pipeline (requirement V2).
+        if std::env::var_os("OCRX_E2E_MODEL").is_none() {
+            eprintln!("skipped: set OCRX_E2E_MODEL=1 with installed ovisocr2 assets");
+            return;
+        }
+        let builtin_root = ocrx_models::default_cache_root();
+        let revision = ocrx_inference::builtin::OVISOCR2_REVISION;
+        let model_file = builtin_root
+            .join("ocrx")
+            .join("models")
+            .join("ovisocr2")
+            .join(revision)
+            .join("compact")
+            .join("model.gguf");
+        let mmproj_file = builtin_root
+            .join("ocrx")
+            .join("models")
+            .join("ovisocr2")
+            .join(revision)
+            .join("mmproj-F16.gguf");
+        if !model_file.is_file() || !mmproj_file.is_file() {
+            eprintln!("skipped: builtin ovisocr2 assets not installed");
+            return;
+        }
+        // Copy the weights into the fixture dir (register COPIES sources;
+        // reusing the cache files directly would make the "copy" a same-
+        // volume move-in-place that pins the LIVE cache files).
+        let cache = std::env::temp_dir().join(format!("ocrx-e2e-custom-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&cache);
+        let assets_dir = cache.join("weights");
+        std::fs::create_dir_all(&assets_dir).unwrap();
+        std::fs::hard_link(&model_file, assets_dir.join("e2e-Q4_K_M.gguf"))
+            .or_else(|_| std::fs::copy(&model_file, assets_dir.join("e2e-Q4_K_M.gguf")).map(|_| ()))
+            .expect("weights available");
+        std::fs::hard_link(&mmproj_file, assets_dir.join("e2e-mmproj-F16.gguf"))
+            .or_else(|_| {
+                std::fs::copy(&mmproj_file, assets_dir.join("e2e-mmproj-F16.gguf")).map(|_| ())
+            })
+            .expect("mmproj available");
+        let manifest = r#"{
+            "schema_version": 1,
+            "model": "e2e-custom-ovis2",
+            "display_name": "E2E custom alias of the builtin weights",
+            "family": "Ovis",
+            "adapter": "ovisocr2",
+            "license_id": "apache-2.0",
+            "provenance": { "provider": "local-alias", "url": "" },
+            "projector": { "file": "e2e-mmproj-F16.gguf" },
+            "profiles": { "compact": { "file": "e2e-Q4_K_M.gguf", "quantization": "Q4_K_M" } }
+        }"#;
+        let path = cache.join("e2e.json");
+        std::fs::write(&path, manifest).unwrap();
+        let output = run_cli_with_cache(
+            &[
+                "model",
+                "register",
+                path.to_str().unwrap(),
+                "--assets",
+                assets_dir.to_str().unwrap(),
+                "--report",
+                "json",
+            ],
+            &cache,
+        );
+        assert!(output.status.success(), "TOFU register: {output:?}");
+        let pdf = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../benchmarks/fixtures/pdf/normal-1-page.pdf");
+        let output_dir = cache.join("out");
+        let output = run_cli_with_env(
+            &[
+                "scan",
+                pdf.to_str().unwrap(),
+                "--model",
+                "e2e-custom-ovis2",
+                "--pdf-mode",
+                "ocr",
+                "-o",
+                output_dir.to_str().unwrap(),
+            ],
+            &[
+                ("OCRX_MODEL_CACHE", cache.to_str().unwrap()),
+                (
+                    "OCRX_PDFIUM_LIBRARY",
+                    pdfium_library_for_tests().to_str().unwrap(),
+                ),
+            ],
+        );
+        assert!(output.status.success(), "real scan: {output:?}");
+        let result = std::fs::read_to_string(output_dir.join("result.json")).unwrap();
+        assert!(ocrx_core::is_valid_json(&result));
+        assert!(result.contains("\"origin\":\"custom\""), "{result}");
+        assert!(result.contains("\"id\":\"e2e-custom-ovis2\""));
         let _ = std::fs::remove_dir_all(&cache);
     }
 
@@ -4363,14 +5996,24 @@ model=ovisocr3
 
     #[test]
     fn scan_model_error_shares_the_frozen_error_spelling() {
-        // D-6: scan and the model family share the same unsupported-model
-        // error shape (no stdout, exit 2).
+        // §10.1: malformed ids reject at the parse face (exit 2, usage
+        // family); well-formed unknown ids reach the execution face and
+        // fail with the layered unknown-model message (exit 4, B-10).
         let output = run_cli(&["scan", "input.pdf", "--model", "qwen3.8"]);
         assert_eq!(output.status.code(), Some(2));
         assert!(output.stdout.is_empty());
         let stderr = String::from_utf8(output.stderr).unwrap();
         assert!(
-            stderr.contains("unsupported model: qwen3.8"),
+            stderr.contains("invalid model selector: qwen3.8"),
+            "stderr: {stderr}"
+        );
+        let output = run_cli(&["scan", "input.pdf", "--model", "my-unknown-ft"]);
+        assert_eq!(output.status.code(), Some(4), "layered unknown-model face");
+        let stderr = String::from_utf8(output.stderr).unwrap();
+        assert!(
+            stderr.contains("unknown model 'my-unknown-ft'")
+                && stderr.contains("builtin: ovisocr2, ovisocr3")
+                && stderr.contains("custom: (none registered)"),
             "stderr: {stderr}"
         );
     }
@@ -4384,8 +6027,14 @@ model=ovisocr3
         assert_eq!(parsed.model, "ovisocr2");
         let parsed = parse_scan_args(&["input.pdf"]).unwrap();
         assert_eq!(parsed.model, DEFAULT_MODEL);
+        // §10.1: syntax-only — well-formed unknown ids pass the parse gate.
+        let parsed = parse_scan_args(&["input.pdf", "--model", "my-custom-ft"]).unwrap();
+        assert_eq!(parsed.model, "my-custom-ft");
         let error = parse_scan_args(&["input.pdf", "--model", "qwen3.8"]).unwrap_err();
-        assert_eq!(error, "unsupported model: qwen3.8");
+        assert_eq!(
+            error,
+            "invalid model selector: qwen3.8 (ids are [a-z0-9-], length 1-32)"
+        );
     }
 
     #[test]
@@ -4454,8 +6103,9 @@ model=ovisocr3
                 .filter(|prompt| !prompt.is_empty())
                 .collect();
             assert!(!prompts.is_empty(), "no prompts captured for {model}");
-            let pack =
-                ocrx_scan::ocr::prompt::pack_for(&ocrx_inference_api::ModelId::new(model).unwrap());
+            let pack = ocrx_scan::ocr::prompt::pack_for_adapter(
+                &ocrx_inference_api::AdapterId::new(model).unwrap(),
+            );
             for prompt in &prompts {
                 assert_eq!(
                     *prompt, pack.prompt,
@@ -4806,6 +6456,7 @@ model=ovisocr3
         let input = Path::new("/tmp/input\tname\n.pdf");
         let json = super::serialize_scan_result(&ScanResultFields {
             model_identity: None,
+            model_origin: None,
             degenerated_pages: 0,
             think_blocks_stripped_total: 0,
             status: "partial",
@@ -4852,6 +6503,7 @@ model=ovisocr3
         let routing = "{\"page\":3,\"classification\":{},\"processing\":{\"planned_method\":\"native_text\",\"actual_method\":\"ocr\",\"fallback_reason\":\"native_validation_failed\"}}".to_owned();
         let json = super::serialize_scan_result(&ScanResultFields {
             model_identity: None,
+            model_origin: None,
             degenerated_pages: 0,
             think_blocks_stripped_total: 0,
             status: "partial",
@@ -4889,6 +6541,7 @@ model=ovisocr3
     fn scan_result_json_preserves_page_diagnostic_warnings_and_audit() {
         let json = super::serialize_scan_result(&ScanResultFields {
             model_identity: None,
+            model_origin: None,
             degenerated_pages: 0,
             think_blocks_stripped_total: 0,
             status: "partial",
@@ -5004,6 +6657,7 @@ model=ovisocr3
             Some(&empty),
             DEFAULT_MODEL,
             None,
+            None,
         );
         let _ = std::fs::remove_dir_all(&empty);
         // The platform field follows the running OS (macos/windows; other
@@ -5081,12 +6735,14 @@ model=ovisocr3
             Some(&empty),
             DEFAULT_MODEL,
             None,
+            None,
         );
         let explicit_ovisocr3 = super::doctor_json_report_with_paths(
             snapshot,
             empty.clone(),
             Some(&empty),
             "ovisocr3",
+            None,
             None,
         );
         assert_eq!(default_face, explicit_ovisocr3);
@@ -5098,6 +6754,7 @@ model=ovisocr3
             Some(&empty),
             "ovisocr2",
             None,
+            None,
         );
         assert_ne!(default_face, explicit_ovisocr2);
         let ovisocr3 = super::doctor_json_report_with_paths(
@@ -5105,6 +6762,7 @@ model=ovisocr3
             empty.clone(),
             Some(&empty),
             "ovisocr3",
+            None,
             None,
         );
         let platform = super::current_platform();
@@ -5151,13 +6809,21 @@ model=ovisocr3
                 && stdout.contains("\"recommended_profile\":\"balanced\""),
             "stdout: {stdout}"
         );
-        // Unknown selector: frozen error spelling, exit 2.
+        // §10.1: malformed selector rejects at parse (exit 2); a
+        // well-formed unknown id reaches the layered face (exit 4, B-10).
         let output = run_cli(&["doctor", "--model", "qwen3.8"]);
         assert_eq!(output.status.code(), Some(2));
         assert!(
             String::from_utf8(output.stderr)
                 .unwrap()
-                .contains("unsupported model: qwen3.8")
+                .contains("invalid model selector: qwen3.8")
+        );
+        let output = run_cli(&["doctor", "--model", "my-unknown-ft"]);
+        assert_eq!(output.status.code(), Some(4));
+        assert!(
+            String::from_utf8(output.stderr)
+                .unwrap()
+                .contains("unknown model 'my-unknown-ft'")
         );
     }
 
@@ -5177,8 +6843,16 @@ model=ovisocr3
             }
             other => panic!("{other:?}"),
         }
+        // §10.1: syntax-only parse; well-formed unknown ids pass.
+        match parse_command(&["doctor", "--model", "my-custom-ft"]).unwrap() {
+            CliCommand::Doctor { model, .. } => assert_eq!(model.as_deref(), Some("my-custom-ft")),
+            other => panic!("{other:?}"),
+        }
         let error = parse_command(&["doctor", "--model", "qwen3.8"]).unwrap_err();
-        assert_eq!(error, "unsupported model: qwen3.8");
+        assert_eq!(
+            error,
+            "invalid model selector: qwen3.8 (ids are [a-z0-9-], length 1-32)"
+        );
         let error = parse_command(&["doctor", "--report", "text"]).unwrap_err();
         assert!(error.contains("doctor"), "error: {error}");
     }
@@ -5220,6 +6894,7 @@ model=ovisocr3
         };
         let fields = ScanResultFields {
             model_identity: Some(&identity),
+            model_origin: None,
             reread_json: super::reread_result_identity(None, "", 0, 0),
             status: "success",
             input: Path::new("in.pdf"),
@@ -5270,6 +6945,7 @@ model=ovisocr3
         let identity = test_support_identity();
         let fields = ScanResultFields {
             model_identity: Some(&identity),
+            model_origin: None,
             reread_json: super::reread_result_identity(None, "", 0, 0),
             status: "success",
             input: Path::new("in.pdf"),
@@ -5315,6 +6991,7 @@ model=ovisocr3
                 cpu_available: true,
             },
             DEFAULT_MODEL,
+            None,
             None,
         );
         assert!(!report.to_ascii_lowercase().contains("authorization="));
@@ -5380,6 +7057,10 @@ model=ovisocr3
                 offline: false,
                 non_interactive: false,
                 report_json: false,
+                manifest: None,
+                assets: None,
+                force: false,
+                license_accepted: false,
             })
         );
         assert_eq!(

@@ -254,6 +254,13 @@ impl ScanEvaluationEntry<'_> {
             &mut |event| events.borrow_mut().push(event),
         )?;
         let _ = events;
+        // O3-T15 + D-6: the prompt identity comes from the scanned model's
+        // ADAPTER pack. The eval face supports BUILTIN ids only (D-9
+        // dual-model evaluation) where the adapter id coincides with the
+        // model id (drift-guarded by the models-crate test
+        // `builtin_adapter_of_is_the_documented_one_to_one_coincidence`).
+        let adapter = ocrx_inference_api::AdapterId::new(&self.options.model)
+            .expect("validated builtin model id");
         let identity = EvaluationIdentity {
             set_id: identity_set.to_owned(),
             truth_version: truth_version.to_owned(),
@@ -262,18 +269,12 @@ impl ScanEvaluationEntry<'_> {
                 .documents
                 .first()
                 .and_then(|document| document.identity.clone()),
-            // O3-T15: the prompt identity comes from the scanned model's
-            // frozen pack (D-9 dual-model evaluation).
-            prompt_id: ocrx_scan::ocr::prompt::pack_for(
-                &ocrx_inference_api::ModelId::new(&self.options.model).expect("validated model id"),
-            )
-            .id
-            .to_owned(),
-            prompt_version: ocrx_scan::ocr::prompt::pack_for(
-                &ocrx_inference_api::ModelId::new(&self.options.model).expect("validated model id"),
-            )
-            .version
-            .to_owned(),
+            prompt_id: ocrx_scan::ocr::prompt::pack_for_adapter(&adapter)
+                .id
+                .to_owned(),
+            prompt_version: ocrx_scan::ocr::prompt::pack_for_adapter(&adapter)
+                .version
+                .to_owned(),
             dpi: self.options.dpi,
         };
         Ok((
