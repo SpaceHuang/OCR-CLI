@@ -131,6 +131,19 @@ pub trait StructureTableEngine {
     ) -> Result<StructureOutcome, EngineErrorKind>;
 }
 
+enum ReadLineError {
+    Dead(String),
+    Timeout(String),
+}
+
+impl ReadLineError {
+    fn into_message(self) -> String {
+        match self {
+            Self::Dead(message) | Self::Timeout(message) => message,
+        }
+    }
+}
+
 /// The production sidecar client.
 pub struct StructureEngineClient {
     child: Child,
@@ -141,6 +154,10 @@ pub struct StructureEngineClient {
     identity: EngineIdentity,
     next_id: u64,
     dead: bool,
+    /// M4.3 re-review 2026-12-03 (non-blocking): the page of the first
+    /// runtime `EngineDown`, recorded by the recognize path so the eager
+    /// arm's result identity can carry the true death boundary.
+    runtime_death_page: std::cell::Cell<Option<u32>>,
 }
 
 impl std::fmt::Debug for StructureEngineClient {
@@ -206,6 +223,7 @@ impl StructureEngineClient {
             },
             next_id: 0,
             dead: false,
+            runtime_death_page: std::cell::Cell::new(None),
         };
         if let Err(error) = client.handshake() {
             client.kill_child();
@@ -215,7 +233,9 @@ impl StructureEngineClient {
     }
 
     fn handshake(&mut self) -> Result<(), String> {
-        let line = self.read_line_deadline(HANDSHAKE_TIMEOUT)?;
+        let line = self
+            .read_line_deadline(HANDSHAKE_TIMEOUT)
+            .map_err(ReadLineError::into_message)?;
         let value: serde_json::Value =
             serde_json::from_str(&line).map_err(|error| format!("hello malformed: {error}"))?;
         if value.get("type").and_then(serde_json::Value::as_str) != Some("hello") {
@@ -236,14 +256,14 @@ impl StructureEngineClient {
 
     /// One line with a wall-clock deadline. On timeout the reader is gone
     /// (thread-owned) and the client is dead by construction.
-    fn read_line_deadline(&mut self, deadline: Duration) -> Result<String, String> {
+    fn read_line_deadline(&mut self, deadline: Duration) -> Result<String, ReadLineError> {
         if self.dead {
-            return Err("engine dead".to_owned());
+            return Err(ReadLineError::Dead("engine dead".to_owned()));
         }
         let mut reader = self
             .reader
             .take()
-            .ok_or_else(|| "engine reader already lost".to_owned())?;
+            .ok_or_else(|| ReadLineError::Dead("engine reader already lost".to_owned()))?;
         let (tx, rx) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
             let mut line = String::new();
@@ -262,13 +282,16 @@ impl StructureEngineClient {
             Ok((Err(message), reader)) => {
                 self.reader = Some(reader);
                 self.dead = true;
-                Err(message)
+                Err(ReadLineError::Dead(message))
             }
             Err(_) => {
                 // The thread still owns the reader; the Drop kills the child
                 // so the thread's blocking read terminates and unwinds.
                 self.dead = true;
-                Err(format!("timeout after {}s", deadline.as_secs()))
+                Err(ReadLineError::Timeout(format!(
+                    "timeout after {}s",
+                    deadline.as_secs()
+                )))
             }
         }
     }
@@ -296,6 +319,8 @@ impl StructureEngineClient {
             protocol_revision: hello.protocol_revision.clone(),
             device: hello.device.clone(),
             availability: "engine".to_owned(),
+            degraded_reason: None,
+            degraded_from_page: None,
             paddleocr: hello.paddleocr.clone(),
             paddlex: hello.paddlex.clone(),
             paddlepaddle: hello.paddlepaddle.clone(),
@@ -308,8 +333,8 @@ impl StructureEngineClient {
     }
 
     /// M4.3 P2b (D-71): request the route-A regions payload for one PDF and
-    /// write it to `out_path` (`<regions-root>/<stem>.regions.json`). One
-    /// RegionsGenerator serves a whole batch (the worker persists across
+    /// write it to `out_path` (`<regions-root>/<stem>.regions.json`) atomically.
+    /// One RegionsGenerator serves a whole batch (the worker persists across
     /// requests); the table-structure pipeline is NOT loaded by this mode.
     pub fn generate_regions(
         &mut self,
@@ -330,7 +355,7 @@ impl StructureEngineClient {
             .map_err(|kind| format!("regions request failed: {kind:?}"))?;
         let line = self
             .read_line_deadline(REQUEST_TIMEOUT)
-            .map_err(|error| format!("regions reply failed: {error}"))?;
+            .map_err(|error| format!("regions reply failed: {}", error.into_message()))?;
         let value: serde_json::Value = serde_json::from_str(&line)
             .map_err(|error| format!("regions reply malformed: {error}"))?;
         if value.get("id").and_then(serde_json::Value::as_u64) != Some(id) {
@@ -347,12 +372,12 @@ impl StructureEngineClient {
             .get("regions_json")
             .and_then(serde_json::Value::as_str)
             .ok_or_else(|| "regions reply missing regions_json".to_owned())?;
-        if let Some(parent) = out_path.parent() {
-            std::fs::create_dir_all(parent)
-                .map_err(|error| format!("regions root mkdir failed: {error}"))?;
-        }
-        std::fs::write(out_path, payload)
-            .map_err(|error| format!("regions file write failed: {error}"))?;
+        // Validate the payload parses as JSON before committing to disk so a
+        // malformed worker reply never overwrites a cache path.
+        serde_json::from_str::<serde_json::Value>(payload)
+            .map_err(|error| format!("regions_json payload malformed: {error}"))?;
+        ocrx_output::atomic_write(out_path, payload.as_bytes())
+            .map_err(|error| format!("regions file atomic write failed: {error}"))?;
         Ok(())
     }
 
@@ -360,6 +385,14 @@ impl StructureEngineClient {
     #[must_use]
     pub fn is_dead(&self) -> bool {
         self.dead
+    }
+
+    /// M4.3 re-review 2026-12-03 (non-blocking): the first page whose
+    /// request observed the worker's death (audit for the eager arm's
+    /// `degraded_from_page` boundary).
+    #[must_use]
+    pub fn runtime_death_page(&self) -> Option<u32> {
+        self.runtime_death_page.get()
     }
 
     fn send(&mut self, frame: String) -> Result<(), EngineErrorKind> {
@@ -399,6 +432,11 @@ impl StructureTableEngine for StructureEngineClient {
         ordinal: usize,
     ) -> Result<StructureOutcome, EngineErrorKind> {
         if self.dead {
+            // Record the boundary at the FIRST post-death call too (the
+            // dying request itself already stamped `runtime_death_page`).
+            if self.runtime_death_page.get().is_none() {
+                self.runtime_death_page.set(Some(page));
+            }
             return Err(EngineErrorKind::EngineDown);
         }
         let id = self.next_id;
@@ -407,12 +445,25 @@ impl StructureTableEngine for StructureEngineClient {
             "{{\"type\":\"recognize\",\"id\":{id},\"png_b64\":\"{}\",\"page\":{page},\"ordinal\":{ordinal}}}",
             base64_encode(png),
         );
-        self.send(frame)?;
+        if self.send(frame).is_err() {
+            // send() only fails with EngineDown — this was the dying request.
+            self.runtime_death_page.set(Some(page));
+        }
         // Strictly serial protocol: the next frame must answer OUR id (the
         // worker never emits anything else between request and response).
         let line = self
             .read_line_deadline(REQUEST_TIMEOUT)
-            .map_err(EngineErrorKind::EngineError)?;
+            .map_err(|error| match error {
+                ReadLineError::Dead(_) => {
+                    // The worker died answering THIS request — the D-71
+                    // boundary page.
+                    if self.runtime_death_page.get().is_none() {
+                        self.runtime_death_page.set(Some(page));
+                    }
+                    EngineErrorKind::EngineDown
+                }
+                ReadLineError::Timeout(message) => EngineErrorKind::EngineError(message),
+            })?;
         let parsed: serde_json::Value = serde_json::from_str(&line)
             .map_err(|error| EngineErrorKind::EngineError(format!("malformed frame: {error}")))?;
         let frame_id = parsed.get("id").and_then(serde_json::Value::as_u64);
@@ -574,6 +625,7 @@ impl EngineIdentity {
 pub struct LazyStructureEngine {
     inner: Option<StructureEngineClient>,
     spawn_error: Option<String>,
+    runtime_degraded: Option<(u32, String)>,
     identity_slot:
         Option<std::rc::Rc<std::cell::RefCell<Option<ocrx_output::StructureRereadIdentity>>>>,
 }
@@ -584,6 +636,7 @@ impl LazyStructureEngine {
         Self {
             inner: None,
             spawn_error: None,
+            runtime_degraded: None,
             identity_slot: None,
         }
     }
@@ -608,6 +661,14 @@ impl LazyStructureEngine {
     #[must_use]
     pub fn spawn_error(&self) -> Option<&str> {
         self.spawn_error.as_deref()
+    }
+
+    /// First page + reason where the worker died mid-document (D-71).
+    #[must_use]
+    pub fn runtime_degraded(&self) -> Option<(u32, &str)> {
+        self.runtime_degraded
+            .as_ref()
+            .map(|(page, reason)| (*page, reason.as_str()))
     }
 
     /// The verified identity — only after a successful spawn.
@@ -651,11 +712,30 @@ impl StructureTableEngine for LazyStructureEngine {
         page: u32,
         ordinal: usize,
     ) -> Result<StructureOutcome, EngineErrorKind> {
+        if self.runtime_degraded.is_some() {
+            return Err(EngineErrorKind::EngineDown);
+        }
         self.ensure_spawned()?;
-        self.inner
+        let outcome = self
+            .inner
             .as_mut()
             .expect("spawned by ensure_spawned")
-            .recognize(png, page, ordinal)
+            .recognize(png, page, ordinal);
+        if matches!(outcome, Err(EngineErrorKind::EngineDown)) {
+            self.runtime_degraded = Some((page, "engine_down".to_owned()));
+            if let Some(slot) = self.identity_slot.as_ref() {
+                let degraded = {
+                    let current = slot.borrow();
+                    ocrx_output::StructureRereadIdentity::degraded(
+                        current.as_ref(),
+                        "engine_down",
+                        page,
+                    )
+                };
+                *slot.borrow_mut() = Some(degraded);
+            }
+        }
+        outcome
     }
 }
 
@@ -832,5 +912,65 @@ mod tests {
             error.contains(ENGINE_CMD_ENV),
             "error must name the env var"
         );
+    }
+
+    // --- M4.3 review 2026-12-02 BLOCK-1: lazy runtime death latch ---------
+
+    #[test]
+    fn degraded_identity_preserves_engine_metadata_and_boundary() {
+        let base = ocrx_output::StructureRereadIdentity {
+            engine: "slanet-plus".to_owned(),
+            models_revision: "bae6e5f8".to_owned(),
+            protocol_revision: "proto3".to_owned(),
+            device: "gpu".to_owned(),
+            availability: "engine".to_owned(),
+            degraded_reason: None,
+            degraded_from_page: None,
+            paddleocr: "3.7.0".to_owned(),
+            paddlex: "3.7.2".to_owned(),
+            paddlepaddle: "3.3.1".to_owned(),
+            models_sha256: BTreeMap::new(),
+        };
+        let degraded =
+            ocrx_output::StructureRereadIdentity::degraded(Some(&base), "engine_down", 7);
+        assert!(degraded.is_degraded());
+        assert_eq!(degraded.availability, "degraded");
+        assert_eq!(degraded.degraded_reason.as_deref(), Some("engine_down"));
+        assert_eq!(degraded.degraded_from_page, Some(7));
+        assert_eq!(
+            degraded.engine, "slanet-plus",
+            "audit keeps the dead engine"
+        );
+        // Healthy products keep byte-compat: the new fields stay OMITTED.
+        let json = serde_json::to_string(&base).unwrap();
+        assert!(
+            !json.contains("degraded_reason") && !json.contains("degraded_from_page"),
+            "healthy engine identity must not carry degradation fields: {json}"
+        );
+        let degraded_json = serde_json::to_string(&degraded).unwrap();
+        assert!(
+            degraded_json.contains("degraded_from_page\":7"),
+            "{degraded_json}"
+        );
+    }
+
+    #[test]
+    fn lazy_engine_latches_runtime_death_into_the_slot() {
+        // The spawn-failure path keeps the sticky EngineError (no slot
+        // write); the RUNTIME-death latch itself is covered end-to-end by
+        // the window-level regression
+        // `worker_death_boundary_pins_degraded_identity_from_page_k`
+        // through the real commit path.
+        let mut lazy = LazyStructureEngine::new();
+        let slot: std::rc::Rc<std::cell::RefCell<Option<ocrx_output::StructureRereadIdentity>>> =
+            std::rc::Rc::default();
+        lazy.set_identity_slot(slot.clone());
+        let verdict = lazy.recognize(b"x", 3, 0);
+        assert!(
+            matches!(verdict, Err(EngineErrorKind::EngineError(_))),
+            "spawn failure stays the sticky EngineError: {verdict:?}"
+        );
+        assert!(slot.borrow().is_none(), "no identity without a spawn");
+        assert!(lazy.runtime_degraded().is_none());
     }
 }

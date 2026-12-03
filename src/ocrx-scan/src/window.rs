@@ -95,6 +95,11 @@ pub(crate) enum TerminalPage {
         image: RenderedPage,
         artifact: PageArtifactResult,
         attempts: u32,
+        /// M4.3 D-71: per-page snapshot of the live structure-reread identity
+        /// taken immediately after `apply_reread_gate` so a worker death on
+        /// page `k` within a batched window never overwrites page `k-1`'s
+        /// `availability="engine"` checkpoint.
+        structure_identity: Option<ocrx_output::StructureRereadIdentity>,
     },
     RenderFailed {
         page: u32,
@@ -190,6 +195,11 @@ pub fn run_pages_with_session(
     let mut think_blocks_stripped = 0_u64;
     let mut warnings = std::collections::BTreeSet::new();
     let mut diagnostics = Vec::new();
+    // M4.3 D-71: sticky runtime worker-death latch for this document. Once
+    // `EngineDown` is observed on page `k`, `k` and all subsequent pages commit
+    // with `availability="degraded"` (`degraded_from_page=Some(k)`) and skip
+    // further engine calls while still persisting `page-NNNN.trigger.json`.
+    let mut degraded_runtime: Option<ocrx_output::StructureRereadIdentity> = None;
 
     let mut terminal: Vec<TerminalPage> = Vec::new();
     let mut cursor = 0usize;
@@ -325,7 +335,7 @@ pub fn run_pages_with_session(
                     }
                     SerialOutcome::Terminal(outcome) => match outcome {
                         Ok((image, mut artifact, attempts)) => {
-                            apply_reread_gate(
+                            let structure_identity = apply_reread_gate(
                                 page,
                                 &image,
                                 &mut artifact,
@@ -333,12 +343,16 @@ pub fn run_pages_with_session(
                                 session,
                                 config.max_output_tokens,
                                 attempts,
+                                config,
+                                &mut degraded_runtime,
+                                &mut warnings,
                             )?;
                             TerminalPage::Committed {
                                 page,
                                 image,
                                 artifact,
                                 attempts,
+                                structure_identity,
                             }
                         }
                         Err((audit, error)) => TerminalPage::RecognizeFailed { page, audit, error },
@@ -490,7 +504,7 @@ pub fn run_pages_with_session(
                                     }
                                     SerialOutcome::Terminal(outcome) => match outcome {
                                         Ok((image, mut artifact, attempts)) => {
-                                            apply_reread_gate(
+                                            let structure_identity = apply_reread_gate(
                                                 pending,
                                                 &image,
                                                 &mut artifact,
@@ -498,12 +512,16 @@ pub fn run_pages_with_session(
                                                 session,
                                                 config.max_output_tokens,
                                                 attempts,
+                                                config,
+                                                &mut degraded_runtime,
+                                                &mut warnings,
                                             )?;
                                             TerminalPage::Committed {
                                                 page: pending,
                                                 image,
                                                 artifact,
                                                 attempts,
+                                                structure_identity,
                                             }
                                         }
                                         Err((audit, msg)) => TerminalPage::RecognizeFailed {
@@ -546,7 +564,7 @@ pub fn run_pages_with_session(
                     }
                     SerialOutcome::Terminal(outcome) => match outcome {
                         Ok((image, mut retried, attempts)) => {
-                            apply_reread_gate(
+                            let structure_identity = apply_reread_gate(
                                 page,
                                 &image,
                                 &mut retried,
@@ -554,12 +572,16 @@ pub fn run_pages_with_session(
                                 session,
                                 config.max_output_tokens,
                                 attempts,
+                                config,
+                                &mut degraded_runtime,
+                                &mut warnings,
                             )?;
                             terminal.push(TerminalPage::Committed {
                                 page,
                                 image,
                                 artifact: retried,
                                 attempts,
+                                structure_identity,
                             });
                         }
                         Err((audit, msg)) => terminal.push(TerminalPage::RecognizeFailed {
@@ -572,7 +594,7 @@ pub fn run_pages_with_session(
             } else if let Some((_, image)) = images.iter().find(|(entry, _)| *entry == page) {
                 let image = image.clone();
                 let mut artifact = artifact;
-                apply_reread_gate(
+                let structure_identity = apply_reread_gate(
                     page,
                     &image,
                     &mut artifact,
@@ -580,12 +602,16 @@ pub fn run_pages_with_session(
                     session,
                     config.max_output_tokens,
                     1,
+                    config,
+                    &mut degraded_runtime,
+                    &mut warnings,
                 )?;
                 terminal.push(TerminalPage::Committed {
                     page,
                     image,
                     artifact,
                     attempts: 1,
+                    structure_identity,
                 });
             }
         }
@@ -643,6 +669,7 @@ pub fn run_pages_with_session(
 /// constructed, so no reread request can exist (byte-identical off path by
 /// construction). The decode rides the same session through the frozen
 /// production decoder (TABLE_REREAD_V1 prompt, 1024 grid).
+#[allow(clippy::too_many_arguments)]
 fn apply_reread_gate(
     page: u32,
     image: &RenderedPage,
@@ -651,9 +678,17 @@ fn apply_reread_gate(
     session: &mut dyn InferenceSession,
     max_output_tokens: u32,
     attempts: u32,
-) -> std::io::Result<()> {
+    config: &WindowConfig<'_>,
+    degraded_runtime: &mut Option<ocrx_output::StructureRereadIdentity>,
+    warnings: &mut std::collections::BTreeSet<String>,
+) -> std::io::Result<Option<ocrx_output::StructureRereadIdentity>> {
     if arms.provider.is_none() {
-        return Ok(());
+        return Ok(degraded_runtime.clone().or_else(|| {
+            config
+                .structure_identity_slot
+                .as_ref()
+                .and_then(|slot| slot.borrow().clone())
+        }));
     }
     // BLK-4 (plan D-18): a BAD page (retry-committed, attempts >= 2)
     // always triggers the reread — F1-F5 gate only the attempt-1 path.
@@ -670,13 +705,14 @@ fn apply_reread_gate(
     } else {
         None
     };
-    let stats = crate::reread::apply_table_reread(
+    let stats = crate::reread::apply_table_reread_with_state(
         image,
         artifact,
         page,
         arms,
         vlm_decoder.as_mut(),
         always_trigger,
+        degraded_runtime.is_some(),
     )?;
     // BLK-6: per-table outcomes ride the artifact for the committed
     // sidecar (page-NNNN.reread.json) — page-level counters cannot
@@ -685,7 +721,40 @@ fn apply_reread_gate(
         artifact.reread_detail_json = serde_json::to_string(&stats.detail)
             .map_err(|error| std::io::Error::other(format!("reread detail serialize: {error}")))?;
     }
-    Ok(())
+    // M4.3 D-71 runtime worker death boundary: latch degraded identity from
+    // the first `EngineDown` page onward and record a visible document warning.
+    if stats.engine_down && degraded_runtime.is_none() {
+        let base = config
+            .structure_identity_slot
+            .as_ref()
+            .and_then(|slot| slot.borrow().clone())
+            .or_else(|| {
+                config
+                    .compatibility
+                    .ocr
+                    .as_ref()
+                    .and_then(|ocr| ocr.table_structure_reread.clone())
+            });
+        let mut degraded =
+            ocrx_output::StructureRereadIdentity::degraded(base.as_ref(), "engine_down", page);
+        if degraded.engine.is_empty() {
+            crate::structure_engine::EXPECTED_ENGINE.clone_into(&mut degraded.engine);
+        }
+        if let Some(slot) = config.structure_identity_slot.as_ref() {
+            *slot.borrow_mut() = Some(degraded.clone());
+        }
+        warnings.insert(format!(
+            "table-structure reread degraded to off from page {page} (engine_down)"
+        ));
+        *degraded_runtime = Some(degraded);
+    }
+    let page_identity = degraded_runtime.clone().or_else(|| {
+        config
+            .structure_identity_slot
+            .as_ref()
+            .and_then(|slot| slot.borrow().clone())
+    });
+    Ok(page_identity)
 }
 
 /// The resume-side snapshot for the window-loop final compare (scan-side
@@ -896,6 +965,7 @@ pub(crate) fn commit_terminal(
                 image,
                 artifact,
                 attempts,
+                structure_identity,
             } => {
                 let page = *page;
                 let attempts = *attempts;
@@ -950,20 +1020,22 @@ pub(crate) fn commit_terminal(
                 } else {
                     None
                 };
-                // M4.3 P2b-3: LAZY-era pages pin the LIVE identity once the
-                // engine spawned — engine-era products never reuse under
-                // another era (D-71 availability separation).
+                // M4.3 P2b-3 / D-71: pin THIS page's snapshotted live identity
+                // (engine or degraded{reason, from_page}) so pre-death pages in
+                // a batched window keep `availability="engine"` while pages at
+                // and after worker death commit as `availability="degraded"`.
                 let mut page_compatibility = compatibility.clone();
-                if let Some(slot) = structure_identity_slot {
-                    if let Some(identity) = slot.borrow().as_ref() {
-                        if let Some(ocr) = page_compatibility.ocr.as_mut() {
-                            ocr.table_structure_reread = Some(identity.clone());
-                            // P2b-3 BLOCK-2 fix: pin the generation alongside
-                            // the identity — without it lazy-doc checkpoints
-                            // carry gen 0 while the resume side expects 5,
-                            // forcing full reprocess of rescued documents.
-                            ocr.reread_rules_generation = crate::reread::REREAD_RULES_GENERATION;
-                        }
+                let resolved_structure_identity = structure_identity
+                    .clone()
+                    .or_else(|| structure_identity_slot.and_then(|slot| slot.borrow().clone()));
+                if let Some(identity) = resolved_structure_identity {
+                    if let Some(ocr) = page_compatibility.ocr.as_mut() {
+                        ocr.table_structure_reread = Some(identity);
+                        // P2b-3 BLOCK-2 fix: pin the generation alongside
+                        // the identity — without it lazy-doc checkpoints
+                        // carry gen 0 while the resume side expects 5,
+                        // forcing full reprocess of rescued documents.
+                        ocr.reread_rules_generation = crate::reread::REREAD_RULES_GENERATION;
                     }
                 }
                 let checkpoint = V6Checkpoint {
