@@ -436,6 +436,10 @@ impl ScanApplication {
         // M4.2 BLOCK-1: the identity of the regions file this document
         // consumes ("" when absent) — pins reread products to the exact
         // regions content and makes a mis-passed file auditable.
+        // Re-review 2026-12-03 BLOCK-2: resolve through the SAME
+        // `resolved_regions_path` the provider consumes — the auto-regions
+        // empty-path marker previously hashed the empty path itself,
+        // leaving auto-mode checkpoints with regions_sha256="".
         let input_stem_early = input
             .file_stem()
             .map(|stem| stem.to_string_lossy().into_owned())
@@ -445,10 +449,8 @@ impl ScanApplication {
             .as_ref()
             .or(options.structure_reread.as_ref())
             .map(|reread| {
-                crate::region_provider::FileRegionProvider::regions_file_identity(
-                    &reread.regions_path,
-                    &input_stem_early,
-                )
+                let resolved = reread.resolved_regions_path(output, &input_stem_early);
+                crate::region_provider::FileRegionProvider::regions_file_identity_at(resolved)
             })
             .unwrap_or_default();
         let mut structure_identity: Option<ocrx_output::StructureRereadIdentity> =
@@ -461,6 +463,8 @@ impl ScanApplication {
                     protocol_revision: hello.protocol_revision.clone(),
                     device: hello.device.clone(),
                     availability: "engine".to_owned(),
+                    degraded_reason: None,
+                    degraded_from_page: None,
                     paddleocr: hello.paddleocr.clone(),
                     paddlex: hello.paddlex.clone(),
                     paddlepaddle: hello.paddlepaddle.clone(),
@@ -1110,46 +1114,44 @@ impl ScanApplication {
             let document_page_count =
                 u32::try_from(pdf_cell.borrow_mut().page_count(input).unwrap_or(0))
                     .unwrap_or(u32::MAX);
-            let mut reread_provider = options
+            let regions_path = options
                 .reread
                 .as_ref()
                 .or(options.structure_reread.as_ref())
-                .map(|reread| {
-                    crate::region_provider::FileRegionProvider::for_document(
-                        &reread.regions_path,
-                        &input_stem,
-                    )
-                })
-                .map(|provider| {
-                    let provenance_ok = provider.layout_id() == ocrx_models::layout::PADDLE_LAYOUT_MODEL_ID
-                        && provider.layout_revision()
-                            == ocrx_models::layout::PADDLE_LAYOUT_REVISION
-                        && provider
-                            .page_list()
-                            .iter()
-                            .all(|page| *page >= 1 && *page <= document_page_count)
-                        && !provider.page_list().is_empty()
-                        // RBLK-1 (round 3): the sidecar must be bound to
-                        // THIS document's source PDF — a sidecar generated
-                        // from another PDF (same page count) is rejected.
-                        // Legacy sidecars without the binding are also
-                        // rejected (fail-closed).
-                        && provider.source_pdf_sha256() == input_sha256;
-                    if !provenance_ok {
-                        eprintln!(
-                            "warn: regions sidecar provenance mismatch                              (model={:?} revision={:?} pages={:?} source_sha_matches={}) — reread degraded to empty for {input_stem}",
-                            provider.layout_id(),
-                            provider.layout_revision(),
-                            provider.page_list(),
-                            provider.source_pdf_sha256() == input_sha256,
-                        );
-                        return crate::region_provider::FileRegionProvider::empty();
+                .map(|reread| reread.resolved_regions_path(output, &input_stem))
+                .unwrap_or_else(|| std::path::PathBuf::from("regions.json"));
+            // M4.3 review BLOCK-2: strict route-A validation — a stale,
+            // truncated, or foreign-provenance regions file is a hard error
+            // under explicit `on` (startup-class, D-63 (2)) and degrades the
+            // document's reread arm to empty under best-effort (default).
+            let validated = crate::region_provider::FileRegionProvider::open_validated(
+                &regions_path,
+                &input_sha256,
+                document_page_count,
+            );
+            let reread_provider = match validated {
+                Ok(provider) => Some(provider),
+                Err(provenance_error) => {
+                    if options.structure_strict {
+                        return Ok(failure(
+                            3,
+                            "regions",
+                            "explicit-on regions sidecar failed provenance validation",
+                            Some(format!(
+                                "{provenance_error} (path: {})",
+                                regions_path.display()
+                            )),
+                        ));
                     }
-                    provider
-                })
-                .map(|provider| {
-                    Box::new(provider) as Box<dyn crate::region_provider::RegionProvider>
-                });
+                    eprintln!(
+                        "warn: regions sidecar provenance mismatch ({provenance_error}) — reread degraded to empty for {input_stem}"
+                    );
+                    Some(crate::region_provider::FileRegionProvider::empty())
+                }
+            };
+            let mut reread_provider = reread_provider.map(|provider| {
+                Box::new(provider) as Box<dyn crate::region_provider::RegionProvider>
+            });
             let mut arms = crate::app::RereadArms {
                 provider: reread_provider.as_mut().map(|provider| {
                     &mut **provider as &mut dyn crate::region_provider::RegionProvider
@@ -1301,24 +1303,53 @@ impl ScanApplication {
         // M4.3 P2b-2: the LAZY arm finalizes here — a doc whose engine
         // spawned carries the verified identity; unprobed/degraded docs
         // keep the OFF-shaped identity (None, conservative resume).
-        if let Some(StructureEngineHandle::Lazy(_)) = structure_engine_handle.as_ref() {
+        if let Some(StructureEngineHandle::Lazy(lazy)) = structure_engine_handle.as_ref() {
             // P2b-3: the slot carries the verified identity iff the engine
             // spawned; unprobed/degraded docs keep the OFF-shaped identity.
             let slot_value = structure_identity_slot.borrow().clone();
             match slot_value {
                 Some(identity) => structure_identity = Some(identity),
                 None => {
-                    if let Some(StructureEngineHandle::Lazy(lazy)) =
-                        structure_engine_handle.as_ref()
-                    {
-                        if let Some(error) = lazy.spawn_error() {
-                            summary.warnings.push(format!(
-                                "table-structure reread degraded to off (default best-effort): {error}"
-                            ));
-                        }
+                    if let Some(error) = lazy.spawn_error() {
+                        summary.warnings.push(format!(
+                            "table-structure reread degraded to off (default best-effort): {error}"
+                        ));
                     }
                 }
             }
+        }
+        // M4.3 review BLOCK-1: runtime worker death must surface on the
+        // summary/result with its D-71 degraded{reason, from_page} boundary —
+        // not just on the per-page checkpoint identities.
+        if let Some(StructureEngineHandle::Lazy(lazy)) = structure_engine_handle.as_ref()
+            && let Some((from_page, reason)) = lazy.runtime_degraded()
+        {
+            summary.warnings.push(format!(
+                "table-structure reread degraded to off from page {from_page} ({reason})"
+            ));
+            structure_identity = Some(ocrx_output::StructureRereadIdentity::degraded(
+                structure_identity.as_ref(),
+                reason,
+                from_page,
+            ));
+        } else if options.structure_strict
+            && let Some(StructureEngineHandle::Eager(eager)) = structure_engine_handle.as_ref()
+            && eager.is_dead()
+        {
+            // Explicit-on runtime death: the scan continues (per-region
+            // engine_down keep-original), but the outcome identity must show
+            // the degraded boundary instead of a healthy engine era. The
+            // boundary page comes from the client's own death record
+            // (re-review 2026-12-03: never a hardcoded 1).
+            let from_page = eager.runtime_death_page().unwrap_or(1);
+            structure_identity = Some(ocrx_output::StructureRereadIdentity::degraded(
+                structure_identity.as_ref(),
+                "engine_down",
+                from_page,
+            ));
+            summary.warnings.push(format!(
+                "table-structure reread degraded to off from page {from_page} (engine_down)"
+            ));
         }
         summary.structure_reread_json = structure_identity
             .as_ref()
@@ -2537,6 +2568,204 @@ mod tests {
             !output.join("commit-profile.json").exists(),
             "failed scan writes no commit profile"
         );
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    // --- M4.3 re-review 2026-12-03 BLOCK-2: auto-regions checkpoint sha ---
+
+    /// Writes a valid route-A regions file (schema/model/revision/sha/pages)
+    /// and returns its path.
+    fn write_regions_file(dir: &Path, name: &str, source_sha: &str, page_count: u32) -> PathBuf {
+        let path = dir.join(name);
+        let pages: Vec<String> = (1..=page_count)
+            .map(|page| format!(r#"{{"page":{page},"regions":[]}}"#))
+            .collect();
+        let json = format!(
+            r#"{{"schema_version":1,"model_id":"{}","revision":"{}","source_pdf_sha256":"{source_sha}","pages":[{}]}}"#,
+            ocrx_models::layout::PADDLE_LAYOUT_MODEL_ID,
+            ocrx_models::layout::PADDLE_LAYOUT_REVISION,
+            pages.join(","),
+        );
+        std::fs::write(&path, json).unwrap();
+        path
+    }
+
+    #[test]
+    fn auto_regions_checkpoint_pins_the_resolved_regions_sha() {
+        // Re-review BLOCK-2: the auto-mode marker (empty regions_path) must
+        // resolve to the document's ACTUAL regions file and pin its sha256
+        // into the checkpoint — never "" (which would let regions drift
+        // silently reuse old products).
+        let root = std::env::temp_dir().join(format!("ocrx-app-regsha-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let input = root.join("doc.pdf");
+        std::fs::write(&input, b"pdf-bytes-auto-regions").unwrap();
+        let output = root.join("out");
+        std::fs::create_dir_all(output.join("regions")).unwrap();
+        let input_sha = ocrx_primitives::sha256_file(&input).unwrap();
+        let regions =
+            write_regions_file(&output.join("regions"), "doc.regions.json", &input_sha, 1);
+        let regions_sha = ocrx_primitives::sha256_file(&regions).unwrap();
+        let session = crate::window_tests::FakeSession::with_depth(1);
+        session.core.push(
+            1,
+            crate::window_tests::Program {
+                text: "body".into(),
+                finish: ocrx_inference_api::FinishReason::Eos,
+            },
+        );
+        let prepares = Rc::new(RefCell::new(0_usize));
+        let mut service = FakeService {
+            prepares: Rc::clone(&prepares),
+            session,
+            static_override: None,
+        };
+        let mut renderer = FakeRenderer;
+        let mut app = ScanApplication::new();
+        // AUTO mode: the empty-path marker (CLI sets it after generation).
+        let structure_reread = crate::compatibility::RereadOptions {
+            layout_model_id: ocrx_models::layout::PADDLE_LAYOUT_MODEL_ID.to_owned(),
+            layout_assets_sha256: "assets-sha".to_owned(),
+            regions_path: PathBuf::new(),
+        };
+        let options = DocumentOptions {
+            pdf_mode: "ocr".to_owned(),
+            structure_reread: Some(structure_reread),
+            ..DocumentOptions::default()
+        };
+        let outcome = app
+            .run(
+                std::slice::from_ref(&input),
+                &|_| output.clone(),
+                &options,
+                &mut FakeMultiPdf,
+                &mut renderer,
+                &mut service,
+                &CommitRecorder::disabled(),
+                &CancellationToken::new(),
+                &mut |_| {},
+            )
+            .unwrap();
+        assert!(outcome.documents[0].failure.is_none());
+        let file = ocrx_output::read_any(output.join("page-0001.checkpoint")).unwrap();
+        let ocrx_output::CheckpointFile::V6(checkpoint) = file else {
+            panic!("expected v6 checkpoint");
+        };
+        let ocr = checkpoint.compatibility.ocr.as_ref().unwrap();
+        assert_eq!(
+            ocr.regions_sha256, regions_sha,
+            "auto-mode checkpoint must pin the resolved file's sha (re-review BLOCK-2)"
+        );
+        assert!(!ocr.regions_sha256.is_empty());
+        // Swapping the regions CONTENT under the same path must make the
+        // stored page unreusable (regions drift -> Reprocess).
+        let _ = write_regions_file(&output.join("regions"), "doc.regions.json", &input_sha, 1);
+        std::fs::write(&regions, b"{\"drifted\":true}").unwrap();
+        let drifted_sha = ocrx_primitives::sha256_file(&regions).unwrap();
+        assert_ne!(drifted_sha, regions_sha);
+        let side = crate::test_support::side();
+        // The drifted sha would fail the plain pre-compare either way; the
+        // important direction is that the OLD checkpoint never matches a run
+        // serving the drifted file.
+        let mut run_side = side;
+        run_side.reread_rules_generation = crate::reread::REREAD_RULES_GENERATION;
+        run_side.regions_sha256 = drifted_sha;
+        let statik = StaticInferenceIdentity::from_execution(&identity());
+        assert!(
+            !ocrx_output::ocr_pre_compare(&checkpoint.compatibility, &statik, &run_side),
+            "regions drift must invalidate the stored reread products"
+        );
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn auto_regions_multi_doc_binds_each_document_to_its_own_file() {
+        // Re-review BLOCK-2 (multi-doc): two documents sharing one auto-mode
+        // run each pin THEIR OWN regions file's sha — no shared-path or
+        // empty-sha fallback.
+        let root = std::env::temp_dir().join(format!("ocrx-app-regsha2-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let input_a = root.join("a.pdf");
+        let input_b = root.join("b.pdf");
+        std::fs::write(&input_a, b"pdf-a-bytes").unwrap();
+        std::fs::write(&input_b, b"pdf-b-bytes").unwrap();
+        let out_a = root.join("outs").join("a");
+        let out_b = root.join("outs").join("b");
+        for output in [&out_a, &out_b] {
+            std::fs::create_dir_all(output.join("regions")).unwrap();
+        }
+        let sha_a = ocrx_primitives::sha256_file(&input_a).unwrap();
+        let sha_b = ocrx_primitives::sha256_file(&input_b).unwrap();
+        let regions_a = write_regions_file(&out_a.join("regions"), "a.regions.json", &sha_a, 1);
+        let regions_b = write_regions_file(&out_b.join("regions"), "b.regions.json", &sha_b, 1);
+        let file_sha_a = ocrx_primitives::sha256_file(&regions_a).unwrap();
+        let file_sha_b = ocrx_primitives::sha256_file(&regions_b).unwrap();
+        assert_ne!(file_sha_a, file_sha_b);
+        let session = crate::window_tests::FakeSession::with_depth(1);
+        for text in ["doc a", "doc b"] {
+            session.core.push(
+                1,
+                crate::window_tests::Program {
+                    text: text.into(),
+                    finish: ocrx_inference_api::FinishReason::Eos,
+                },
+            );
+        }
+        let prepares = Rc::new(RefCell::new(0_usize));
+        let mut service = FakeService {
+            prepares: Rc::clone(&prepares),
+            session,
+            static_override: None,
+        };
+        let mut renderer = FakeRenderer;
+        let mut app = ScanApplication::new();
+        let structure_reread = crate::compatibility::RereadOptions {
+            layout_model_id: ocrx_models::layout::PADDLE_LAYOUT_MODEL_ID.to_owned(),
+            layout_assets_sha256: "assets-sha".to_owned(),
+            regions_path: PathBuf::new(),
+        };
+        let options = DocumentOptions {
+            pdf_mode: "ocr".to_owned(),
+            structure_reread: Some(structure_reread),
+            ..DocumentOptions::default()
+        };
+        let outcome = app
+            .run(
+                &[input_a.clone(), input_b.clone()],
+                &|input| {
+                    let stem = input.file_stem().unwrap().to_string_lossy().into_owned();
+                    root.join("outs").join(stem)
+                },
+                &options,
+                &mut FakeMultiPdf,
+                &mut renderer,
+                &mut service,
+                &CommitRecorder::disabled(),
+                &CancellationToken::new(),
+                &mut |_| {},
+            )
+            .unwrap();
+        assert_eq!(outcome.documents.len(), 2);
+        for (document, output, expected_sha) in [(0, &out_a, &file_sha_a), (1, &out_b, &file_sha_b)]
+        {
+            assert!(outcome.documents[document].failure.is_none());
+            let file = ocrx_output::read_any(output.join("page-0001.checkpoint")).unwrap();
+            let ocrx_output::CheckpointFile::V6(checkpoint) = file else {
+                panic!("expected v6 checkpoint");
+            };
+            assert_eq!(
+                checkpoint
+                    .compatibility
+                    .ocr
+                    .as_ref()
+                    .unwrap()
+                    .regions_sha256,
+                *expected_sha,
+                "document {document} must pin ITS OWN regions file"
+            );
+        }
         let _ = std::fs::remove_dir_all(root);
     }
 
