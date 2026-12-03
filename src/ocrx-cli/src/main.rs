@@ -5053,13 +5053,6 @@ mod tests {
                 "1",
                 "--pdf-mode",
                 "ocr",
-                // The seeded checkpoint identity is ovisocr2/reference — the
-                // model MUST be pinned. Without it, the D-50 default
-                // (ovisocr3, profiles: quality only) rejects "reference" at
-                // prepare with unsupported_profile (exit 4) before resume
-                // classification ever runs.
-                "--model",
-                "ovisocr2",
                 "--model-profile",
                 "reference",
                 "--device",
