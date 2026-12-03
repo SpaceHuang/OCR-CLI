@@ -95,5 +95,7 @@ cpu-era 与 gpu-era 产物互不复用（D-79 回退通道保留）。两者任�
   → `HoughLinesP(rho=1, theta=π/180, threshold=40, minLineLength=kernel, gap=3)`
   → 横线数 ≥2 或 纵线数 ≥2 判定有线。T0 校准 27/27（伪表 0 线被拒，16 张
   有产出的真表全有线）。
-- 超时：握手 30s；单 recognize 600s（CPU 186s/表实测 + 余量）。超时 = D-63③
+- 超时：握手 90s（GPU 时代：CUDA 上下文 + 并发 GPU 负载下 paddle 初始化可超
+  30s，M4.3 G0 调宽，仅运行耐心、无语义变化）；单 recognize 600s（CPU
+  186s/表实测 + 余量）。超时 = D-63③
   engine_error（该区域保原）；worker 进程死亡后后续请求 = D-63④ engine_down。
