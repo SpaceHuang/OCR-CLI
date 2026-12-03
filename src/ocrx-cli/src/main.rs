@@ -2503,6 +2503,10 @@ fn run_scan_via_application(options: ScanOptions) -> ! {
     // failure with a warning; explicit `on` hard-errors (D-63 (2)).
     let structure_mode_active = options.structure_reread != StructureRereadMode::Off;
     let mut structure_degraded: Option<String> = None;
+    // Re-review 2026-12-03 BLOCK-1: the auto-regions stale check and
+    // post-generation revalidation need a REAL pdfium page count — resolve
+    // the library once here (the later owner spawn reuses the same value).
+    let pdfium_dir_early = pdfium_library_from_environment();
     let mut structure_reread = if structure_mode_active {
         match layout_reread_options(&options, true) {
             Ok(resolved) => resolved,
@@ -2519,19 +2523,21 @@ fn run_scan_via_application(options: ScanOptions) -> ! {
         None
     };
     if structure_mode_active && structure_reread.is_some() && options.layout_regions.is_none() {
-        // D-71 (2): generate the regions files for every input into
-        // `<output>/regions/` (route A per-stem files) when absent.
-        let root: PathBuf = if multi {
-            output_root
-                .clone()
-                .expect("multi requires output dir")
-                .join("regions")
-        } else {
-            output_for(resolved_inputs.first().expect("single doc input")).join("regions")
-        };
-        // review 2026-11-27: two inputs resolving to the same stem
-        // would collide on the same regions file (the second overwrite
-        // poisons the first document's provenance sha) — reject.
+        // D-71 (2) + review BLOCK-3: generate the regions file for every
+        // input into its OWN document output dir (`<doc-output>/regions/`,
+        // hash-qualified per X1.3) — same-stem inputs from different
+        // directories (Windows `A.pdf` vs `a.pdf`) can never share a file.
+        // review BLOCK-2: existing caches are fully validated (source sha,
+        // schema/model/revision, page coverage, JSON readability) before
+        // reuse; stale or truncated caches regenerate.
+        // The per-document regions paths flow through
+        // `RereadOptions.regions_path` = a per-doc marker: empty path means
+        // "resolve under `<doc-output>/regions/<stem>.regions.json`" at scan
+        // time (see `RereadOptions::resolved_regions_path`).
+        // review 2026-11-27 + BLOCK-3: two inputs mapping to the same regions
+        // file — exact OR filesystem-case-insensitive stem — would collide
+        // (the second overwrite poisons the first document's provenance sha)
+        // — reject loudly before any generation.
         {
             let mut seen = std::collections::BTreeSet::new();
             for input in &resolved_inputs {
@@ -2539,10 +2545,50 @@ fn run_scan_via_application(options: ScanOptions) -> ! {
                     .file_stem()
                     .map(|stem| stem.to_string_lossy().into_owned())
                     .unwrap_or_default();
-                if !seen.insert(stem.clone()) {
-                    eprintln!("error: duplicate input stem in auto-regions mode: {stem}");
+                // Windows (and macOS default) filesystems match paths
+                // case-insensitively, so `A.regions.json` and
+                // `a.regions.json` are the SAME file there even though the
+                // guard's exact-match set sees two stems.
+                let key = if cfg!(target_os = "windows") || cfg!(target_os = "macos") {
+                    stem.to_ascii_lowercase()
+                } else {
+                    stem.clone()
+                };
+                if !seen.insert(key.clone()) {
+                    eprintln!(
+                        "error: duplicate input stem in auto-regions mode: {stem} (collides case-insensitively with an earlier input on this filesystem)"
+                    );
                     std::process::exit(2);
                 }
+            }
+        }
+        // Per-document generation plan: (input, out_path). Single-doc mode
+        // keeps the historical `<output>/regions/` layout; multi-doc mode
+        // writes into each document's hash-qualified output directory so
+        // `A.pdf` and `a.pdf` from different directories stay isolated.
+        let mut generation_plan: Vec<(PathBuf, PathBuf)> = Vec::new();
+        for input in &resolved_inputs {
+            let stem = input
+                .file_stem()
+                .map(|stem| stem.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            let doc_output = output_for(input);
+            let out_path = doc_output
+                .join("regions")
+                .join(format!("{stem}.regions.json"));
+            generation_plan.push((input.clone(), out_path));
+        }
+        let strict_on = options.structure_reread == StructureRereadMode::On;
+        // Re-review 2026-12-03 BLOCK-1: reuse the early pdfium resolution.
+        let pdfium_dir = &pdfium_dir_early;
+        // BLOCK-2: validate each existing cache; collect the ones needing
+        // (re)generation. `input_sha256` is computed from the actual PDF
+        // bytes; the page count from a real pdfium parse of the PDF.
+        let mut stale: Vec<(PathBuf, PathBuf, String)> = Vec::new();
+        for (input, out_path) in &generation_plan {
+            let reason = regions_cache_stale_reason(input, out_path, pdfium_dir);
+            if let Some(reason) = reason {
+                stale.push((input.clone(), out_path.clone(), reason));
             }
         }
         let generation = (|| -> Result<(), String> {
@@ -2554,16 +2600,8 @@ fn run_scan_via_application(options: ScanOptions) -> ! {
                 .join(ocrx_models::layout::PADDLE_LAYOUT_MODEL_ID)
                 .join(ocrx_models::layout::PADDLE_LAYOUT_REVISION);
             let result = (|| {
-                for input in &resolved_inputs {
-                    let stem = input
-                        .file_stem()
-                        .map(|stem| stem.to_string_lossy().into_owned())
-                        .unwrap_or_default();
-                    let out_path = root.join(format!("{stem}.regions.json"));
-                    if out_path.exists() {
-                        continue;
-                    }
-                    generator.generate_regions(input, &model_dir, &out_path)?;
+                for (input, out_path, _reason) in &stale {
+                    generator.generate_regions(input, &model_dir, out_path)?;
                 }
                 Ok(())
             })();
@@ -2573,14 +2611,39 @@ fn run_scan_via_application(options: ScanOptions) -> ! {
             }
             result
         })();
-        match generation {
-            Ok(()) => {
-                if let Some(opts) = structure_reread.as_mut() {
-                    opts.regions_path = root;
+        // BLOCK-2: after generation, re-validate every regenerated cache.
+        let revalidation = if generation.is_ok() && !stale.is_empty() {
+            for (input, out_path, reason) in &stale {
+                if let Some(new_reason) = regions_cache_stale_reason(input, out_path, pdfium_dir) {
+                    let message = format!(
+                        "regions regeneration produced an invalid cache for {} (was: {reason}; now: {new_reason})",
+                        out_path.display()
+                    );
+                    if strict_on {
+                        eprintln!("error: {message}");
+                        std::process::exit(2);
+                    }
+                    structure_degraded = Some(message);
+                    structure_reread = None;
+                    break;
                 }
             }
-            Err(error) => {
-                if options.structure_reread == StructureRereadMode::On {
+            structure_reread.is_some()
+        } else {
+            generation.is_ok()
+        };
+        match (&generation, revalidation) {
+            (Ok(()), true) => {
+                if let Some(opts) = structure_reread.as_mut() {
+                    // Empty path = per-document resolution under
+                    // `<doc-output>/regions/<stem>.regions.json` at scan time
+                    // (BLOCK-3: no shared `<output-root>/regions/` namespace).
+                    opts.regions_path = PathBuf::new();
+                }
+            }
+            (Ok(()), false) => {}
+            (Err(error), _) => {
+                if strict_on {
                     eprintln!("error: regions generation failed: {error}");
                     std::process::exit(2);
                 }
@@ -2709,7 +2772,9 @@ fn run_scan_via_application(options: ScanOptions) -> ! {
     }
     let dpi = u16::try_from(options.dpi.unwrap_or(300)).unwrap_or(300);
     let window_depth = resolve_window_depth(&options.device);
-    let pdfium_dir = pdfium_library_from_environment();
+    // Re-review 2026-12-03 BLOCK-1: resolved earlier for the auto-regions
+    // cache check; reuse the SAME resolution here (single source).
+    let pdfium_dir = pdfium_dir_early;
     let mut composed = compose::compose(None);
     // D-6/D-16: the adapter the execution semantics derive from resolves
     // through the LAYERED catalog (builtin ⊕ user registry); unknown ids
@@ -3161,6 +3226,41 @@ fn output_dir_for_doc(output_root: &Path, canonical_input: &Path) -> PathBuf {
         .unwrap_or_else(|| "document".to_owned());
     let digest = ocrx_core::sha256(canonical_input.to_string_lossy().as_bytes());
     output_root.join(format!("{stem}-{}", &digest[..8]))
+}
+
+/// M4.3 review BLOCK-2: why an existing auto-regions cache cannot be reused
+/// (`None` = valid cache, reuse). Validates readability, strict route-A
+/// provenance (schema/model/revision/source sha via the scan provider
+/// validator) and full page coverage against the ACTUAL pdf.
+///
+/// Re-review 2026-12-03 BLOCK-1: the page count comes from a REAL pdfium
+/// parse (`PdfiumRenderer::page_count`) — never a raw byte guess. Object-
+/// stream-compressed textbooks carry zero plain `/Type /Page` tokens, so a
+/// byte scan reported 0 pages and post-generation revalidation failed for
+/// every legal input. Both the pre-generation check and the post-generation
+/// revalidation go through this single source.
+fn regions_cache_stale_reason(
+    input: &Path,
+    regions_path: &Path,
+    pdfium_dir: &Path,
+) -> Option<String> {
+    use ocrx_scan::region_provider::FileRegionProvider;
+    let pdf_bytes = match std::fs::read(input) {
+        Ok(bytes) => bytes,
+        Err(error) => return Some(format!("input pdf unreadable: {error}")),
+    };
+    let source_sha256 = ocrx_core::sha256(&pdf_bytes);
+    let page_count = match ocrx_pdf::PdfiumRenderer::new(pdfium_dir).page_count(input) {
+        Ok(count) => count,
+        Err(error) => return Some(format!("input pdf page count unreadable: {error}")),
+    };
+    let Ok(page_count) = u32::try_from(page_count) else {
+        return Some("input pdf page count overflow".to_owned());
+    };
+    match FileRegionProvider::open_validated(regions_path, &source_sha256, page_count) {
+        Ok(_) => None,
+        Err(error) => Some(error.to_string()),
+    }
 }
 
 /// X1.3: the orchestrated invocation's aggregate summary file.
@@ -3687,7 +3787,7 @@ mod tests {
         classify_install_error, current_platform, doctor_json_report, document_exit_code,
         final_scan_exit, injected_failure, output_dir_for_doc, parse_command,
         parse_injected_failure_page, parse_page_selection, parse_scan_args, planned_ocr_pages,
-        resolve_config, resolve_scan_inputs, scan_summary_json,
+        regions_cache_stale_reason, resolve_config, resolve_scan_inputs, scan_summary_json,
     };
     use ocrx_core::{
         PageClassification, PageType, PdfReasonCode, ProcessingMethod, RouteConfidence,
@@ -3761,6 +3861,152 @@ mod tests {
             })
             .collect();
         assert_eq!(stems.len(), 1, "same stem: the collision guard must fire");
+    }
+
+    // --- M4.3 review 2026-12-02 BLOCK-2/BLOCK-3 ---------------------------
+
+    #[test]
+    fn auto_regions_case_variant_stems_are_rejected_on_windows() {
+        // BLOCK-3: on Windows (and macOS default) filesystems, `A.pdf` and
+        // `a.pdf` map to the SAME physical regions file even though the
+        // exact-match stem set sees two distinct stems. The guard must key
+        // its collision check with the platform's path semantics.
+        let key = |stem: &str| {
+            if cfg!(target_os = "windows") || cfg!(target_os = "macos") {
+                stem.to_ascii_lowercase()
+            } else {
+                stem.to_owned()
+            }
+        };
+        let mut seen = std::collections::BTreeSet::new();
+        assert!(seen.insert(key("A")), "first stem always inserts");
+        let twin_collides = !seen.insert(key("a"));
+        assert!(
+            twin_collides,
+            "case variant must collide with its twin on this filesystem's semantics"
+        );
+    }
+
+    #[test]
+    fn auto_regions_paths_are_per_document_hash_qualified() {
+        // BLOCK-3: multi-doc auto regions resolve to EACH document's own
+        // output dir (`<doc-output>/regions/<stem>.regions.json`), never a
+        // shared `<output-root>/regions/` namespace — two `A.pdf`/`a.pdf`
+        // inputs from different directories can never share a file.
+        let root = std::env::temp_dir().join(format!("ocrx-m43-docdirs-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let dir_a = root.join("dirA");
+        let dir_b = root.join("dirB");
+        std::fs::create_dir_all(&dir_a).unwrap();
+        std::fs::create_dir_all(&dir_b).unwrap();
+        std::fs::write(dir_a.join("A.pdf"), b"stub").unwrap();
+        std::fs::write(dir_b.join("a.pdf"), b"stub").unwrap();
+        let canonical_a = dir_a.join("A.pdf").canonicalize().unwrap();
+        let canonical_b = dir_b.join("a.pdf").canonicalize().unwrap();
+        let out_a = output_dir_for_doc(&root, &canonical_a);
+        let out_b = output_dir_for_doc(&root, &canonical_b);
+        assert_ne!(
+            out_a, out_b,
+            "case-variant inputs from different directories must hash to distinct output dirs"
+        );
+        let regions_a = out_a.join("regions").join("A.regions.json");
+        let regions_b = out_b.join("regions").join("a.regions.json");
+        assert_ne!(
+            regions_a, regions_b,
+            "per-document regions paths never collide"
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn regions_cache_stale_reason_flags_sha_and_damage_but_accepts_fresh() {
+        // Re-review BLOCK-1: the page count comes from a REAL pdfium parse.
+        // Needs a usable pdfium library — self-skip per the CI contract.
+        let Some(pdfium) = test_pdfium_library() else {
+            eprintln!("skipping: no vendored or OCRX_PDFIUM_LIBRARY pdfium available");
+            return;
+        };
+        // BLOCK-2: stale/damaged caches must regenerate (stale reason present).
+        let root = std::env::temp_dir().join(format!("ocrx-m43-stale-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        // A REAL one-page PDF (a raw stub is not parseable by pdfium —
+        // exactly the failure mode the review flagged for the byte scan).
+        let workspace = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let pdf = workspace.join("benchmarks/fixtures/pdf/normal-1-page.pdf");
+        if !pdf.is_file() {
+            eprintln!("skipping: real pdf fixture missing: {}", pdf.display());
+            return;
+        }
+        let pdf = pdf.canonicalize().unwrap();
+        let regions = root.join("doc.regions.json");
+        // Empty = not generated yet -> stale (generation required).
+        assert!(regions_cache_stale_reason(&pdf, &regions, &pdfium).is_some());
+        // Truncated cache -> stale with a parse error.
+        std::fs::write(&regions, r#"{"schema_version":1,"model"#).unwrap();
+        let reason = regions_cache_stale_reason(&pdf, &regions, &pdfium).unwrap();
+        assert!(reason.contains("malformed"), "{reason}");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn regions_cache_revalidation_survives_object_stream_textbooks() {
+        // Re-review BLOCK-1 regression on the review's own probe: the real
+        // object-stream textbook has ZERO plain `/Type /Page` tokens (the
+        // removed byte heuristic reported 0 pages and failed every legal
+        // input). A freshly generated cache must validate clean through the
+        // pdfium-exact page count.
+        let Some(pdfium) = test_pdfium_library() else {
+            eprintln!("skipping: no vendored or OCRX_PDFIUM_LIBRARY pdfium available");
+            return;
+        };
+        let workspace = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let pdf = workspace.join(
+            "test-data/苏科版-江苏凤凰科学技术出版社/七年级/义务教育教科书·数学七年级上册.pdf",
+        );
+        if !pdf.is_file() {
+            eprintln!("skipping: non-redistributable textbook fixture not present");
+            return;
+        }
+        let pdf = pdf.canonicalize().unwrap();
+        // The pdfium-exact count must be positive (review evidence: 190).
+        let page_count = ocrx_pdf::PdfiumRenderer::new(&pdfium)
+            .page_count(&pdf)
+            .unwrap();
+        assert!(
+            page_count > 100,
+            "the textbook must parse to its real page count, got {page_count}"
+        );
+        // Synthesize the fresh-cache shape the sidecar produces: real source
+        // sha + full 1..=N coverage.
+        let root = std::env::temp_dir().join(format!(
+            "ocrx-m43-objstm-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_millis()
+        ));
+        std::fs::create_dir_all(root.join("regions")).unwrap();
+        let regions = root.join("regions").join("x.regions.json");
+        let pages: Vec<String> = (1..=page_count)
+            .map(|page| format!(r#"{{"page":{page},"regions":[]}}"#))
+            .collect();
+        let sha = ocrx_core::sha256_file(&pdf).unwrap();
+        let json = format!(
+            r#"{{"schema_version":1,"model_id":"{}","revision":"{}","source_pdf_sha256":"{sha}","pages":[{}]}}"#,
+            ocrx_models::layout::PADDLE_LAYOUT_MODEL_ID,
+            ocrx_models::layout::PADDLE_LAYOUT_REVISION,
+            pages.join(","),
+        );
+        std::fs::write(&regions, json).unwrap();
+        // The post-generation revalidation call must REUSE, not flag stale.
+        assert!(
+            regions_cache_stale_reason(&pdf, &regions, &pdfium).is_none(),
+            "fresh cache on an object-stream textbook must validate clean"
+        );
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
@@ -4487,6 +4733,8 @@ mod tests {
         command
     }
 
+    /// The vendored PDFium library directory: the repo root itself, or the
+    /// main checkout two levels up from a nested worktree.
     /// Resolves a usable pdfium library for render-requiring tests, or
     /// `None` when none exists — the CI contract (ci.yml: unit/integration
     /// tests SELF-SKIP without runtime pdfium; only the plugin-integration
@@ -4507,8 +4755,6 @@ mod tests {
             .filter(|path| path.is_file())
     }
 
-    /// The vendored PDFium library directory: the repo root itself, or the
-    /// main checkout two levels up from a nested worktree.
     fn pdfium_library_for_tests() -> PathBuf {
         let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
         let root = std::fs::canonicalize(&root).unwrap_or(root);

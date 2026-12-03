@@ -62,10 +62,20 @@ fn run_injected_scan_for_model(
         .trim_start_matches("OCRX_E2E_INJECT_")
         .trim_end_matches("_PAGE")
         .to_ascii_lowercase();
-    let model_tag = if model_selector.is_empty() {
-        "ovisocr2"
+    let model_tag: String = if model_selector.is_empty() {
+        "ovisocr2".to_owned()
+    } else if model_selector.first() == Some(&"--model") {
+        model_selector
+            .get(1)
+            .copied()
+            .unwrap_or("ovisocr2")
+            .to_owned()
     } else {
-        model_selector.last().unwrap_or(&"ovisocr2")
+        model_selector
+            .last()
+            .copied()
+            .unwrap_or("ovisocr2")
+            .to_owned()
     };
     let output_dir = std::env::temp_dir().join(format!(
         "ocrx-real-fault-injection-{tag}-{model_tag}-{}",
@@ -96,7 +106,10 @@ fn run_injected_scan_for_model(
         "json",
     ];
     if model_selector.is_empty() {
-        args.extend(["--model-profile", "compact"]);
+        // The ovisocr2 leg pins the model explicitly: the D-50 default is
+        // ovisocr3, whose profile vocabulary (quality only) has no
+        // "compact" — an unpinned profile would fail at prepare.
+        args.extend(["--model", "ovisocr2", "--model-profile", "compact"]);
     } else {
         args.extend(model_selector);
     }

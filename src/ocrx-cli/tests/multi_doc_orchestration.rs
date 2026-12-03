@@ -78,6 +78,10 @@ fn run_scan_full(
         .args([
             "--pdf-mode",
             "ocr",
+            // The compact profile belongs to ovisocr2 — pin the model
+            // explicitly (the D-50 default ovisocr3 has no "compact" rung).
+            "--model",
+            "ovisocr2",
             "--model-profile",
             "compact",
             "--device",

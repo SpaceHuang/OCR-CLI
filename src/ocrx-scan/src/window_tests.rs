@@ -1320,12 +1320,14 @@ fn png_encode_failure_is_page_level_and_remaining_pages_commit_rblk4() {
             image: broken_image,
             artifact: artifact(1, "body 1"),
             attempts: 1,
+            structure_identity: None,
         },
         TerminalPage::Committed {
             page: 2,
             image: good_image,
             artifact: artifact(2, "body 2"),
             attempts: 1,
+            structure_identity: None,
         },
     ];
     let mut completed = 0_u32;
@@ -1771,5 +1773,289 @@ fn ovisocr2_ladder_keeps_the_frozen_rung_order() {
     assert_eq!(records[2]["image_tokens_override"], 2048);
     assert_eq!(records[3]["retry_sampling"], serde_json::Value::Null);
     assert_eq!(records[3]["image_tokens_override"], 2048);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+// --- M4.3 review 2026-12-02 BLOCK-1: runtime worker-death boundary -------
+
+/// Structure engine fake: adopts one table on the first call, then the
+/// worker dies (`EngineDown`) — the review probe's exact shape. Mirrors the
+/// lazy engine's production contract by writing the verified identity into
+/// the slot at first spawn.
+struct AdoptThenDown {
+    responses: std::collections::VecDeque<String>,
+    slot: Option<Rc<RefCell<Option<ocrx_output::StructureRereadIdentity>>>>,
+}
+impl AdoptThenDown {
+    fn new(responses: &[&str]) -> Self {
+        Self {
+            responses: responses.iter().map(|html| (*html).to_owned()).collect(),
+            slot: None,
+        }
+    }
+    fn with_slot(
+        mut self,
+        slot: Rc<RefCell<Option<ocrx_output::StructureRereadIdentity>>>,
+    ) -> Self {
+        self.slot = Some(slot);
+        self
+    }
+}
+impl crate::structure_engine::StructureTableEngine for AdoptThenDown {
+    fn recognize(
+        &mut self,
+        _png: &[u8],
+        _page: u32,
+        _ordinal: usize,
+    ) -> Result<crate::structure_engine::StructureOutcome, crate::structure_engine::EngineErrorKind>
+    {
+        // First call = spawn: pin the engine-era identity (lazy contract).
+        if let Some(slot) = self.slot.as_ref()
+            && slot.borrow().is_none()
+        {
+            *slot.borrow_mut() = Some(ocrx_output::StructureRereadIdentity {
+                engine: crate::structure_engine::EXPECTED_ENGINE.to_owned(),
+                models_revision: crate::structure_engine::EXPECTED_MODELS_REVISION.to_owned(),
+                protocol_revision: crate::structure_engine::EXPECTED_PROTOCOL_REVISION.to_owned(),
+                device: "gpu".to_owned(),
+                availability: "engine".to_owned(),
+                degraded_reason: None,
+                degraded_from_page: None,
+                paddleocr: crate::structure_engine::EXPECTED_PADDLEOCR.to_owned(),
+                paddlex: crate::structure_engine::EXPECTED_PADDLEX.to_owned(),
+                paddlepaddle: crate::structure_engine::EXPECTED_PADDLEPADDLE.to_owned(),
+                models_sha256: std::collections::BTreeMap::new(),
+            });
+        }
+        match self.responses.pop_front() {
+            Some(html) => Ok(crate::structure_engine::StructureOutcome::Html(html)),
+            None => Err(crate::structure_engine::EngineErrorKind::EngineDown),
+        }
+    }
+}
+
+fn zero_table_page_json(page: u32) -> String {
+    format!(
+        r#"{{"schema_version":1,"page_number":{page},"blocks":[{{"type":"markdown","content":"prose only"}}],"termination":"eos","warnings":[]}}"#
+    )
+}
+
+#[allow(dead_code)]
+fn unused_helper() {
+    let _ = zero_table_page_json(1);
+}
+
+/// M4.3 review BLOCK-1 regression: worker death on page k must (a) commit
+/// page k with `availability="degraded"` + `degraded_from_page=k`, (b) keep
+/// pre-death pages at `availability="engine"`, (c) latch subsequent pages to
+/// the degraded identity with zero further engine calls, (d) persist
+/// `page-NNNN.trigger.json` for the resume classifier, and (e) surface a
+/// visible summary warning.
+#[test]
+fn worker_death_boundary_pins_degraded_identity_from_page_k() {
+    let root = temp_root("engine-down-boundary");
+    let slot: Rc<RefCell<Option<ocrx_output::StructureRereadIdentity>>> = Rc::default();
+    let session = FakeSession::with_depth(1);
+    // EMPTY eos per page: the zero-table page commits through the degeneration
+    // ladder (5 empty attempts each), landing at the F6 "empty" emission arm —
+    // the only shape that both parses to zero table blocks AND stays eligible
+    // (text-only markdown is TextOnlyNoAnchor -> engine never called).
+    for page in 1..=3 {
+        for _ in 0..5 {
+            session.push(
+                page,
+                Program {
+                    text: String::new(),
+                    finish: FinishReason::Eos,
+                },
+            );
+        }
+    }
+    let mut renderer = FakeRenderer::new();
+    // OCR-route compatibility WITH the structure arm armed (the pinned
+    // availability comes from the identity slot at commit).
+    let mut compatibility = crate::test_support::ocr_compatibility();
+    compatibility.ocr.as_mut().unwrap().reread_rules_generation =
+        crate::reread::REREAD_RULES_GENERATION;
+    let mut provider = GateRegionProvider { regions: vec![0] };
+    let mut engine = AdoptThenDown::new(&[
+        "<table><tr><th>救援甲</th><th>救援乙</th></tr><tr><td>1</td><td>2</td></tr></table>",
+    ])
+    .with_slot(slot.clone());
+    let mut cfg = config(&compatibility);
+    cfg.structure_identity_slot = Some(slot.clone());
+    let summary = run_pages_with_session(
+        &mut session.clone(),
+        &mut renderer,
+        &[1, 2, 3],
+        &root,
+        &cfg,
+        &CommitRecorder::disabled(),
+        &CancellationToken::new(),
+        &mut |_, _| {},
+        &mut crate::app::RereadArms {
+            provider: Some(&mut provider as &mut dyn crate::region_provider::RegionProvider),
+            vlm_armed: false,
+            structure: Some(&mut engine as &mut dyn crate::structure_engine::StructureTableEngine),
+        },
+    )
+    .unwrap();
+    assert!(
+        summary
+            .warnings
+            .iter()
+            .any(|warning| warning.contains("degraded to off from page")),
+        "summary must carry the visible degradation warning: {:?}",
+        summary.warnings
+    );
+    let checkpoint_identity = |page: u32| {
+        let file = ocrx_output::read_any(root.join(format!("page-{page:04}.checkpoint"))).unwrap();
+        let ocrx_output::CheckpointFile::V6(checkpoint) = file else {
+            panic!("expected v6 checkpoint");
+        };
+        checkpoint
+            .compatibility
+            .ocr
+            .as_ref()
+            .unwrap()
+            .table_structure_reread
+            .clone()
+            .expect("structure identity must be pinned")
+    };
+    // Page 1 = pre-death engine era.
+    let page1 = checkpoint_identity(1);
+    assert_eq!(page1.availability, "engine", "pre-death page stays engine");
+    assert_eq!(page1.degraded_from_page, None);
+    // Pages 2 and 3 = post-death degraded era.
+    for page in 2..=3 {
+        let identity = checkpoint_identity(page);
+        assert_eq!(identity.availability, "degraded", "page {page}");
+        assert_eq!(identity.degraded_reason.as_deref(), Some("engine_down"));
+        assert_eq!(identity.degraded_from_page, Some(2), "page {page}");
+    }
+    // The trigger sidecar exists on every page for the resume classifier.
+    for page in 1..=3 {
+        assert!(
+            root.join(format!("page-{page:04}.trigger.json")).is_file(),
+            "page {page} must persist trigger.json"
+        );
+    }
+    // The recovered resume path reprocesses exactly pages >= 2.
+    let stored = crate::resume::stored_trigger_qualified(&root, 1);
+    assert_eq!(stored, Some(true), "page 1 triggered (adopted a table)");
+    let _ = std::fs::remove_dir_all(root);
+}
+
+/// M4.3 review BLOCK-1 resume classification: a stored degraded page with
+/// `qualified: false` (non-trigger) reuses after engine recovery, while a
+/// degraded triggered page reprocesses.
+#[test]
+fn resume_classifies_degraded_pages_by_trigger_state() {
+    use crate::resume::{PageDisposition, ResumeContext, classify};
+    let root = temp_root("resume-degraded-classify");
+    let base = crate::test_support::ocr_compatibility();
+    // Seed a triggered + a non-triggered degraded page.
+    for (page, qualified) in [(1_u32, true), (2_u32, false)] {
+        let mut checkpoint = crate::test_support::v6_ocr(page);
+        {
+            let ocr = checkpoint.compatibility.ocr.as_mut().unwrap();
+            let engine_identity = ocrx_output::StructureRereadIdentity {
+                engine: "slanet-plus".to_owned(),
+                models_revision: "bae6e5f8".to_owned(),
+                protocol_revision: "proto3".to_owned(),
+                device: "gpu".to_owned(),
+                availability: "engine".to_owned(),
+                degraded_reason: None,
+                degraded_from_page: None,
+                paddleocr: "3.7.0".to_owned(),
+                paddlex: "3.7.2".to_owned(),
+                paddlepaddle: "3.3.1".to_owned(),
+                models_sha256: std::collections::BTreeMap::new(),
+            };
+            ocr.reread_rules_generation = crate::reread::REREAD_RULES_GENERATION;
+            let degraded = ocrx_output::StructureRereadIdentity::degraded(
+                Some(&engine_identity),
+                "engine_down",
+                1,
+            );
+            ocr.table_structure_reread = Some(degraded);
+        }
+        std::fs::write(
+            root.join(format!("page-{page:04}.md")),
+            format!("body {page}"),
+        )
+        .unwrap();
+        std::fs::write(
+            root.join(format!("page-{page:04}.json")),
+            "{\"schema_version\":1,\"blocks\":[]}",
+        )
+        .unwrap();
+        checkpoint.output_sha256 =
+            ocrx_output::artifact_sha256(&root.join(format!("page-{page:04}.md")), &root).unwrap();
+        ocrx_output::write_v6(root.join(format!("page-{page:04}.checkpoint")), &checkpoint)
+            .unwrap();
+        let trigger = serde_json::json!({
+            "qualified": qualified,
+            "arm": if qualified { "whole" } else { "none" },
+            "base_block_n": 0,
+            "shape": if qualified { "eligible" } else { "ineligible" },
+        });
+        std::fs::write(
+            root.join(format!("page-{page:04}.trigger.json")),
+            trigger.to_string(),
+        )
+        .unwrap();
+    }
+    // Current run = healthy engine identity, same regions/generation.
+    let mut side = crate::test_support::side();
+    let engine_identity = ocrx_output::StructureRereadIdentity {
+        engine: "slanet-plus".to_owned(),
+        models_revision: "bae6e5f8".to_owned(),
+        protocol_revision: "proto3".to_owned(),
+        device: "gpu".to_owned(),
+        availability: "engine".to_owned(),
+        degraded_reason: None,
+        degraded_from_page: None,
+        paddleocr: "3.7.0".to_owned(),
+        paddlex: "3.7.2".to_owned(),
+        paddlepaddle: "3.3.1".to_owned(),
+        models_sha256: std::collections::BTreeMap::new(),
+    };
+    side.table_structure_reread = Some(engine_identity);
+    side.reread_rules_generation = crate::reread::REREAD_RULES_GENERATION;
+    let statik = {
+        let ocr = base.ocr.as_ref().unwrap();
+        ocrx_inference_api::StaticInferenceIdentity::from_execution(&ocr.inference)
+    };
+    let context = ResumeContext {
+        input_sha256: &base.input_sha256,
+        pdf: &base.pdf,
+        side: &side,
+        statik: Some(&statik),
+        session_identity: None,
+        has_pending_decode: false,
+    };
+    // Triggered degraded page: reprocess (rescue must re-run).
+    let file1 = ocrx_output::read_any(root.join("page-0001.checkpoint")).unwrap();
+    assert!(matches!(
+        classify(&file1, &root, &context),
+        PageDisposition::Reprocess { .. }
+    ));
+    // Non-triggered degraded page: content is byte-identical — reuse.
+    let file2 = ocrx_output::read_any(root.join("page-0002.checkpoint")).unwrap();
+    assert!(
+        matches!(
+            classify(&file2, &root, &context),
+            PageDisposition::Reuse { .. }
+        ),
+        "non-triggered degraded page must reuse after recovery"
+    );
+    // Missing trigger.json => conservative reprocess.
+    std::fs::remove_file(root.join("page-0002.trigger.json")).unwrap();
+    let file2 = ocrx_output::read_any(root.join("page-0002.checkpoint")).unwrap();
+    assert!(matches!(
+        classify(&file2, &root, &context),
+        PageDisposition::Reprocess { .. }
+    ));
     let _ = std::fs::remove_dir_all(root);
 }

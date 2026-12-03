@@ -80,8 +80,30 @@ impl Default for ScanOcrConfig {
 pub struct RereadOptions {
     pub layout_model_id: String,
     pub layout_assets_sha256: String,
-    /// Sidecar regions JSON for this document (R1 route A file form).
+    /// Sidecar regions JSON for this document (R1 route A file form). Empty
+    /// path selects auto-regions per-document cache under
+    /// `<doc-output>/regions/<stem>.regions.json`.
     pub regions_path: std::path::PathBuf,
+}
+
+impl RereadOptions {
+    /// Resolves the concrete regions JSON file for one document.
+    #[must_use]
+    pub fn resolved_regions_path(
+        &self,
+        doc_output: &std::path::Path,
+        input_stem: &str,
+    ) -> std::path::PathBuf {
+        if self.regions_path.as_os_str().is_empty() {
+            doc_output
+                .join("regions")
+                .join(format!("{input_stem}.regions.json"))
+        } else if self.regions_path.is_dir() {
+            self.regions_path.join(format!("{input_stem}.regions.json"))
+        } else {
+            self.regions_path.clone()
+        }
+    }
 }
 
 impl ScanOcrConfig {

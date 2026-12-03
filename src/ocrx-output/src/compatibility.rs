@@ -61,15 +61,57 @@ pub struct StructureRereadIdentity {
     pub device: String,
     /// M4.3 P2b-3/D-71: availability era — "engine" (handshake verified;
     /// the default for pre-P2b products), "unprobed" (lazy doc that never
-    /// reached a trigger), "degraded" (spawn failed; OFF-shaped content).
+    /// reached a trigger), "degraded" (spawn failed or worker died mid-scan;
+    /// OFF-shaped content from `degraded_from_page` onward).
     #[serde(default = "default_availability")]
     pub availability: String,
+    /// M4.3 D-71: degradation reason when `availability == "degraded"`.
+    /// Omitted when `None` so healthy engine products stay byte-identical.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub degraded_reason: Option<String>,
+    /// M4.3 D-71: first 1-based page where runtime degradation took effect
+    /// (pages < `from_page` keep their prior `availability == "engine"`
+    /// checkpoints; pages >= `from_page` carry degraded/OFF semantics).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub degraded_from_page: Option<u32>,
     pub paddleocr: String,
     pub paddlex: String,
     pub paddlepaddle: String,
     /// Model-dir audit hashes from the hello frame (sorted map, D-63).
     #[serde(default)]
     pub models_sha256: std::collections::BTreeMap<String, String>,
+}
+
+impl StructureRereadIdentity {
+    /// Builds a D-71 runtime-degraded identity anchored at `from_page`.
+    /// Preserves the prior engine metadata when `base` is provided so audit
+    /// records still name which engine died.
+    #[must_use]
+    pub fn degraded(base: Option<&Self>, reason: impl Into<String>, from_page: u32) -> Self {
+        let mut identity = base.cloned().unwrap_or_else(|| Self {
+            engine: String::new(),
+            models_revision: String::new(),
+            protocol_revision: String::new(),
+            device: String::new(),
+            availability: "degraded".to_owned(),
+            degraded_reason: None,
+            degraded_from_page: None,
+            paddleocr: String::new(),
+            paddlex: String::new(),
+            paddlepaddle: String::new(),
+            models_sha256: std::collections::BTreeMap::new(),
+        });
+        "degraded".clone_into(&mut identity.availability);
+        identity.degraded_reason = Some(reason.into());
+        identity.degraded_from_page = Some(from_page);
+        identity
+    }
+
+    /// True when this identity represents degraded/OFF content.
+    #[must_use]
+    pub fn is_degraded(&self) -> bool {
+        self.availability == "degraded"
+    }
 }
 
 /// OCR-side execution identity. `inference` is the full platform identity
@@ -706,6 +748,8 @@ mod tests {
             protocol_revision: "proto3".to_owned(),
             device: "gpu".to_owned(),
             availability: "engine".to_owned(),
+            degraded_reason: None,
+            degraded_from_page: None,
             paddleocr: "3.7.0".to_owned(),
             paddlex: "3.7.2".to_owned(),
             paddlepaddle: "3.4.0".to_owned(),
@@ -817,6 +861,8 @@ mod tests {
             protocol_revision: "proto3".to_owned(),
             device: "gpu".to_owned(),
             availability: "engine".to_owned(),
+            degraded_reason: None,
+            degraded_from_page: None,
             paddleocr: "3.7.0".to_owned(),
             paddlex: "3.7.2".to_owned(),
             paddlepaddle: "3.4.0".to_owned(),
@@ -896,6 +942,8 @@ mod tests {
             protocol_revision: "proto3".to_owned(),
             device: "gpu".to_owned(),
             availability: "engine".to_owned(),
+            degraded_reason: None,
+            degraded_from_page: None,
             paddleocr: "3.7.0".to_owned(),
             paddlex: "3.7.2".to_owned(),
             paddlepaddle: "3.4.0".to_owned(),

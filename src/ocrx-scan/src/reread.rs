@@ -856,6 +856,12 @@ pub fn orchestrate_partial(
             }
             Err(kind) => {
                 outcome.reject_reason = Some(kind.reject_reason());
+                if matches!(kind, crate::structure_engine::EngineErrorKind::EngineDown) {
+                    stats.engine_down = true;
+                    stats.f6_partial_rejected += 1;
+                    stats.f6_detail.push(outcome);
+                    break;
+                }
                 None
             }
         };
@@ -902,6 +908,14 @@ pub fn orchestrate_partial(
             stats.f6_partial_rejected += 1;
         }
         stats.f6_detail.push(outcome);
+    }
+    if stats.engine_down {
+        // D-71 runtime worker death boundary: the dying page commits with
+        // degraded/OFF content semantics (no partial adoption kept) so resume
+        // cleanly reprocesses it once the engine recovers.
+        adopted.clear();
+        adopted_html.clear();
+        stats.f6_partial_emitted = 0;
     }
     if adopted.is_empty() {
         return Ok((blocks.to_vec(), markdown.to_owned(), stats));
@@ -1054,6 +1068,12 @@ pub fn orchestrate_f6(
             }
             Err(kind) => {
                 outcome.reject_reason = Some(kind.reject_reason());
+                if matches!(kind, crate::structure_engine::EngineErrorKind::EngineDown) {
+                    stats.engine_down = true;
+                    stats.f6_rejected += 1;
+                    stats.f6_detail.push(outcome);
+                    break;
+                }
                 None
             }
         };
@@ -1082,6 +1102,13 @@ pub fn orchestrate_f6(
             stats.f6_rejected += 1;
         }
         stats.f6_detail.push(outcome);
+    }
+    if stats.engine_down {
+        // D-71 runtime worker death boundary: the dying page commits with
+        // degraded/OFF content semantics (no partial adoption kept).
+        adopted.clear();
+        adopted_html.clear();
+        stats.f6_emitted = 0;
     }
     // Persistence (D-54): markdown per emission shape; blocks appended in
     // reading order. Zero deletion of existing content.
@@ -1170,6 +1197,10 @@ pub trait TableRereadDecoder {
 }
 
 /// Per-page reread outcome counters (result-schema inputs, R2.6).
+// A flat counter bag by design — outcome booleans stay self-documenting at
+// the call sites; splitting them into enums would obscure the result-schema
+// mapping.
+#[allow(clippy::struct_excessive_bools)]
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct RereadStats {
     pub pairing_skipped: bool,
@@ -1215,6 +1246,9 @@ pub struct RereadStats {
     /// M4.3 D-75 fail-closed: no comparable emitted table (all unparsable)
     /// — the candidate is rejected and counted here (`dup_undecidable`).
     pub f6_partial_dup_undecidable: usize,
+    /// M4.3 D-71: true when the structure worker returned `EngineDown` on this
+    /// page — the caller transitions this and subsequent pages to degraded/OFF.
+    pub engine_down: bool,
 }
 
 /// One F6 region's outcome (region reading order; the frozen-population
@@ -1473,6 +1507,30 @@ pub fn apply_table_reread(
     vlm_decoder: Option<&mut crate::ocr::artifacts::SessionTableDecoder<'_>>,
     always_trigger: bool,
 ) -> std::io::Result<RereadStats> {
+    apply_table_reread_with_state(
+        rendered,
+        artifact,
+        page_number,
+        arms,
+        vlm_decoder,
+        always_trigger,
+        false,
+    )
+}
+
+/// Same as [`apply_table_reread`], with `structure_degraded` carrying the D-71
+/// mid-document worker-death latch: once `true`, no structure engine calls are
+/// made for subsequent pages, while `artifact.trigger_state_json` is still
+/// recorded so a recovered `--resume` reprocesses only triggered pages.
+pub fn apply_table_reread_with_state(
+    rendered: &crate::state::RenderedPage,
+    artifact: &mut crate::state::PageArtifactResult,
+    page_number: u32,
+    arms: &mut crate::app::RereadArms<'_>,
+    vlm_decoder: Option<&mut crate::ocr::artifacts::SessionTableDecoder<'_>>,
+    always_trigger: bool,
+    structure_degraded: bool,
+) -> std::io::Result<RereadStats> {
     // M4.2: the provider reborrow happens HERE (single arms borrow) — the
     // page scope serves both the F6 arm and the F1-F5 arm.
     let Some(provider) = arms.provider.as_deref_mut() else {
@@ -1512,6 +1570,28 @@ pub fn apply_table_reread(
         let mut stats = RereadStats::default();
         if regions.is_empty() {
             stats.f6_skipped_shape = true;
+            artifact.trigger_state_json = serde_json::json!({
+                "qualified": false,
+                "arm": "none",
+                "base_block_n": 0,
+                "shape": "no_regions",
+            })
+            .to_string();
+            return Ok(stats);
+        }
+        if structure_degraded {
+            let eligible = !matches!(
+                f6_emission_shape(&artifact.markdown, regions.len()),
+                F6EmissionShape::Ineligible(_)
+            );
+            stats.f6_skipped_shape = !eligible;
+            artifact.trigger_state_json = serde_json::json!({
+                "qualified": eligible,
+                "arm": if eligible { "whole" } else { "none" },
+                "base_block_n": 0,
+                "shape": if eligible { "eligible" } else { "ineligible" },
+            })
+            .to_string();
             return Ok(stats);
         }
         let (new_blocks, new_markdown, f6_stats) = orchestrate_f6(
@@ -1542,7 +1622,7 @@ pub fn apply_table_reread(
             "shape": if f6_stats.f6_skipped_shape { "ineligible" } else { "eligible" },
         })
         .to_string();
-        if f6_stats.f6_emitted > 0 {
+        if f6_stats.f6_emitted > 0 && !f6_stats.engine_down {
             document.blocks = new_blocks;
             artifact.page_json = document.to_json().map_err(|error| {
                 std::io::Error::other(format!("reread: page_json write failed: {error:?}"))
@@ -1594,42 +1674,64 @@ pub fn apply_table_reread(
     // the F1-F5 table detail (stats.detail) wins the sidecar file — a
     // both-flags page is an edge the benchmark never exercises.
     if let Some(engine) = arms.structure.as_deref_mut() {
-        let (new_blocks, new_markdown, partial) = orchestrate_partial(
-            &document.blocks,
-            &artifact.markdown,
-            page_number,
-            rendered,
-            &mut scoped,
-            engine,
-        )?;
-        stats.f6_partial_triggered += partial.f6_partial_triggered;
-        stats.f6_partial_emitted += partial.f6_partial_emitted;
-        stats.f6_partial_rejected += partial.f6_partial_rejected;
-        stats.f6_partial_dup_rejected += partial.f6_partial_dup_rejected;
-        stats.f6_partial_dup_undecidable += partial.f6_partial_dup_undecidable;
-        let partial_detail_nonempty = !partial.f6_detail.is_empty();
-        stats.f6_detail.extend(partial.f6_detail);
-        if partial.f6_partial_emitted > 0 {
-            document.blocks = new_blocks;
-            artifact.page_json = document.to_json().map_err(|error| {
-                std::io::Error::other(format!("reread: page_json write failed: {error:?}"))
-            })?;
-            artifact.markdown = new_markdown;
-        }
-        if partial_detail_nonempty && stats.detail.is_empty() {
-            artifact.reread_detail_json =
-                serde_json::to_string(&stats.f6_detail).map_err(|error| {
-                    std::io::Error::other(format!("reread detail serialize: {error:?}"))
+        if structure_degraded {
+            let regions = scoped.regions_for_page(page_number);
+            let qualified = regions.len() > table_block_count;
+            artifact.trigger_state_json = serde_json::json!({
+                "qualified": qualified,
+                "arm": if qualified { "partial" } else { "none" },
+                "base_block_n": table_block_count,
+                "shape": "partial",
+            })
+            .to_string();
+        } else {
+            let (new_blocks, new_markdown, partial) = orchestrate_partial(
+                &document.blocks,
+                &artifact.markdown,
+                page_number,
+                rendered,
+                &mut scoped,
+                engine,
+            )?;
+            stats.f6_partial_triggered += partial.f6_partial_triggered;
+            stats.f6_partial_emitted += partial.f6_partial_emitted;
+            stats.f6_partial_rejected += partial.f6_partial_rejected;
+            stats.f6_partial_dup_rejected += partial.f6_partial_dup_rejected;
+            stats.f6_partial_dup_undecidable += partial.f6_partial_dup_undecidable;
+            stats.engine_down |= partial.engine_down;
+            // Non-blocking review 2026-12-02: accumulate partial-arm counts
+            // into the artifact totals (matching the whole-page arm) so
+            // result.json reports partial-only rescues faithfully.
+            artifact.reread_tables += partial
+                .f6_detail
+                .iter()
+                .filter(|outcome| outcome.decoded)
+                .count();
+            artifact.reread_replaced += partial.f6_partial_emitted;
+            let partial_detail_nonempty = !partial.f6_detail.is_empty();
+            stats.f6_detail.extend(partial.f6_detail);
+            if partial.f6_partial_emitted > 0 && !partial.engine_down {
+                document.blocks = new_blocks;
+                artifact.page_json = document.to_json().map_err(|error| {
+                    std::io::Error::other(format!("reread: page_json write failed: {error:?}"))
                 })?;
+                artifact.markdown = new_markdown;
+            }
+            if partial_detail_nonempty && stats.detail.is_empty() {
+                artifact.reread_detail_json =
+                    serde_json::to_string(&stats.f6_detail).map_err(|error| {
+                        std::io::Error::other(format!("reread detail serialize: {error:?}"))
+                    })?;
+            }
+            // M4.3 P2b-3 (D-71): the partial arm's pre-reread qualification.
+            artifact.trigger_state_json = serde_json::json!({
+                "qualified": stats.f6_partial_triggered > 0,
+                "arm": if stats.f6_partial_triggered > 0 { "partial" } else { "none" },
+                "base_block_n": table_block_count,
+                "shape": "partial",
+            })
+            .to_string();
         }
-        // M4.3 P2b-3 (D-71): the partial arm's pre-reread qualification.
-        artifact.trigger_state_json = serde_json::json!({
-            "qualified": stats.f6_partial_triggered > 0,
-            "arm": if stats.f6_partial_triggered > 0 { "partial" } else { "none" },
-            "base_block_n": table_block_count,
-            "shape": "partial",
-        })
-        .to_string();
     }
     Ok(stats)
 }
@@ -2586,6 +2688,214 @@ mod tests {
         assert!(engine.calls.borrow().is_empty(), "no decode ran");
         assert_eq!(new_blocks.len(), 1);
         assert_eq!(new_md, emitted);
+    }
+
+    /// M4.3 review BLOCK-1: a worker `EngineDown` mid-partial-arm flips the
+    /// dying page to degraded/OFF semantics — `engine_down` latched, no
+    /// partial adoption kept (the dying page must reprocess on resume).
+    #[test]
+    fn partial_arm_engine_down_drops_adoptions_and_latches() {
+        let emitted = table_with_cells(&["已有表", "甲", "乙"]);
+        let blocks: Vec<PageBlock> = vec![PageBlock::HtmlTable {
+            html: emitted.clone(),
+        }];
+        let page = f6_page();
+        let mut provider = F6Provider {
+            regions: vec![
+                f6_region(0, (0.0, 0.0, 100.0, 100.0)),
+                f6_region(1, (0.0, 100.0, 100.0, 200.0)),
+            ],
+        };
+        let rescued = table_with_cells(&["救援表", "季度列", "数值列"]);
+        struct DownOnFirst;
+        impl crate::structure_engine::StructureTableEngine for DownOnFirst {
+            fn recognize(
+                &mut self,
+                _png: &[u8],
+                _page: u32,
+                _ordinal: usize,
+            ) -> Result<
+                crate::structure_engine::StructureOutcome,
+                crate::structure_engine::EngineErrorKind,
+            > {
+                // The response queue is exhausted (an earlier window page
+                // consumed the last one) — the worker answers EngineDown.
+                Err(crate::structure_engine::EngineErrorKind::EngineDown)
+            }
+        }
+        let _ = rescued;
+        let mut engine = DownOnFirst;
+        let (new_blocks, new_md, stats) =
+            orchestrate_partial(&blocks, &emitted, 0, &page, &mut provider, &mut engine).unwrap();
+        assert!(stats.engine_down, "engine_down must latch");
+        assert_eq!(stats.f6_partial_emitted, 0, "no adoption survives death");
+        assert_eq!(
+            stats.f6_detail[0].reject_reason,
+            Some("engine_down"),
+            "the dying region records engine_down"
+        );
+        assert_eq!(new_blocks.len(), 1, "page content unchanged");
+        assert_eq!(new_md, emitted, "markdown unchanged");
+    }
+
+    /// M4.3 review BLOCK-1 (whole-page arm): `EngineDown` on a zero-table
+    /// page keeps the page unchanged and latches `engine_down` for the
+    /// caller's availability transition.
+    #[test]
+    fn f6_arm_engine_down_keeps_page_and_latches() {
+        // Empty-markdown page (the "empty" emission arm): EngineDown must
+        // keep the page unchanged and latch `engine_down` for the caller's
+        // availability transition.
+        let blocks: Vec<PageBlock> = Vec::new();
+        let page = f6_page();
+        let mut provider = F6Provider {
+            regions: vec![f6_region(0, (0.0, 0.0, 400.0, 400.0))],
+        };
+        struct DownEngine;
+        impl crate::structure_engine::StructureTableEngine for DownEngine {
+            fn recognize(
+                &mut self,
+                _png: &[u8],
+                _page: u32,
+                _ordinal: usize,
+            ) -> Result<
+                crate::structure_engine::StructureOutcome,
+                crate::structure_engine::EngineErrorKind,
+            > {
+                Err(crate::structure_engine::EngineErrorKind::EngineDown)
+            }
+        }
+        let mut engine = DownEngine;
+        let (new_blocks, new_md, stats) =
+            orchestrate_f6(&blocks, "", 0, &page, &mut provider, &mut engine).unwrap();
+        assert!(stats.engine_down);
+        assert_eq!(stats.f6_emitted, 0);
+        assert_eq!(stats.f6_detail[0].reject_reason, Some("engine_down"));
+        assert_eq!(new_md, "");
+        assert_eq!(new_blocks.len(), 0);
+    }
+
+    /// M4.3 review NON-BLOCKING 1: partial-only rescues must count toward
+    /// `artifact.reread_tables`/`artifact.reread_replaced` (previously they
+    /// reported 0 in result.json, unlike the whole-page arm).
+    #[test]
+    fn partial_arm_adopted_candidates_count_in_artifact_totals() {
+        let emitted = table_with_cells(&["首表", "列甲列", "列乙列"]);
+        let _blocks: Vec<PageBlock> = vec![PageBlock::HtmlTable {
+            html: emitted.clone(),
+        }];
+        let page = f6_page();
+        let mut provider = F6Provider {
+            regions: vec![
+                f6_region(0, (0.0, 0.0, 100.0, 100.0)),
+                f6_region(1, (0.0, 100.0, 100.0, 200.0)),
+            ],
+        };
+        let rescued = table_with_cells(&["救援表", "季度列", "数值列"]);
+        let mut engine = F6Engine {
+            responses: vec![rescued],
+            calls: std::cell::RefCell::new(Vec::new()),
+        };
+        let markdown = emitted.clone();
+        let mut artifact = crate::state::PageArtifactResult {
+            trigger_state_json: String::new(),
+            png: None,
+            markdown: markdown.clone(),
+            page_json: r#"{"schema_version":1,"page_number":1,"blocks":[{"type":"html_table","html":"<table><tr><th>首表</th><th>列甲列</th></tr><tr><td>甲</td><td>乙</td></tr></table>"}],"termination":"eos","warnings":[]}"#.to_owned(),
+            truncated: false,
+            degenerated: false,
+            warnings: Vec::new(),
+            think_blocks_stripped: 0,
+            raw_output: String::new(),
+            reread_tables: 0,
+            reread_replaced: 0,
+            reread_detail_json: String::new(),
+        };
+        let mut arms = crate::app::RereadArms {
+            provider: Some(&mut provider as &mut dyn RegionProvider),
+            vlm_armed: false,
+            structure: Some(&mut engine as &mut dyn crate::structure_engine::StructureTableEngine),
+        };
+        let stats = apply_table_reread(&page, &mut artifact, 1, &mut arms, None, false).unwrap();
+        assert_eq!(stats.f6_partial_emitted, 1);
+        assert_eq!(
+            artifact.reread_tables, 1,
+            "partial rescue joins the tables_reread_total"
+        );
+        assert_eq!(
+            artifact.reread_replaced, 1,
+            "partial rescue joins the replaced_total"
+        );
+        assert!(
+            !artifact.trigger_state_json.is_empty(),
+            "trigger_state persists for the resume classifier"
+        );
+        assert!(artifact.page_json.contains("救援表"));
+    }
+
+    /// M4.3 review BLOCK-1: with the degraded latch set, subsequent pages
+    /// make ZERO engine calls but still persist `trigger_state_json` — a
+    /// recovered `--resume` must be able to reprocess only triggered pages.
+    #[test]
+    fn degraded_latch_skips_engine_calls_but_records_trigger_state() {
+        let emitted = table_with_cells(&["首表", "列甲列", "列乙列"]);
+        let page = f6_page();
+        let mut provider = F6Provider {
+            regions: vec![
+                f6_region(0, (0.0, 0.0, 100.0, 100.0)),
+                f6_region(1, (0.0, 100.0, 100.0, 200.0)),
+            ],
+        };
+        struct NoCallEngine(std::cell::Cell<usize>);
+        impl crate::structure_engine::StructureTableEngine for NoCallEngine {
+            fn recognize(
+                &mut self,
+                _png: &[u8],
+                _page: u32,
+                _ordinal: usize,
+            ) -> Result<
+                crate::structure_engine::StructureOutcome,
+                crate::structure_engine::EngineErrorKind,
+            > {
+                self.0.set(self.0.get() + 1);
+                Err(crate::structure_engine::EngineErrorKind::EngineDown)
+            }
+        }
+        let calls = std::cell::Cell::new(0_usize);
+        let mut engine = NoCallEngine(calls.clone());
+        let markdown = emitted.clone();
+        let mut artifact = crate::state::PageArtifactResult {
+            trigger_state_json: String::new(),
+            png: None,
+            markdown: markdown.clone(),
+            page_json: r#"{"schema_version":1,"page_number":1,"blocks":[{"type":"html_table","html":"<table><tr><th>首表</th><th>列甲列</th></tr><tr><td>甲</td><td>乙</td></tr></table>"}],"termination":"eos","warnings":[]}"#.to_owned(),
+            truncated: false,
+            degenerated: false,
+            warnings: Vec::new(),
+            think_blocks_stripped: 0,
+            raw_output: String::new(),
+            reread_tables: 0,
+            reread_replaced: 0,
+            reread_detail_json: String::new(),
+        };
+        let mut arms = crate::app::RereadArms {
+            provider: Some(&mut provider as &mut dyn RegionProvider),
+            vlm_armed: false,
+            structure: Some(&mut engine as &mut dyn crate::structure_engine::StructureTableEngine),
+        };
+        let stats =
+            apply_table_reread_with_state(&page, &mut artifact, 1, &mut arms, None, false, true)
+                .unwrap();
+        assert_eq!(calls.get(), 0, "degraded latch must skip every engine call");
+        assert!(!stats.engine_down);
+        assert!(
+            artifact.trigger_state_json.contains("\"qualified\":true"),
+            "triggered page qualification recorded while degraded: {}",
+            artifact.trigger_state_json
+        );
+        assert!(artifact.trigger_state_json.contains("\"arm\":\"partial\""));
+        assert_eq!(artifact.reread_tables, 0);
+        assert_eq!(artifact.reread_replaced, 0);
     }
 
     /// review 2026-11-27: an adopted candidate JOINS the dedup comparison

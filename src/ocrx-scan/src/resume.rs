@@ -156,8 +156,21 @@ fn classify_v6_complete(
             reason: "no static identity for OCR pre-compare",
         };
     };
-    // Phase 1: static pre-compare (zero-load fast path).
-    if !ocr_pre_compare(&checkpoint.compatibility, statik, context.side) {
+    // Phase 1: static pre-compare (zero-load fast path) + D-71 availability-flip
+    // classification via stored `page-NNNN.trigger.json`.
+    let stored_degraded = checkpoint
+        .compatibility
+        .ocr
+        .as_ref()
+        .and_then(|ocr| ocr.table_structure_reread.as_ref())
+        .is_some_and(ocrx_output::StructureRereadIdentity::is_degraded);
+    let pre_match = if stored_degraded {
+        can_reuse_across_structure_availability_flip(checkpoint, root, statik, context.side)
+    } else {
+        ocr_pre_compare(&checkpoint.compatibility, statik, context.side)
+            || can_reuse_across_structure_availability_flip(checkpoint, root, statik, context.side)
+    };
+    if !pre_match {
         return PageDisposition::Reprocess {
             reason: "static pre-compare failed",
         };
@@ -200,6 +213,96 @@ fn classify_v6_complete(
             reason: "pending decode without a prepared session",
         },
     }
+}
+
+/// Reads the D-71 pre-reread trigger summary (`page-NNNN.trigger.json`).
+/// Missing or malformed files return `None` (fail-closed -> Reprocess).
+#[must_use]
+pub fn stored_trigger_qualified(root: &Path, page: u32) -> Option<bool> {
+    let path = root.join(format!("page-{page:04}.trigger.json"));
+    let text = std::fs::read_to_string(path).ok()?;
+    let value: serde_json::Value = serde_json::from_str(&text).ok()?;
+    value.get("qualified").and_then(serde_json::Value::as_bool)
+}
+
+fn base_ocr_matches_ignoring_structure(
+    stored: &ScanCompatibility,
+    statik: &StaticInferenceIdentity,
+    side: &ScanOcrSide,
+) -> bool {
+    let Some(ocr) = &stored.ocr else {
+        return false;
+    };
+    ocr.decode_generation == statik.decode_generation
+        && ocr.decode_generation == ocr.inference.decode_generation
+        && ocr.inference.model == statik.model
+        && ocr.inference.runtime == statik.runtime
+        && ocr.inference.adapter == statik.adapter
+        && ocr.prompt_id == side.prompt_id
+        && ocr.prompt_version == side.prompt_version
+        && ocr.prompt_schema_version == side.prompt_schema_version
+        && ocr.dpi == side.dpi
+        && ocr.max_image_tokens == side.max_image_tokens
+        && ocr.max_output_tokens == side.max_output_tokens
+        && ocr.context_size == side.context_size
+        && ocr.pixel_width_budget == side.pixel_width_budget
+        && ocr.pixel_height_budget == side.pixel_height_budget
+        && ocr.page_parser_version == side.page_parser_version
+        && ocr.table_reread == side.table_reread
+        && ocr.formula_reread == side.formula_reread
+        && ocr.reread_prompt_version == side.reread_prompt_version
+}
+
+/// D-71 availability-flip classification: when stored and current runs differ
+/// only in structure-reread availability (e.g., mid-document worker death
+/// `degraded{reason, from_page}` recovering to `engine`, or active <-> off),
+/// non-triggered pages proven by `page-NNNN.trigger.json` (`qualified: false`)
+/// have byte-identical content and may reuse, while triggered pages or pages
+/// missing `trigger.json` conservatively reprocess.
+fn can_reuse_across_structure_availability_flip(
+    checkpoint: &V6Checkpoint,
+    root: &Path,
+    statik: &StaticInferenceIdentity,
+    side: &ScanOcrSide,
+) -> bool {
+    if !base_ocr_matches_ignoring_structure(&checkpoint.compatibility, statik, side) {
+        return false;
+    }
+    let Some(ocr) = &checkpoint.compatibility.ocr else {
+        return false;
+    };
+    if stored_trigger_qualified(root, checkpoint.page_number) != Some(false) {
+        return false;
+    }
+    if let Some(curr) = side.table_structure_reread.as_ref()
+        && curr.availability == "engine"
+    {
+        // Regions/layout must not have changed across the flip (equal
+        // empties = neither run pinned a regions identity).
+        let same_regions = ocr.regions_sha256 == side.regions_sha256
+            && ocr.layout_model_id == side.layout_model_id
+            && ocr.layout_model_assets_sha256 == side.layout_model_assets_sha256;
+        if !same_regions {
+            return false;
+        }
+        return match ocr.table_structure_reread.as_ref() {
+            Some(prev) => {
+                (prev.availability == "degraded" || prev.availability == "unprobed")
+                    && ocr.reread_rules_generation == side.reread_rules_generation
+            }
+            None => {
+                ocr.reread_rules_generation == 0
+                    && side.reread_rules_generation == crate::reread::REREAD_RULES_GENERATION
+            }
+        };
+    }
+    if side.table_structure_reread.is_none()
+        && !side.table_reread
+        && ocr.table_structure_reread.is_some()
+    {
+        return true;
+    }
+    false
 }
 
 #[cfg(test)]
