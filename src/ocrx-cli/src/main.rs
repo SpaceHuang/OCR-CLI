@@ -4793,6 +4793,16 @@ mod tests {
             .args([
                 "scan",
                 input.to_str().unwrap(),
+                // The regression is about truncated-page resume semantics,
+                // which are model-independent — pin the model that owns the
+                // full four-rung profile ladder (with `reference`). The
+                // implicit-default face resolves to ovisocr3 (single
+                // `quality` rung) since the default-model switch, which
+                // made `--model-profile reference` an unconditional
+                // unsupported_profile failure that masked the actual
+                // resume assertion.
+                "--model",
+                "ovisocr2",
                 "--pages",
                 "1",
                 "--pdf-mode",
