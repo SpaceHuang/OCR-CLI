@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "set_id": "o3-full-cuda",
+  "purpose": "W4.3 closure evidence: OvisOCR3 quality (default model) full-set scan on the CUDA backend. Pairs with manifest-o3-full-rerun.json (Vulkan) to quantify the backend trade-off: CUDA +11% speed vs Vulkan -0.77pt Overall.",
+  "benchmark": {
+    "name": "OmniDocBench",
+    "version": "v1.6 (main branch, 2026-10-29)",
+    "dataset_revision": "aa1ee96d106dbe53d0ae59474d75c6e6d9b53fec",
+    "gt_pages": 1651,
+    "eval_repo_head": "ea2d138c7d2e185feb71ef8014e97d7206820b34",
+    "eval_toolkit_version": "1.6.0",
+    "eval_docker_image": "ghcr.io/zeng-weijun/omnidocbench-eval:repro-ubuntu2204 (pulled via ghcr.nju.edu.cn mirror)",
+    "eval_match_method": "quick_match"
+  },
+  "pipeline": {
+    "ocrx_binary": "D:/ocrx-tgt-cuda/release/ocrx.exe",
+    "ocrx_version": "0.2.0",
+    "ocrx_binary_sha256": "deb522c264bb72723552a15dbf827036dde9b5ebb155ccece8b23d8921949013",
+    "build": "cargo build --release --locked -p ocrx --features cuda (vcvars64 + CUDA 12.4 + Ninja; packaged variant rebuilt via scripts/package-windows-x64.ps1 -GpuPackages cuda)",
+    "repo_head": "80c2eceda9317609b080996b016c86e2e5206898 (worktree D:/ocrx-wt)",
+    "backend": "cuda",
+    "gpu": "RTX 4090D 24GB",
+    "model": "ATH-MaaS/OvisOCR3",
+    "gguf_revision": "7be644a312005c3a55e2c826aee985a5c93d06b2 (quality profile)",
+    "llama_cpp": "wrapper 0.1.161 / sys 0.1.161, GGML_CUDA=ON",
+    "pdfium": "D:/Develop/OCR-CLI/vendor/pdfium/bin/pdfium.dll"
+  },
+  "scan": {
+    "command": "ocrx scan pdfs -o scans/o3-full-cuda --model ovisocr3 --model-profile quality --device cuda --dpi 300 --non-interactive --progress off --log-level warn",
+    "started": "2026-12-03T09:23:41+08:00",
+    "ended": "2026-12-03T11:01:16+08:00",
+    "wall_ms": 5853917,
+    "wall_min": 97.6,
+    "documents": 1651,
+    "statuses": { "success": 1589, "partial": 62 },
+    "scan_summary": "scans/o3-full-cuda/scan-summary.json"
+  },
+  "prediction_export": {
+    "output": "predictions/o3-full-cuda",
+    "emitted": 1651,
+    "empty_predictions": 15,
+    "missing": 0
+  },
+  "evaluation": {
+    "report_files": "reports/o3-full-cuda_quick_match_* (all), reports/o3-full-cuda-{en,zh}_quick_match_*",
+    "splits": {
+      "all": { "overall": 90.1025, "text": 0.9319, "cdm": 0.9678, "teds": 0.8034, "tables_scored": 665 },
+      "en": { "overall": 88.2045, "teds": 0.7219, "tables_scored": 243 },
+      "zh": { "overall": 90.2563, "teds": 0.8597, "tables_scored": 382 }
+    },
+    "backend_comparison": {
+      "vulkan_reference": "manifest-o3-full-rerun.json: overall 90.8698 (en 89.9347 / zh 90.4201), wall 109.7 min",
+      "delta": "CUDA overall -0.77pt (en -1.73 / zh -0.16), speed +11% full-set / +15% gold-set",
+      "page_health": "Vulkan 1592 success + 59 partial / 12 empty; CUDA 1589 success + 62 partial / 15 empty",
+      "verdict": "trade-off, not equivalence: CUDA buys 11% wall time with -0.77pt Overall (en split carries most of the gap). Promoted-variant choice is a product decision pending."
+    }
+  },
+  "w43_chain": {
+    "package": "PASS — dist archive with bin/ocrx.exe (CPU) + bin/ocrx-cuda.exe + pdfium.dll + CRT DLLs + licenses + SHA256SUMS (archive sha256 7a65550857a1621df52f13cd69ff5006214ad089e890981a218116413148c1aa)",
+    "install": "PASS — scripts/install.ps1: SHA256SUMS full verification, GPU probe cuda, ocrx-cuda.exe launch-verified and promoted to ocrx.exe, CPU kept as ocrx-cpu.exe, 5 foreign bin files preserved",
+    "smoke": "PASS — installed binary: version 0.2.0, doctor backend=Cuda, gold-set scan success 30/30",
+    "quality_gate": "SEE evaluation above — full-set official scoring done on the CUDA backend",
+    "found_issue": "packaging script archive version detection hardcodes 0.1.0 while workspace is 0.2.0 — fix before release"
+  }
+}
