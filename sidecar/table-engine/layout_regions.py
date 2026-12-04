@@ -60,6 +60,11 @@ def render_page_bgr(pdf_path: Path, page_index: int, dpi: int) -> "np.ndarray": 
     the pixel space only depends on the computed target size)."""
     import pymupdf
 
+    # MuPDF diagnostics must never reach stdout: the frame protocol owns it
+    # (a "MuPDF error:" line corrupts the reply channel — found on the
+    # OmniDocBench gold composite, 2026-12-04).
+    pymupdf.TOOLS.mupdf_display_errors(False)
+
     with pymupdf.open(str(pdf_path)) as document:
         page = document[page_index]
         width, height = scan_render_size(page.rect.width, page.rect.height, dpi)
@@ -174,6 +179,10 @@ class LayoutRegions:
         complete — the Rust provider validates page coverage against the
         document). Returns the JSON string (the frame carries it verbatim)."""
         import pymupdf
+
+        # Same stdout-hygiene rule as render_page_bgr: the frame protocol
+        # owns stdout; MuPDF diagnostics stay silent.
+        pymupdf.TOOLS.mupdf_display_errors(False)
 
         path = Path(pdf_path)
         detector = self._ensure_loaded(model_dir)
