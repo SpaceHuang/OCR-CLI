@@ -17,16 +17,16 @@
 
 **Agent 原生（agent-native），不是 agent-friendly**：机器契约是第一接口，人类负责监督。这不是口号——它体现在四个设计决策上：
 
-1. **契约先行。** `stdout` 只承载最终 JSON（单输入 = `result.json`，多输入 = `scan-summary.json`），进度、文档边界与错误全部走 `stderr`；退出码有完整语义（`10` = 部分完成、`130` = 可续扫取消）；错误是结构化对象（`code`、`kind`、`message`、`cause`、`suggestion`）。
+1. **契约先行。** 用 `--report json` 显式选择后，`stdout` 只承载最终 JSON（单输入 = `result.json`，多输入 = `scan-summary.json`），进度、文档边界与错误全部走 `stderr`；退出码有完整语义（`10` = 部分完成、`130` = 可续扫取消）；错误是结构化对象（`code`、`kind`、`message`、`cause`、`suggestion`）。
 2. **失败自恢复。** 逐页 checkpoint 断点续扫；部分完成的文档带着可审计的产物继续存在；换模型、换参数都不会误用旧检查点。
-3. **下载永远经同意。** 首次扫描可以自动安装推荐模型，但绝不悄悄下载——`--offline` 全程零网络；DSH 插件的模型安装必须过显式同意门。
+3. **零配置装配，供应链可审计。** 首次扫描自动安装推荐配置档——固定 revision、SHA-256 校验、Apache-2.0；`--offline` 禁止一切下载；显式同意门用于自定义模型安装与 DSH 插件的模型装配。
 4. **人工复核有钩子。** 不完整页面在 `document.md` 里带可见的 `⚠️ ocrx` 标记，`result.json` 逐页计数退化与截断——agent 干活，人守关键关口。
 
 Agent 原生之外，它同时是：
 
 - **文档不出机。** 你的文档被送到哪里？——哪里都不去。渲染、识别、写盘全在一台机器上；顺带省 Token：agent 读的是 Markdown 文本而不是页面图片，成本差一个数量级。
 - **单二进制零环境。** 一个可执行文件拷走就用——不装 Python、不装 conda、不装 CUDA 工具链；可选的表格重读引擎是独立 sidecar，不配置就自动跳过，扫描照常出结果。
-- **模型随心换。** 内置双模型按内存自动选型、自动安装；自有 GGUF 一份清单即接入（见[自定义模型](#自定义模型用户清单-v01)）。
+- **模型随心换。** 内置双模型按内存自动选型、自动安装；自有 GGUF 一份清单即接入（见[自定义模型](#自定义模型用户清单v01)）。
 - **开源可审计。** Apache-2.0；模型权重 pin revision + SHA-256；基准冻结 manifest 全部可复现。
 
 ## 快速开始
@@ -83,7 +83,7 @@ ocrx scan /absolute/path/to/input.pdf --resume --non-interactive
 
 ## Agent 契约
 
-**Agent 契约（Agent Contract）是 ocrx 机器接口的正式名称**，与 CLI 参数同样受 v0.1 兼容门槛约束——下面这些行为不是实现细节，是可以依赖的接口。
+**Agent 契约（Agent Contract）是 ocrx 机器接口的正式名称**，与 CLI 参数同样受 v0.1 兼容门槛约束——下面这些行为不是实现细节，是可以依赖的接口。默认报告是一行人类可读摘要（`--report text`）；下面的机器契约需要显式 `--report json`。
 
 **读 stdout，盯 stderr。** 单输入扫描加 `--report json` 时，stdout 恰好输出一个 JSON 对象——`result.json`。多输入扫描时，stdout 恰好输出一个 JSON 对象——聚合的 `scan-summary.json`，逐文档 JSON 落盘。JSON 模式下的错误也是结构化对象（`code`、`kind`、`message`、`cause`、`suggestion`），单输入走 stdout，多输入走 stderr。其余一切——包括 `--progress jsonl` 的行——都在 stderr。
 
@@ -154,7 +154,7 @@ dsh plugin --profile <name> add @ocrx/dsh
 从 [Releases](https://github.com/SpaceHuang/OCR-CLI/releases) 下载对应平台的归档并运行内置安装器：
 
 - **macOS arm64**：归档内含 `ocrx` 二进制、Agent Skill、PDFium 库和校验和。
-- **Windows x64**：`install.ps1` 安装 CPU 二进制，并在本机报告 Vulkan 驱动可用且变体可启动时，把 `ocrx-vulkan.exe` 提升为默认的 `ocrx.exe`；CPU 构建保留为 `ocrx-cpu.exe`。
+- **Windows x64**：`install.ps1` 安装 CPU 二进制（当前归档仅含 CPU 构建；GPU 变体另行打包——见 [GPU 加速](#gpu-加速windows-vulkan)）。
 
 发布归档不包含模型权重——见[模型管理](#模型管理)。
 
@@ -252,18 +252,20 @@ ocrx scan doc-a.pdf doc-b.pdf ./more-pdfs/ --output-dir /absolute/output/root --
 
 ## GPU 加速（Windows Vulkan）
 
-Windows 构建默认以 CPU 为基线；Vulkan GPU 变体随发布归档可选安装：
+Windows 构建默认以 CPU 为基线——当前发布归档只随附 CPU 构建，GPU 变体是构建/打包可选件：
 
 ```bash
-# 构建 GPU 变体（需要 VULKAN_SDK，且 Bin/glslc.exe 在 PATH 上）。
+# 构建 Vulkan 变体（需要 VULKAN_SDK，且 Bin/glslc.exe 在 PATH 上）。
 cargo build --release -p ocrx --features vulkan
 ocrx scan input.pdf --device vulkan --non-interactive
 
-# 把 CPU 二进制与 Vulkan 变体打包进同一个归档。
-powershell -File scripts/package-windows-x64.ps1 -GpuPackages vulkan
+# 把 CPU 二进制与 GPU 变体打包进同一个归档。Vulkan 在只装驱动的机器上即可运行；
+# CUDA 构建额外导入 CUDA Toolkit 运行时（cudart64_12.dll / cublas64_12.dll——
+# 属于 Toolkit 而非驱动），只装驱动的机器需要随包附带这些 DLL。
+powershell -File scripts/package-windows-x64.ps1 -GpuPackages vulkan,cuda
 ```
 
-安装时检测到可用 Vulkan 驱动，`install.ps1` 会自动把 Vulkan 变体设为默认 `ocrx.exe`（CPU 构建保留为 `ocrx-cpu.exe`）。`--device auto` 按 metal > cuda > vulkan > cpu 的优先级自动选后端；GPU 初始化失败自动回退 CPU 并告警。实测：RTX 4090 D 上 Vulkan 吞吐约为 CPU 的 9.6 倍，输出与 CPU 逐页一致。CUDA 变体随发布归档一同分发（`-GpuPackages cuda`，需要 CUDA Toolkit ≥12 与 MSVC x64 环境）：NVIDIA 机器安装时自动晋升 CUDA（速度优先，端到端快 11–15%）；追求最高质量可显式 `--device vulkan`（全量集 90.87 对 CUDA 的 90.10）。
+归档携带 GPU 变体时，`install.ps1` 会先做启动验证，通过才晋升为默认 `ocrx.exe`（CPU 构建保留为 `ocrx-cpu.exe`）；启动失败回落 CPU。`--device auto` 按 metal > cuda > vulkan > cpu 的优先级自动选后端。实测（30 页 OvisOCR2 门槛集，RTX 4090 D）：Vulkan 吞吐约为 CPU 的 9.6 倍，输出与 CPU 逐页一致（平均文本相似度 0.9999，最低 0.9974）。CUDA 构建在当前运行时与默认模型上比 Vulkan 端到端快 11–15%（全量集 90.10 对 90.87），但其 CUDA 运行时依赖意味着只装驱动的机器会回落 CPU——CUDA 分发需要先把运行时 DLL 随包附带，打包工作尚未完成。
 
 ## 状态与限制
 

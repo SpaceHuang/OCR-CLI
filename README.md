@@ -17,9 +17,9 @@ English | [简体中文](README.zh-CN.md)
 
 **Agent-native, not agent-friendly**: the machine contract is the primary interface and humans supervise. This is not a slogan — it shows up in four design decisions:
 
-1. **Contract first.** `stdout` carries only the final JSON (single input = `result.json`, multi-input = `scan-summary.json`); progress, document boundaries, and errors all go to `stderr`; exit codes carry full semantics (`10` = partial success, `130` = resumable cancel); errors are structured objects (`code`, `kind`, `message`, `cause`, `suggestion`).
+1. **Contract first.** Opt in with `--report json` and `stdout` carries exactly the final JSON (single input = `result.json`, multi-input = `scan-summary.json`); progress, document boundaries, and errors all go to `stderr`; exit codes carry full semantics (`10` = partial success, `130` = resumable cancel); errors are structured objects (`code`, `kind`, `message`, `cause`, `suggestion`).
 2. **Self-recovery.** Per-page checkpoints resume interrupted scans; partially completed documents keep auditable artifacts; switching models or parameters never reuses stale checkpoints.
-3. **Downloads always consent-gated.** The first scan can auto-install the recommended profile, but it never downloads silently — `--offline` runs with zero network, and the DSH plugin gates model installs behind an explicit consent prompt.
+3. **Zero-config setup, auditable supply chain.** The first scan auto-installs the recommended profile — pinned revision, SHA-256-verified, Apache-2.0; `--offline` forbids all downloads; explicit consent gates apply to custom-model installs and the DSH plugin's model setup.
 4. **Human verification has hooks.** Incomplete pages carry a visible `⚠️ ocrx` marker inside `document.md`, and `result.json` counts degenerated and truncated pages — the agent does the work; humans hold the critical gate.
 
 Beyond agent-native, it is also:
@@ -83,7 +83,7 @@ Reproducibility and details: [benchmarks/omnidocbench](benchmarks/omnidocbench/)
 
 ## The Agent Contract
 
-**The Agent Contract is the name of ocrx's machine interface** — bound by the same compatibility gates as the CLI arguments. The behaviors below are interface, not implementation details.
+**The Agent Contract is the name of ocrx's machine interface** — bound by the same compatibility gates as the CLI arguments. The behaviors below are interface, not implementation details. The default report is a one-line human summary (`--report text`); the machine contract requires `--report json`.
 
 **Read stdout, watch stderr.** A single-input scan with `--report json` prints exactly one JSON object — `result.json` — to stdout. A multi-input scan prints exactly one JSON object — the aggregate `scan-summary.json` — to stdout, with per-document JSON on disk. Errors in JSON mode are structured objects (`code`, `kind`, `message`, `cause`, `suggestion`) on stdout (single-input) or stderr (multi-input). Everything else, including `--progress jsonl` lines, is on stderr.
 
@@ -154,7 +154,7 @@ A batch run additionally writes one aggregate `scan-summary.json` to the output 
 Download the archive for your platform from [Releases](https://github.com/SpaceHuang/OCR-CLI/releases) and run the bundled installer:
 
 - **macOS arm64**: the archive contains the `ocrx` binary, the Agent Skill, the PDFium library, and checksums.
-- **Windows x64**: `install.ps1` installs the CPU binary and promotes the GPU variant to the default `ocrx.exe` when the machine reports a working GPU driver; the CPU build is kept as `ocrx-cpu.exe`.
+- **Windows x64**: `install.ps1` installs the CPU binary (current archives ship CPU only; GPU variants are packaged separately — see [GPU acceleration](#gpu-acceleration-windows-vulkan)).
 
 Release archives do not include model weights — see [Model management](#model-management).
 
@@ -266,18 +266,21 @@ Profile quality differences are small — picking one is a speed-and-VRAM decisi
 
 ## GPU acceleration (Windows Vulkan)
 
-Windows builds default to the CPU baseline; the Vulkan GPU variant installs optionally from the release archive:
+Windows builds default to the CPU baseline — current release archives ship the CPU build only, and GPU variants are build/packaging opt-ins:
 
 ```bash
-# Build the GPU variant (requires VULKAN_SDK with Bin/glslc.exe on PATH).
+# Build the Vulkan variant (requires VULKAN_SDK with Bin/glslc.exe on PATH).
 cargo build --release -p ocrx --features vulkan
 ocrx scan input.pdf --device vulkan --non-interactive
 
-# Package the CPU binary plus a Vulkan variant in one archive.
-powershell -File scripts/package-windows-x64.ps1 -GpuPackages vulkan
+# Package the CPU binary plus GPU variants in one archive. Vulkan runs on
+# driver-only machines; a CUDA build additionally imports the CUDA Toolkit
+# runtime (cudart64_12.dll / cublas64_12.dll — the Toolkit, not the driver),
+# so those DLLs must be bundled for driver-only machines.
+powershell -File scripts/package-windows-x64.ps1 -GpuPackages vulkan,cuda
 ```
 
-At install time, `install.ps1` promotes the Vulkan variant to the default `ocrx.exe` when a working Vulkan driver is detected (the CPU build is kept as `ocrx-cpu.exe`). `--device auto` picks the first available backend in the order metal > cuda > vulkan > cpu; GPU initialization failures fall back to CPU with a warning. Measured on an RTX 4090 D: Vulkan reaches ~9.6× CPU throughput with page-for-page identical output. A CUDA variant ships alongside the Vulkan one (`-GpuPackages cuda`; requires CUDA Toolkit ≥12 and an MSVC x64 environment): NVIDIA machines automatically promote CUDA at install time (speed-first; 11–15% faster end-to-end), and `--device vulkan` remains available for maximum quality (90.87 vs CUDA's 90.10 on the full set).
+When an archive carries a GPU variant, `install.ps1` launch-verifies it and promotes it to the default `ocrx.exe` (the CPU build is kept as `ocrx-cpu.exe`); a failed launch falls back to CPU. `--device auto` picks the first available backend in the order metal > cuda > vulkan > cpu. Measured on the 30-page OvisOCR2 gate set (RTX 4090 D): Vulkan reaches ~9.6× CPU throughput with page-for-page-consistent output (mean text similarity 0.9999, minimum 0.9974). A CUDA build measured 11–15% faster than Vulkan end-to-end on the current runtime and default model (90.10 vs 90.87 on the full set), but its CUDA-runtime dependency means driver-only machines fall back to CPU until the runtime DLLs are bundled into the archives.
 
 ## Status and limitations
 
