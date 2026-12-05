@@ -40,8 +40,11 @@ if (-not $Version) {
     $Version = $env:OCRX_VERSION
   } else {
     $Manifest = Join-Path $RootDir 'Cargo.toml'
+    # Tempered dot keeps the match inside the [workspace.package] section
+    # (a lazy . across sections could steal a dependency's version key),
+    # and the lookbehind rejects the suffix of keys like 'rust-version'.
     $Version = [regex]::Match((Get-Content $Manifest -Raw),
-      '(?s)\[workspace\.package\].*?version\s*=\s*"([^"]+)"').Groups[1].Value
+      '(?s)\[workspace\.package\](?:(?!\[).)*?(?<![\w-])version\s*=\s*"([^"]+)"').Groups[1].Value
   }
   if (-not $Version) {
     throw 'cannot detect the workspace version from Cargo.toml; set -Version or $env:OCRX_VERSION'
