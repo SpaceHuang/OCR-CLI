@@ -17,7 +17,7 @@ English | [简体中文](README.zh-CN.md)
 
 **Agent-native, not agent-friendly**: the machine contract is the primary interface and humans supervise. This is not a slogan — it shows up in four design decisions:
 
-1. **Contract first.** Opt in with `--report json` and `stdout` carries exactly the final JSON (single input = `result.json`, multi-input = `scan-summary.json`); progress, document boundaries, and errors all go to `stderr`; exit codes carry full semantics (`10` = partial success, `130` = resumable cancel); errors are structured objects (`code`, `kind`, `message`, `cause`, `suggestion`).
+1. **Contract first.** Opt in with `--report json` and `stdout` carries exactly the final JSON (single input = `result.json`, multi-input = `scan-summary.json`); progress and document boundaries go to `stderr`, and JSON-mode errors land on stdout (single-input) or stderr (multi-input); exit codes carry full semantics (`10` = partial success, `130` = resumable cancel); errors are structured objects (`code`, `kind`, `message`, `cause`, `suggestion`).
 2. **Self-recovery.** Per-page checkpoints resume interrupted scans; partially completed documents keep auditable artifacts; switching models or parameters never reuses stale checkpoints.
 3. **Zero-config setup, auditable supply chain.** The first scan auto-installs the recommended profile — pinned revision, SHA-256-verified, Apache-2.0; `--offline` forbids all downloads; explicit consent gates apply to custom-model installs and the DSH plugin's model setup.
 4. **Human verification has hooks.** Incomplete pages carry a visible `⚠️ ocrx` marker inside `document.md`, and `result.json` counts degenerated and truncated pages — the agent does the work; humans hold the critical gate.
@@ -73,11 +73,11 @@ Scores and timing come from the full OmniDocBench v1.6 set (1,651 pages), offici
 
 | Model × backend | Overall | Text | Formula CDM | Table TEDS |
 | --- | ---: | ---: | ---: | ---: |
-| OvisOCR3 quality (default model; NVIDIA machines promote CUDA) | **90.10** | 93.2 | 96.8 | 80.3 |
-| OvisOCR3 quality (Vulkan backend, quality ceiling) | 90.87 | 93.4 | 97.7 | 81.5 |
+| OvisOCR3 quality (default model, measured on CUDA) | **90.10** | 93.2 | 96.8 | 80.3 |
+| OvisOCR3 quality (measured on Vulkan, quality ceiling) | 90.87 | 93.4 | 97.7 | 81.5 |
 | OvisOCR2 balanced (fallback model, auto-selected on 6–7 GiB machines) | 88.45 | 92.8 | 94.3 | 78.3 |
 
-Speed: the full set scans in about **98 minutes** on an RTX 4090 D 24 GB (default model, `quality` profile; ~110 minutes on Vulkan) — roughly 3.5 s per page end-to-end, including rendering and merging. That is the heaviest case: every page in the set is a pure image. Pages with an embedded text layer (born-digital PDFs) skip the recognition model entirely and read the native text — much faster, and the text is exact extraction rather than probabilistic recognition. Apple silicon uses Metal; CPU remains the always-available baseline.
+Speed: on an RTX 4090 D 24 GB (default model, `quality` profile), the full set scans in about **98 minutes** on the CUDA backend and ~110 minutes on Vulkan — roughly 3.5–4.0 s per page end-to-end, including rendering and merging. That is the heaviest case: every page in the set is a pure image. Pages with an embedded text layer (born-digital PDFs) skip the recognition model entirely and read the native text — much faster, and the text is exact extraction rather than probabilistic recognition. Apple silicon uses Metal; CPU remains the always-available baseline.
 
 Reproducibility and details: [benchmarks/omnidocbench](benchmarks/omnidocbench/).
 

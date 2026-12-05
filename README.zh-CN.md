@@ -17,7 +17,7 @@
 
 **Agent 原生（agent-native），不是 agent-friendly**：机器契约是第一接口，人类负责监督。这不是口号——它体现在四个设计决策上：
 
-1. **契约先行。** 用 `--report json` 显式选择后，`stdout` 只承载最终 JSON（单输入 = `result.json`，多输入 = `scan-summary.json`），进度、文档边界与错误全部走 `stderr`；退出码有完整语义（`10` = 部分完成、`130` = 可续扫取消）；错误是结构化对象（`code`、`kind`、`message`、`cause`、`suggestion`）。
+1. **契约先行。** 用 `--report json` 显式选择后，`stdout` 只承载最终 JSON（单输入 = `result.json`，多输入 = `scan-summary.json`），进度与文档边界走 `stderr`；JSON 模式的错误对象单输入走 stdout、多输入走 stderr；退出码有完整语义（`10` = 部分完成、`130` = 可续扫取消）；错误是结构化对象（`code`、`kind`、`message`、`cause`、`suggestion`）。
 2. **失败自恢复。** 逐页 checkpoint 断点续扫；部分完成的文档带着可审计的产物继续存在；换模型、换参数都不会误用旧检查点。
 3. **零配置装配，供应链可审计。** 首次扫描自动安装推荐配置档——固定 revision、SHA-256 校验、Apache-2.0；`--offline` 禁止一切下载；显式同意门用于自定义模型安装与 DSH 插件的模型装配。
 4. **人工复核有钩子。** 不完整页面在 `document.md` 里带可见的 `⚠️ ocrx` 标记，`result.json` 逐页计数退化与截断——agent 干活，人守关键关口。
@@ -73,11 +73,11 @@ ocrx scan /absolute/path/to/input.pdf --resume --non-interactive
 
 | 模型 × 后端 | Overall | 文本 | 公式 CDM | 表格 TEDS |
 | --- | ---: | ---: | ---: | ---: |
-| OvisOCR3 quality（默认模型；NVIDIA 机器默认晋升 CUDA 后端） | **90.10** | 93.2 | 96.8 | 80.3 |
-| OvisOCR3 quality（Vulkan 后端，质量上限） | 90.87 | 93.4 | 97.7 | 81.5 |
+| OvisOCR3 quality（默认模型，CUDA 后端实测） | **90.10** | 93.2 | 96.8 | 80.3 |
+| OvisOCR3 quality（Vulkan 后端实测，质量上限） | 90.87 | 93.4 | 97.7 | 81.5 |
 | OvisOCR2 balanced（回退模型，6-7 GiB 内存机器自动选用） | 88.45 | 92.8 | 94.3 | 78.3 |
 
-速度：OmniDocBench v1.6 全量集（1,651 页）在 RTX 4090 D 24 GB（默认模型 `quality` 档）上约 **98 分钟**扫完（默认 CUDA 后端；Vulkan 约 110 分钟）——约 3.5 秒/页端到端，含渲染与合并。这是最重的口径：全集每一页都是纯图片。有文字层的页面（原生数字 PDF）不走识别模型，直接读取文字内容——速度更快，而且是精确提取而非概率识别。Apple 芯片走 Metal；CPU 始终是保底基线。
+速度：OmniDocBench v1.6 全量集（1,651 页）在 RTX 4090 D 24 GB（默认模型 `quality` 档）上：CUDA 后端实测约 **98 分钟**，Vulkan 约 110 分钟——约 3.5 秒/页端到端，含渲染与合并。这是最重的口径：全集每一页都是纯图片。有文字层的页面（原生数字 PDF）不走识别模型，直接读取文字内容——速度更快，而且是精确提取而非概率识别。Apple 芯片走 Metal；CPU 始终是保底基线。
 
 复现与逐项明细：[benchmarks/omnidocbench](benchmarks/omnidocbench/)。
 
