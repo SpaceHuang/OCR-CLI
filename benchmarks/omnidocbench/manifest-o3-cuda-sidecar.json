@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "set_id": "o3-cuda-sidecar",
+  "purpose": "Sidecar-enabled (table-rescue active) calibration run: the compare-keep gates adopted zero of 140 rereads, so the score is bit-identical to the bare install (90.1025) at +76 min reread cost. README stays on the bare-install caliber. See docs/test/reports/cuda-vs-vulkan-retest-2026-12-03.md §8.",
+  "benchmark": {
+    "name": "OmniDocBench",
+    "version": "v1.6 (main branch, 2026-10-29)",
+    "dataset_revision": "aa1ee96d106dbe53d0ae59474d75c6e6d9b53fec",
+    "gt_pages": 1651,
+    "eval_toolkit_version": "1.6.0",
+    "eval_match_method": "quick_match"
+  },
+  "pipeline": {
+    "repo_head": "51079499 (merge PR #26 fix/m43-table-rescue-review)",
+    "backend": "cuda",
+    "gpu": "RTX 4090D 24GB",
+    "model": "ATH-MaaS/OvisOCR3",
+    "gguf_revision": "7be644a312005c3a55e2c826aee985a5c93d06b2 (quality profile)",
+    "binary_note": "same post-merge CUDA build as manifest-o3-cuda-tr.json; build directory removed in the 2026-12-05 cleanup, sha256 not captured",
+    "table_structure_reread": "on — sidecar worker.py (slanet-plus, models_revision bae6e5f8, proto3, device=gpu, paddle 3.3.1/ocr 3.7.0/x 3.7.2 via dedicated venv D:/ocrx-paddle-venv, venv removed in cleanup; rebuild from sidecar/table-engine/requirements.txt + Paddle cu126 index)"
+  },
+  "scan": {
+    "command": "OCRX_TABLE_ENGINE_CMD='<venv python> -X utf8 -u sidecar/table-engine/worker.py' OCRX_TABLE_ENGINE_DEVICE=gpu ocrx scan pdfs -o scans/o3-cuda-sidecar --model ovisocr3 --model-profile quality --device cuda --dpi 300 --non-interactive --progress off --log-level warn",
+    "started": "2026-12-04T08:20:16+08:00",
+    "ended": "2026-12-04T11:10:19+08:00",
+    "wall_ms": 10202622,
+    "wall_min": 170.0,
+    "documents": 1651,
+    "statuses": { "success": 1589, "partial": 62 },
+    "reread_totals": { "tables_reread_total": 140, "replaced_total": 0, "degrade_warnings": 0 }
+  },
+  "evaluation": {
+    "report_files": "reports/o3-cuda-sidecar_quick_match_*",
+    "splits": {
+      "all": { "overall": 90.1025, "text": 0.9319, "cdm": 0.9678, "teds": 0.8034, "tables_scored": 665 }
+    },
+    "comparison": "bit-identical to manifest-o3-full-cuda.json (bare install) — 140 rereads, 0 adoptions: OvisOCR3 quality tables leave no weak-table band for the rescue to improve on this corpus"
+  }
+}

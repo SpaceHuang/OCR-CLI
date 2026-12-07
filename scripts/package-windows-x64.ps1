@@ -19,7 +19,7 @@
 [CmdletBinding()]
 param(
   [string]$OutDir,
-  [string]$Version = $(if ($env:OCRX_VERSION) { $env:OCRX_VERSION } else { '0.1.0' }),
+  [string]$Version,
   # W4.2 (2026-10-30 gate report): a Vulkan build may ship alongside the CPU
   # baseline. The GPU variant is opt-in per profile: -GpuPackages vulkan
   # builds `--features vulkan` (requires VULKAN_SDK with glslc) and packages
@@ -31,6 +31,25 @@ param(
 $ErrorActionPreference = 'Stop'
 $RootDir = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 if (-not $OutDir) { $OutDir = Join-Path $RootDir 'dist' }
+if (-not $Version) {
+  # Workspace Cargo.toml is the version source of truth (`ocrx version`
+  # reads CARGO_PKG_VERSION from it); OCRX_VERSION stays as an override.
+  # The former hardcoded '0.1.0' fallback let archive names drift away from
+  # the shipped binary version.
+  if ($env:OCRX_VERSION) {
+    $Version = $env:OCRX_VERSION
+  } else {
+    $Manifest = Join-Path $RootDir 'Cargo.toml'
+    # Tempered dot keeps the match inside the [workspace.package] section
+    # (a lazy . across sections could steal a dependency's version key),
+    # and the lookbehind rejects the suffix of keys like 'rust-version'.
+    $Version = [regex]::Match((Get-Content $Manifest -Raw),
+      '(?s)\[workspace\.package\](?:(?!\[).)*?(?<![\w-])version\s*=\s*"([^"]+)"').Groups[1].Value
+  }
+  if (-not $Version) {
+    throw 'cannot detect the workspace version from Cargo.toml; set -Version or $env:OCRX_VERSION'
+  }
+}
 $Archive = Join-Path $OutDir "ocrx-$Version-windows-x64.zip"
 # Top-level directory name must be the skill id so agents can drop it into skills/.
 $Stage = Join-Path $OutDir 'ocrx'
