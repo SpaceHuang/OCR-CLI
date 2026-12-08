@@ -256,7 +256,7 @@ const DEFAULT_MODEL: &str = "ovisocr3";
 
 /// Registered model ids the `--model` selector accepts (D-6: the default
 /// stays `ovisocr2`; unknown ids share the scan error spelling).
-const SUPPORTED_MODELS: [&str; 2] = ["ovisocr2", "ovisocr3"];
+const SUPPORTED_MODELS: [&str; 3] = ["ovisocr2", "ovisocr3", "paddleocr-vl"];
 
 #[derive(Debug, PartialEq, Eq)]
 enum CliCommand {
@@ -5296,6 +5296,7 @@ mod tests {
             String::from_utf8(output.stdout).unwrap(),
             "model=ovisocr2
 model=ovisocr3
+model=paddleocr-vl
 "
         );
         for (args, expected) in [
@@ -5395,7 +5396,7 @@ model=ovisocr3
         let output = run_cli_with_cache(&["model", "list"], &cache);
         let stdout = String::from_utf8(output.stdout).unwrap();
         assert_eq!(
-            stdout, "model=ovisocr2\nmodel=ovisocr3\nmodel=round-ft\n",
+            stdout, "model=ovisocr2\nmodel=ovisocr3\nmodel=paddleocr-vl\nmodel=round-ft\n",
             "custom row appends: {stdout}"
         );
         // Idempotent re-register is a success.
@@ -5415,7 +5416,7 @@ model=ovisocr3
         let output = run_cli_with_cache(&["model", "list"], &cache);
         assert_eq!(
             String::from_utf8(output.stdout).unwrap(),
-            "model=ovisocr2\nmodel=ovisocr3\n"
+            "model=ovisocr2\nmodel=ovisocr3\nmodel=paddleocr-vl\n"
         );
         let _ = std::fs::remove_dir_all(&cache);
     }
@@ -5996,6 +5997,7 @@ model=ovisocr3
             stdout,
             "model=ovisocr2
 model=ovisocr3
+model=paddleocr-vl
 model=ok-ft
 ",
             "the well-formed entry still lists: {stdout}"
