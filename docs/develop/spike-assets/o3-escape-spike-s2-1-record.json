@@ -11,59 +11,121 @@
   "g0_r2": "D:/t/o3esc/runs/g0-C3b_dpi200-r2 + g0-C4_pv1_antiempty-r2",
   "canonical_points": "84 unique (arm,param,page,attempt) = 14 configs x 6 pages, no missing"
  },
-
  "incident_ledger": [
   "transient llama.cpp/vulkan fault 'invalid backend sampled token id 0, batch.logits[0] != true' aborted the first matrix run after 5 records; retry of the same point PASSED (31.3s, complete) — classified TRANSIENT, not config-deterministic; no not_run points remain",
   "scoring-chain fix: the official TEDS class silently returns 0.0 for bare <table> fragments (lxml html.fromstring produces no body/table xpath match). All S2-1 scoring wraps html in <html><body>…</body></html> — the initial 0.000 qualifier scores were a SCORER ARTIFACT, corrected before adjudication"
  ],
-
  "observation_gate": {
   "strict_escape_definition": "eos + nonempty + has_table (plan G1, raw pre-crop)",
   "unique_escaping_points": 3,
   "all_on": "page-c99421f9 (the rung3 single-band-fallback page)",
-  "qualifier_configs": ["C3a:ratio_1_2", "C3b:dpi200", "C4:pv1_antiempty"],
+  "qualifier_configs": [
+   "C3a:ratio_1_2",
+   "C3b:dpi200",
+   "C4:pv1_antiempty"
+  ],
   "falsified": "C1 penalty sweep: 0 escapes on all 6 pages at every (penalty,window) point — the repeat-penalty vocabulary does NOT break o3's degeneration on the A-class set"
  },
-
  "g2_scoring_official_teds": {
   "note": "mean dTEDS over the frozen 10 keys per config (10 keys all retained)",
   "results": {
-   "C3b:dpi200": {"mean": 0.5087, "gate_0_10": "PASS", "detail": "jiaocai +1.000/+0.908/+1.000 (FULL rescue of the three 0.00 tables), docstructbench +0.500, c99421f9 +0.831/+0.828, yanbaoppt +0.387; givebacks Guardian -0.156x2, BostonGlobe -0.056"},
-   "C3a:ratio_1_2": {"mean": 0.4299, "gate_0_10": "PASS", "detail": "uses the EXISTING product channel (DegenerationRetryStep.perturbed, Triangle resample) — zero new carrier code"},
-   "C4:pv1_antiempty": {"mean": 0.3129, "gate_0_10": "PASS", "detail": "Guardian +0.844x2, c99421f9 +0.925/+0.922; givebacks BostonGlobe -0.447, yanbaoppt -0.459"}
+   "C3b:dpi200": {
+    "mean": 0.5087,
+    "gate_0_10": "PASS",
+    "detail": "jiaocai +1.000/+0.908/+1.000 (FULL rescue of the three 0.00 tables), docstructbench +0.500, c99421f9 +0.831/+0.828, yanbaoppt +0.387; givebacks Guardian -0.156x2, BostonGlobe -0.056"
+   },
+   "C3a:ratio_1_2": {
+    "mean": 0.4299,
+    "gate_0_10": "PASS",
+    "detail": "uses the EXISTING product channel (DegenerationRetryStep.perturbed, Triangle resample) — zero new carrier code"
+   },
+   "C4:pv1_antiempty": {
+    "mean": 0.3129,
+    "gate_0_10": "PASS",
+    "detail": "Guardian +0.844x2, c99421f9 +0.925/+0.922; givebacks BostonGlobe -0.447, yanbaoppt -0.459"
+   }
   },
   "mechanism_note": "scoring-side rescue is BROADER than the strict escape flag: several repetition_loop outputs contain complete correct tables before the loop tail (jiaocai dpi200 raw = real textbook content, 4 tables, dTEDS +2.908 page sum). Product degenerate_tail_crop commits such content. Per the S2-0 caveats ledger, scoring-side TEDS is definitive for S3."
  },
-
  "g0_determinism": {
   "byte_identical": "FAIL as frozen — replicate-2 outputs differ at byte level (raw_len/termination flip: jiaocai dpi200 r1 1755B vs r2 3227B; Guardian dpi200 r1 loop-with-content vs r2 eos-empty). Consistent with the recorded product fact 'byte-exact is not a GPU-era guarantee' (commit 41e84dd8); degeneration pages sit exactly on decode decision boundaries where numeric drift cascades.",
   "quality_stability": "PASS perfectly — replicate-2 scored identical per-page key-sum dTEDS on every page for both configs (delta = 0.0000 vs replicate 1); the drifted bytes are loop tails / truncation points that scoring ignores",
   "proposed_re_scope": "G0' = per-page 10-key dTEDS stability (|delta| <= 0.05 across replicates) on GPU; byte-exactness stays a CPU-backend/normal-page property already covered by the product gold set"
  },
-
  "g4_cost": {
   "paired_median_ratio_vs_baseline_a1": {
-   "C3a:ratio_1_2": 1.44, "C6:combo_c1c3b": 0.97,
-   "C3b:dpi200": 1.89, "C3b:dpi150": 1.76, "C3a:ratio_3_4": 1.79,
-   "C4:pv1_antiempty": 2.03, "C4:pv2_tablefocus": 1.96, "C6:combo_c1c3a": 1.89
+   "C3a:ratio_1_2": 1.44,
+   "C6:combo_c1c3b": 0.97,
+   "C3b:dpi200": 1.89,
+   "C3b:dpi150": 1.76,
+   "C3a:ratio_3_4": 1.79,
+   "C4:pv1_antiempty": 2.03,
+   "C4:pv2_tablefocus": 1.96,
+   "C6:combo_c1c3a": 1.89
   },
   "gate_1_5": "ratio_1_2 PASS (1.44); dpi200/antiempty FAIL as frozen (1.89/2.03; small-denominator pages inflate ratios — baseline a1 Guardian 0.94s eos-empty)",
   "baseline": "D:/t/o3esc/runs/2- per-attempt walls (S2-0 record)"
  },
-
  "frozen_gate_standings": {
-  "C3a:ratio_1_2": {"S2": "ADVANCE", "G2": "PASS +0.4299", "G4": "PASS 1.44", "G0": "pending (quality-stability expected; byte-gate needs re-scope)", "carrier": "existing perturbed field — cheapest ship path"},
-  "C3b:dpi200": {"S2": "ADVANCE", "G2": "PASS +0.5087 (largest)", "G4": "FAIL 1.89 as frozen", "G0": "quality-stable, byte-unstable", "carrier": "new render-DPI retry rung (product code)"},
-  "C4:pv1_antiempty": {"S2": "ADVANCE", "G2": "PASS +0.3129", "G4": "FAIL 2.03 as frozen", "carrier": "prompt_suffix field (already merged on branch)"},
-  "all_C1_points": {"S2": "falsified (0 escapes)"},
-  "C6_combos": {"S2": "no escapes"}
+  "C3a:ratio_1_2": {
+   "S2": "ADVANCE",
+   "G2": "PASS +0.4299",
+   "G4": "PASS 1.44",
+   "G0": "pending (quality-stability expected; byte-gate needs re-scope)",
+   "carrier": "existing perturbed field — cheapest ship path"
+  },
+  "C3b:dpi200": {
+   "S2": "ADVANCE",
+   "G2": "PASS +0.5087 (largest)",
+   "G4": "FAIL 1.89 as frozen",
+   "G0": "quality-stable, byte-unstable",
+   "carrier": "new render-DPI retry rung (product code)"
+  },
+  "C4:pv1_antiempty": {
+   "S2": "ADVANCE",
+   "G2": "PASS +0.3129",
+   "G4": "FAIL 2.03 as frozen",
+   "carrier": "prompt_suffix field (already merged on branch)"
+  },
+  "all_C1_points": {
+   "S2": "falsified (0 escapes)"
+  },
+  "C6_combos": {
+   "S2": "no escapes"
+  }
  },
-
  "decision_requests_for_reviewer": [
   "G0 re-scope approval: byte-identical -> quality-stability (delta 0.0000 observed; byte-gate contradicts recorded GPU-era variance fact)",
   "G4 denominator policy: keep frozen page-paired median (dpi200 fails at 1.89) or re-base on per-page positive-decode denominators (exclude eos-empty baselines)",
   "advancement: recommend C3a:ratio_1_2 as the S4 candidate (all applicable gates pass; existing carrier) with dpi200 held as a quality-upside variant pending G4 re-basing"
  ],
-
- "corpus_math_caveat": "the 10 frozen keys are the spike target set; corpus-level gain if S4 holds = sum(dTEDS)/665/3*100. For dpi200's +5.087 sum: ~+0.25 Overall UPPER BOUND on this page class; real S4 number requires the full 1651-page run (component coupling per the m2 lesson)"
+ "corpus_math_caveat": "the 10 frozen keys are the spike target set; corpus-level gain if S4 holds = sum(dTEDS)/665/3*100. For dpi200's +5.087 sum: ~+0.25 Overall UPPER BOUND on this page class; real S4 number requires the full 1651-page run (component coupling per the m2 lesson)",
+ "correction_2026_12_09_blk3": {
+  "trigger": "code review BLOCK-3: the two C6 combo arms applied only their sampling component (render_dpi/ratio matches did not route combo variants); the recorded C6 points were single-sampling de-facto configs, so '84 unique = complete frozen matrix' and 'C6 combos: no escapes' are RETRACTED",
+  "code_fix": "render_dpi_for/ratio_for/sampling_for selection helpers + application-layer regression test (combo_configs_apply_both_perturbations_at_the_application_layer); commit 1cf1e185",
+  "corrected_rerun": {
+   "sink": "D:/t/o3esc/runs/s21-c6fix (12 records = 2 corrected configs x 6 pages)",
+   "field_check": "dpi/perturbed_ratio/retry_sampling now reflect the declared combos",
+   "escapes": {
+    "C6:combo_c1c3a": 1,
+    "C6:combo_c1c3b": 1,
+    "pages": [
+     "page-c99421f9"
+    ]
+   },
+   "g2_scores": {
+    "C6:combo_c1c3a": [
+     0.914,
+     0.914
+    ],
+    "C6:combo_c1c3b": [
+     0.926,
+     0.923
+    ],
+    "note": "strongest single-page rescues measured; baselines 0.0"
+   }
+  },
+  "re_adjudication": "c99421f9 escapes now span FIVE configs (ratio_1_2, dpi200, antiempty, both combos); promotion ranking unchanged for S4 — ratio_1_2 (all applicable gates PASS, existing carrier) had already advanced and shipped through S4/S4d before this correction; C6 combos rank behind on carrier simplicity and carry no unique pages",
+  "canonical_points_note": "the frozen matrix is now 14 configs x 6 pages with C6 points from the corrected run; superseded C6 records from 2026-12-05 are void"
+ }
 }
