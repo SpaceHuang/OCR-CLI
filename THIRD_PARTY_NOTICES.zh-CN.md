@@ -34,6 +34,18 @@ GGUF 模型和 `mmproj` 文件不属于 OCR-CLI 源代码许可的范围。用�
 
 OvisOCR3 清单将 [Qwen/Qwen3.5-0.8B](https://huggingface.co/Qwen/Qwen3.5-0.8B) 标识为其基础模型谱系。再分发前，请核对确切模型版本对应的模型卡和条款。
 
+## PaddleOCR-VL
+
+OCR-CLI 使用 PaddleOCR-VL 作为受支持的 OCR 模型（与 Ovis 家族并列；不改变默认模型）。
+
+- 原始模型：[PaddlePaddle/PaddleOCR-VL](https://huggingface.co/PaddlePaddle/PaddleOCR-VL)
+- 选定的 GGUF 分发（官方转换）：[PaddlePaddle/PaddleOCR-VL-1.8-GGUF](https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.8-GGUF)
+- 选定的 GGUF revision：`160d75aebaf1c56c6bd3b8b195e14d2a2b9b52a2`
+- 声明的模型许可：Apache License 2.0（`Apache-2.0`），以评审时上游模型仓库的声明为准。
+- 来源说明：钉版的 GGUF 文件（含配套 `mmproj` 投影器）由 PaddlePaddle 上游组织自行发布——本供应链中不存在第三方转换环节。manifest 在冻结时以 SHA-256 钉定两个文件。
+
+GGUF 模型与 `mmproj` 文件不属于 OCR-CLI 源代码许可的一部分。用户与分发者必须保留上游模型元数据，并遵守所用确切模型 revision 的条款。除非已对该次发布审阅其来源、许可与再分发状态，否则模型文件不得随 OCR-CLI 发布物再分发。
+
 ## llama.cpp 与 libmtmd
 
 OCR-CLI 通过 Rust 绑定使用 llama.cpp 进行本地推理，并使用 llama.cpp 的多模态/MTMD 功能处理文档图像和多模态投影器。

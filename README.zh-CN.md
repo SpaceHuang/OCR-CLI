@@ -213,7 +213,7 @@ cargo run -p ocrx -- scan paper.pdf --model my-model -o ./out
 ```text
 --output-dir <DIR>          将产物写入指定目录（多输入时必填）
 --pages <SELECTION>         处理指定页面，如 1,3-5
---model <MODEL>             ovisocr3（默认）| ovisocr2
+--model <MODEL>             ovisocr3（默认）| ovisocr2 | paddleocr-vl
 --model-profile <PROFILE>   auto|compact|balanced|quality|reference
 --device <DEVICE>           auto|cpu|metal|cuda|vulkan
 --pdf-mode <MODE>           auto|text|ocr —— 把有文本层的页面路由到原生提取

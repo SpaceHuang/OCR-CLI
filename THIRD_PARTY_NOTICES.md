@@ -34,6 +34,18 @@ The GGUF model and `mmproj` files are not part of the OCR-CLI source-code licens
 
 The OvisOCR3 manifest identifies [Qwen/Qwen3.5-0.8B](https://huggingface.co/Qwen/Qwen3.5-0.8B) as its base-model lineage. Verify the model card and terms for the exact model revision before redistribution.
 
+## PaddleOCR-VL
+
+OCR-CLI uses PaddleOCR-VL as a supported OCR model (added alongside the Ovis family; it does not change the default model).
+
+- Original model: [PaddlePaddle/PaddleOCR-VL](https://huggingface.co/PaddlePaddle/PaddleOCR-VL)
+- Selected GGUF distribution (official conversion): [PaddlePaddle/PaddleOCR-VL-1.8-GGUF](https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.8-GGUF)
+- Selected GGUF revision: `160d75aebaf1c56c6bd3b8b195e14d2a2b9b52a2`
+- Declared model license: Apache License 2.0 (`Apache-2.0`), as declared by the upstream model repository at the time of review.
+- Provenance note: the pinned GGUF files (including the matching `mmproj` projector) are published by the PaddlePaddle upstream organization itself — there is no third-party conversion step in this supply chain. The manifest pins both files by SHA-256 at freeze time.
+
+The GGUF model and `mmproj` files are not part of the OCR-CLI source-code license. Users and distributors must retain the upstream model metadata and comply with the terms of the exact model revision being used. Model files must not be redistributed with an OCR-CLI release unless their provenance, license, and redistribution status have been reviewed for that release.
+
 ## llama.cpp and libmtmd
 
 OCR-CLI uses llama.cpp through Rust bindings for local inference and uses the llama.cpp multimodal/MTMD functionality to process document images and the multimodal projector.
