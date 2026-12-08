@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "set_id": "o3-vulkan-tr",
+  "purpose": "Post-merge re-verification (Vulkan side): table-rescue review fixes (PR #26 + PR #25, HEAD 51079499) produced bit-identical scores and page health vs manifest-o3-full-rerun.json (pre-merge 80c2eceda). See docs/test/reports/cuda-vs-vulkan-retest-2026-12-03.md §7.",
+  "benchmark": {
+    "name": "OmniDocBench",
+    "version": "v1.6 (main branch, 2026-10-29)",
+    "dataset_revision": "aa1ee96d106dbe53d0ae59474d75c6e6d9b53fec",
+    "gt_pages": 1651,
+    "eval_toolkit_version": "1.6.0",
+    "eval_match_method": "quick_match"
+  },
+  "pipeline": {
+    "repo_head": "51079499 (merge PR #26 fix/m43-table-rescue-review)",
+    "backend": "vulkan",
+    "gpu": "RTX 4090D 24GB",
+    "model": "ATH-MaaS/OvisOCR3",
+    "gguf_revision": "7be644a312005c3a55e2c826aee985a5c93d06b2 (quality profile)",
+    "binary_note": "rebuilt post-merge from HEAD 51079499 (cargo build --release -p ocrx --features vulkan, gates green); the build directory was removed in the 2026-12-05 environment cleanup and the binary sha256 was not captured — rebuild from HEAD reproduces",
+    "table_structure_reread": "off (sidecar not configured; default best-effort degrade)"
+  },
+  "scan": {
+    "command": "ocrx scan pdfs -o scans/o3-vulkan-tr --model ovisocr3 --model-profile quality --device vulkan --dpi 300 --non-interactive --progress off --log-level warn",
+    "started": "2026-12-04T01:16:14+08:00",
+    "ended": "2026-12-04T03:06:56+08:00",
+    "wall_ms": 6641609,
+    "wall_min": 110.7,
+    "documents": 1651,
+    "statuses": { "success": 1592, "partial": 59 }
+  },
+  "evaluation": {
+    "report_files": "reports/o3-vulkan-tr_quick_match_*",
+    "splits": {
+      "all": { "overall": 90.8698, "text": 0.9344, "cdm": 0.9772, "teds": 0.8145, "tables_scored": 665 }
+    },
+    "comparison": "bit-identical to manifest-o3-full-rerun.json (90.8698 / 0.9344 / 0.9772 / 0.8145 / 665 tables) — merge introduced no output drift"
+  }
+}

@@ -3,128 +3,183 @@
 [![CI](https://github.com/SpaceHuang/OCR-CLI/actions/workflows/ci.yml/badge.svg)](https://github.com/SpaceHuang/OCR-CLI/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/SpaceHuang/OCR-CLI)](https://github.com/SpaceHuang/OCR-CLI/releases)
 
-OCR-CLI is a local Rust command-line tool for extracting structured content from PDF documents with OvisOCR2. It is designed to run locally, keep document data on the host, and produce Markdown-oriented OCR artifacts suitable for further processing by humans or automation.
+English | [简体中文](README.zh-CN.md)
+
+**The agent-native, local-first OCR CLI.** One sentence to your agent turns whole folders of PDFs into Markdown with formulas, tables, and figures — single binary, zero environment, nothing leaves your machine, 90+ Overall on the full OmniDocBench set, 9.6× GPU speedup.
+
+**Hand it to your agent in one sentence · Unattended batch runs · Documents stay local · Saves tokens · 90+ measured · 9.6× speedup · Single binary · Apache-2.0**
 
 > **Status: development preview**
 >
-> This repository is not yet a production release. Version 0.1 is currently being validated on macOS arm64. Runtime reproducibility, PDFium packaging, long-document resource behavior, model quality baselines, and final release licensing artifacts are still being frozen.
+> v0.1 is being validated on macOS arm64 and Windows x64 (CPU, with an opt-in Vulkan GPU build). Runtime packaging, long-document resource behavior, and final release licensing artifacts are still being frozen. See [Status and limitations](#status-and-limitations).
 
-## Scope
+## Why agent-native
 
-The current v0.1 scope is intentionally narrow:
+**Agent-native, not agent-friendly**: the machine contract is the primary interface and humans supervise. This is not a slogan — it shows up in four design decisions:
 
-- Two supported OCR models selected with `--model`:
-  [OvisOCR3](https://huggingface.co/ATH-MaaS/OvisOCR3) (default) and
-  [OvisOCR2](https://huggingface.co/ATH-MaaS/OvisOCR2) (fallback).
-- Local PDF input and page rendering through PDFium.
-- Multimodal inference through llama.cpp/libmtmd and a separate `mmproj` GGUF file.
-- OvisOCR2 profiles: `compact`, `balanced`, `quality`, and `reference`.
-- OvisOCR3 profile: `quality` (Q8_0; the actually available community
-  conversion set — see the release notes for the freeze table).
-- Markdown, JSON, progress, resume, and diagnostic workflows exposed by the CLI.
-- A macOS arm64 release/Skill packaging path.
+1. **Contract first.** Opt in with `--report json` and `stdout` carries exactly the final JSON (single input = `result.json`, multi-input = `scan-summary.json`); progress and document boundaries go to `stderr`, and JSON-mode errors land on stdout (single-input) or stderr (multi-input); exit codes carry full semantics (`10` = partial success, `130` = resumable cancel); errors are structured objects (`code`, `kind`, `message`, `cause`, `suggestion`).
+2. **Self-recovery.** Per-page checkpoints resume interrupted scans; partially completed documents keep auditable artifacts; switching models or parameters never reuses stale checkpoints.
+3. **Zero-config setup, auditable supply chain.** The first scan auto-installs the recommended profile — pinned revision, SHA-256-verified, Apache-2.0; `--offline` forbids all downloads; explicit consent gates apply to custom-model installs and the DSH plugin's model setup.
+4. **Human verification has hooks.** Incomplete pages carry a visible `⚠️ ocrx` marker inside `document.md`, and `result.json` counts degenerated and truncated pages — the agent does the work; humans hold the critical gate.
 
-Other OCR models are not part of the v0.1 public contract. In particular, the project does not claim support for HunyuanOCR or other model families. The default model is OvisOCR3 (D-50 memory rule: `>= 8 GiB` RAM runs OvisOCR3 quality, `6-7 GiB` automatically falls back to OvisOCR2 balanced, `< 6 GiB` keeps the floor error; an explicit `--model` is always honored as-is).
+Beyond agent-native, it is also:
 
-## Current implementation status
+- **Documents never leave the machine.** Where do your documents go? Nowhere. Rendering, recognition, and writing all happen on one machine — and as a bonus it saves tokens: your agent reads Markdown text instead of page images, an order of magnitude cheaper.
+- **One binary, zero environment.** A single executable you can copy and run — no Python, no conda, no CUDA toolkit; the optional table-reread engine is a separate sidecar that skips itself automatically when unconfigured.
+- **Swap models freely.** Two built-in models with memory-based auto-selection and auto-install; your own GGUF joins the pipeline with a single manifest (see [Custom models](#custom-models-user-manifests-v01)).
+- **Open source, auditable.** Apache-2.0; model weights pinned by revision with SHA-256; benchmark manifests frozen and reproducible.
 
-The repository contains the Rust workspace, CLI entry point, PDFium integration, llama.cpp/MTMD runtime integration, OvisOCR2 model manifest, output types, validation scripts, and an Agent Skill definition. Some production gates remain open; do not interpret the existence of an implementation or test fixture as a production-support guarantee.
+## Quick start
 
-Known release work is tracked in [`docs/plan/pre-development-macos-freeze-plan.md`](docs/plan/pre-development-macos-freeze-plan.md), including runtime revision alignment, PDFium release validation, resource limits, model provenance, and quality evidence.
+### Path 1: hand it to your agent (recommended)
 
-## Requirements
-
-For the current development path, use:
-
-- macOS arm64;
-- Rust `1.85` or a compatible toolchain selected by [`rust-toolchain.toml`](rust-toolchain.toml);
-- a compatible arm64 PDFium dynamic library when running the PDF pipeline;
-- the OvisOCR2 model GGUF and its multimodal projector (`mmproj`) installed separately.
-
-The packaged archive does not include model weights. Model files are large, revisioned artifacts and are managed separately so that users can verify their provenance and license status.
-
-## Build and bootstrap checks
-
-Clone the repository and run:
+**DSH (DeepSeek Harness) users** — the only required manual step is installing the plugin:
 
 ```bash
-cargo build --workspace
-cargo test --workspace
-cargo run -p ocrx -- version
-cargo run -p ocrx -- doctor
+dsh plugin --profile <name> add @ocrx/dsh
 ```
 
-The repository also provides focused checks under [`scripts/`](scripts/), including compatibility, regression, release-script, PDFium, and Skill validation helpers.
+Then just tell your agent "convert xx.pdf to Markdown". The tool schemas enter the system prompt automatically; when model weights are missing, the agent tops them up after asking for your consent in the conversation — zero documentation, first result within two turns.
 
-## CLI usage
-
-The main commands are:
+**Other agent environments (Claude Code / Codex, etc.)** — install the bundled Agent Skill:
 
 ```bash
-# Show the CLI version and available help.
-cargo run -p ocrx -- version
-cargo run -p ocrx -- help
-
-# Inspect the local runtime and model environment.
-cargo run -p ocrx -- doctor
-cargo run -p ocrx -- doctor --report json
-
-# Inspect or manage the supported OCR models.
-cargo run -p ocrx -- model list
-cargo run -p ocrx -- model info ovisocr2
-cargo run -p ocrx -- model info --model ovisocr3
-cargo run -p ocrx -- model recommend
-cargo run -p ocrx -- model recommend --model ovisocr3
-
-# Scan a PDF using the automatically selected OvisOCR2 profile.
-cargo run -p ocrx -- scan /absolute/path/to/input.pdf \
-  --model ovisocr2 \
-  --model-profile auto \
-  --non-interactive
+ocrx skill install
 ```
 
-For a release binary, replace `cargo run -p ocrx --` with `ocrx`. Use absolute paths for PDF inputs and output directories in automated or Skill workflows. A cancelled scan can be resumed with `--resume`; `--resume` and `--overwrite` are mutually exclusive.
+The Skill encodes the safe-usage playbook: run `ocrx doctor --report json` first, absolute paths, data stays local, human verification of final artifacts; it never downloads model files.
 
-Multiple inputs (or a directory of PDFs) scan as one orchestrated invocation: model verification and loading happen once, every document keeps its own output contract (per-document output directory, `document.md`, `result.json`, resume and cancel semantics), and an aggregate `scan-summary.json` lands in the output root:
+### Path 2: humans, directly
 
 ```bash
-# Scan several PDFs (or every *.pdf in a directory) in one invocation.
+# Self-check: runtime, backend, and model environment.
+ocrx doctor
+
+# Scan one PDF (the recommended profile installs automatically on first use).
+ocrx scan /absolute/path/to/input.pdf --non-interactive
+
+# Batch: several PDFs, or every *.pdf in a directory, in one invocation.
 ocrx scan doc-a.pdf doc-b.pdf ./more-pdfs/ --output-dir /absolute/output/root --non-interactive
+
+# Resume an interrupted scan.
+ocrx scan /absolute/path/to/input.pdf --resume --non-interactive
 ```
 
-With multiple resolved inputs, `--output-dir` is required and becomes the output root: each document lands in `<root>/<stem>-<hash8>/`. A document that cannot be read is reported and skipped while the rest continue (non-zero aggregate exit code). A single-input scan keeps the historical behavior (`<input-dir>/<stem>-ocr` output, page-count failure on a missing file).
+In scripts and automation, use absolute paths for inputs and `--output-dir`, and keep `--non-interactive`. From a source checkout, prefix commands with `cargo run -p ocrx --`.
 
-Useful scan options include:
+## Quality and speed
+
+Scores and timing come from the full OmniDocBench v1.6 set (1,651 pages), official toolkit scoring.
+
+| Model × backend | Overall | Text | Formula CDM | Table TEDS |
+| --- | ---: | ---: | ---: | ---: |
+| OvisOCR3 quality (default model, measured on CUDA) | **90.10** | 93.2 | 96.8 | 80.3 |
+| OvisOCR3 quality (measured on Vulkan, quality ceiling) | 90.87 | 93.4 | 97.7 | 81.5 |
+| OvisOCR2 balanced (fallback model, auto-selected on 6–7 GiB machines) | 88.45 | 92.8 | 94.3 | 78.3 |
+
+Speed: on an RTX 4090 D 24 GB (default model, `quality` profile), the full set scans in about **98 minutes** on the CUDA backend and ~110 minutes on Vulkan — roughly 3.5–4.0 s per page end-to-end, including rendering and merging. That is the heaviest case: every page in the set is a pure image. Pages with an embedded text layer (born-digital PDFs) skip the recognition model entirely and read the native text — much faster, and the text is exact extraction rather than probabilistic recognition. Apple silicon uses Metal; CPU remains the always-available baseline.
+
+Reproducibility and details: [benchmarks/omnidocbench](benchmarks/omnidocbench/).
+
+## The Agent Contract
+
+**The Agent Contract is the name of ocrx's machine interface** — bound by the same compatibility gates as the CLI arguments. The behaviors below are interface, not implementation details. The default report is a one-line human summary (`--report text`); the machine contract requires `--report json`.
+
+**Read stdout, watch stderr.** A single-input scan with `--report json` prints exactly one JSON object — `result.json` — to stdout. A multi-input scan prints exactly one JSON object — the aggregate `scan-summary.json` — to stdout, with per-document JSON on disk. Errors in JSON mode are structured objects (`code`, `kind`, `message`, `cause`, `suggestion`) on stdout (single-input) or stderr (multi-input). Everything else, including `--progress jsonl` lines, is on stderr.
+
+**Progress lines** (`--progress jsonl`), one JSON object per line on stderr (the CLI buffers progress output and writes it as the run completes — treat it as a parseable run record, not a live feed):
 
 ```text
---output-dir <DIR>          Write artifacts to an explicit directory
---pages <SELECTION>        Process selected pages
---model-profile <PROFILE>  auto|compact|balanced|quality|reference
---device <DEVICE>          auto|cpu|metal|cuda|vulkan
---report <FORMAT>          text|json
---progress <MODE>          auto|bar|plain|jsonl|off
---offline                  Do not perform network operations
---non-interactive          Disable interactive prompts
---resume                   Resume an interrupted scan
---overwrite                Allow replacing existing output
---keep-pages               Keep rendered page images
+{"schema_version":1,"event":"analyzing","page":null,"completed":12,"total":30}
+{"schema_version":1,"event":"recognizing","page":3,"completed":418,"total":1024}
 ```
 
-The exact behavior of model installation, output schemas, and profile selection remains subject to the v0.1 compatibility and quality gates.
+**Exit codes:**
 
-### Profile selection
+| Code | Meaning |
+| --- | --- |
+| `0` | Success |
+| `2` | Usage error (bad arguments, multi-input without `--output-dir`, out-of-range page selection) |
+| `3` | Input/PDF failure (missing or unreadable PDF) |
+| `4` | Model failure (model preparation or install errors) |
+| `5` | Offline/disk/output-write failure |
+| `6` | Runtime failure (requested device unavailable, profile recommendation failed) |
+| `9` | Output-policy rejection (existing output without `--overwrite`/`--resume`) |
+| `10` | Partial success — some pages failed, truncated, or degenerated; see `result.json` |
+| `130` | Cancelled (first Ctrl-C exits gracefully; resume with `--resume`) |
 
-Quality differences between the quantized profiles are small: the
-OmniDocBench v1.6 full-set baseline puts all four profiles within a 2.4-point
-Overall spread (75.6-78.0), and `balanced` (Q5_K_M) actually beat the F16
-`reference` profile by 2.1 points
-([`docs/test/reports/omnidocbench-baseline-2026-11-06.md`](docs/test/reports/omnidocbench-baseline-2026-11-06.md)).
-Pick a profile by speed and VRAM, not by expected quality:
-`balanced` is the recommended default whenever it fits in memory, `compact`
-for tight budgets. `--model-profile auto` keeps the memory-floor selection
-described above; pass `--model-profile balanced` explicitly when your machine
-could also run a larger profile and you want the fastest decoding tier that
-holds the best measured quality.
+Multi-input runs aggregate to a single exit code: any `130` → `130`; any other hard failure → `3`; otherwise any `10` → `10`; otherwise `0`. Per-document outcomes are in `scan-summary.json`.
+
+**Partial results are marked, never silent.** Pages that degenerated (repetition loop) or truncated are counted in `result.json` (`pages.degenerated` / `pages.truncated`) and flagged inline in `document.md` with a visible `⚠️ ocrx` blockquote — never present them as final content. Degenerated pages are never reused from checkpoints; rerunning with `--resume` retries them automatically. The bundled Skill adds triage guidance (for example, an unusually tall single page should be split and rescanned, not retried).
+
+**Resume semantics.** `--resume` reuses only pages whose checkpoints match a compatibility identity: input hash, PDF identity, model/revision/profile/runtime/adapter, and prompt versions — anything that changed is re-processed. `--resume` and `--overwrite` are mutually exclusive.
+
+## DSH plugin (DeepSeek Harness)
+
+The npm package [`@ocrx/dsh`](https://www.npmjs.com/package/@ocrx/dsh) — one command brings ocrx into DSH:
+
+```bash
+dsh plugin --profile <name> add @ocrx/dsh
+```
+
+- Platform binaries ship inside the package (Windows x64 / macOS arm64) — it works right after install, no config file changes;
+- Contributes the `ocrx_scan` / `ocrx_doctor` / `ocrx_model` / `ocrx_model_install` tools and the `/ocrx` slash command;
+- When model weights are missing, the agent downloads and installs them only after asking for your consent in the conversation — the consent mechanism is implemented by the plugin itself, not by the platform;
+- `ocrx_scan` always runs under a download-forbidden policy: silent downloads are architecturally impossible.
+
+## What a scan produces
+
+Each scanned document lands in its own output directory:
+
+```text
+<output-dir>/
+├── document.md                   # merged Markdown; incomplete pages carry a visible "⚠️ ocrx" blockquote
+├── page-NNNN.md                  # per-page Markdown
+├── page-NNNN.checkpoint          # per-page resume checkpoints
+├── page-NNNN.routing.json        # per-page routing sidecar (native text vs OCR)
+├── result.json                   # machine-readable result, schema_version 3
+└── images/
+    ├── page-NNNN-figure-NNN.png  # cropped figures (always kept)
+    └── page-NNNN.png             # full-page renders (kept only with --keep-pages)
+```
+
+`result.json` records the outcome an agent needs: `status` (`success` or `partial`), the resolved model identity (name, profile, revision, quantization), backend, `pages` counts (total/completed/failed/truncated/degenerated), `routing_counts` (native text vs OCR pages), image counts, `elapsed_ms`, `warnings`, and per-page `diagnostics`.
+
+A batch run additionally writes one aggregate `scan-summary.json` to the output root with per-document `input`, `output_dir`, `status`, and `exit_code`.
+
+## Installation
+
+### Release archives
+
+Download the archive for your platform from [Releases](https://github.com/SpaceHuang/OCR-CLI/releases) and run the bundled installer:
+
+- **macOS arm64**: the archive contains the `ocrx` binary, the Agent Skill, the PDFium library, and checksums.
+- **Windows x64**: `install.ps1` installs the CPU binary (current archives ship CPU only; GPU variants are packaged separately — see [GPU acceleration](#gpu-acceleration-windows-vulkan)).
+
+Release archives do not include model weights — see [Model management](#model-management).
+
+### From source
+
+```bash
+cargo build --release -p ocrx
+bash scripts/install.sh        # macOS; Windows uses scripts/install.ps1
+```
+
+Development checks: `cargo build --workspace && cargo test --workspace`, plus focused helpers under [`scripts/`](scripts/).
+
+## Model management
+
+Model files are large, revisioned artifacts, so they are managed separately from the binary and verified against pinned SHA-256 values ([`assets/manifests/`](assets/manifests/)). You rarely need to do this by hand: **the first scan installs the recommended profile automatically** from pinned Apache-2.0 sources.
+
+```bash
+ocrx model list                        # installed profiles
+ocrx model recommend --report json     # what this machine should run (InstallPlan JSON)
+ocrx model install balanced            # install a specific profile
+ocrx model verify balanced             # re-verify downloaded hashes
+ocrx model remove balanced
+```
+
+Weights cache to `<cache-root>/ocrx/models/<model>/<revision>/…`, overridable with the `OCRX_MODEL_CACHE` environment variable. `--offline` never downloads: with assets already installed it runs fully local; with assets missing it fails instead of reaching the network.
 
 ## Custom models (user manifests, v0.1)
 
@@ -167,29 +222,73 @@ not a format proof — unsupported quantizations still fail at load).
 Custom models never resolve as the implicit default or `auto` — select
 them explicitly with `--model`.
 
-## Windows GPU support (Vulkan)
+## Scan options
 
-Windows builds default to the CPU baseline. A Vulkan-enabled binary is built
-opt-in and rides the W4.2 evidence path
-(`docs/test/reports/quality-gate-ovisocr2-draft-v1-2026-10-30.md`):
-
-```bash
-# Build the GPU variant (requires VULKAN_SDK with Bin/glslc.exe on PATH).
-cargo build --release -p ocrx --features vulkan
-ocrx scan input.pdf --model ovisocr2 --device vulkan --non-interactive
-
-# Package the CPU binary plus a Vulkan variant in one archive.
-powershell -File scripts/package-windows-x64.ps1 -GpuPackages vulkan
+```text
+--output-dir <DIR>          Write artifacts to an explicit directory (required for multi-input)
+--pages <SELECTION>         Process selected pages, e.g. 1,3-5
+--model <MODEL>             ovisocr3 (default) | ovisocr2
+--model-profile <PROFILE>   auto|compact|balanced|quality|reference
+--device <DEVICE>           auto|cpu|metal|cuda|vulkan
+--pdf-mode <MODE>           auto|text|ocr — route text-layer pages to native extraction
+--report <FORMAT>           text|json
+--progress <MODE>           auto|bar|plain|jsonl|off
+--dpi <N>                   Page render resolution (1-600, default 300)
+--password <VALUE>          Password for encrypted PDFs
+--offline                   Never download model assets
+--non-interactive           Disable interactive prompts
+--resume                    Resume an interrupted scan (mutually exclusive with --overwrite)
+--overwrite                 Allow replacing existing output
+--keep-pages                Keep rendered full-page images
 ```
 
-`install.ps1` promotes `bin/ocrx-vulkan.exe` to the default `ocrx.exe` when the
-machine reports a Vulkan driver and the variant launches (the CPU binary is
-kept as `ocrx-cpu.exe`); otherwise it silently keeps the CPU build. `--device
-auto` selects Vulkan only when the backend is compiled in and the probe
-reports it; a GPU initialization failure falls back to CPU with a warning.
-On the W0.4 30-page gate set, the Vulkan reference scan matched CPU output
-page-for-page (mean text similarity 0.9999) at 9.6x the CPU throughput on an
-RTX 4090 D. CUDA remains out of scope until the toolkit gate (W4.3) lands.
+Run `ocrx help scan` for the full list, including layout-model and table re-read options.
+
+## Batch scanning
+
+Multiple inputs (or a directory of PDFs) scan as one orchestrated invocation: model verification and loading happen once, and every document keeps its own output contract (per-document output directory, `document.md`, `result.json`, resume and cancel semantics).
+
+```bash
+ocrx scan doc-a.pdf doc-b.pdf ./more-pdfs/ --output-dir /absolute/output/root --non-interactive
+```
+
+With multiple resolved inputs, `--output-dir` is required and becomes the output root: each document lands in `<root>/<stem>-<hash8>/`, where `hash8` is the first 8 hex digits of the SHA-256 of the normalized input path — deterministic, so downstream tooling can predict paths. A document that cannot be read is reported and skipped while the rest continue. A single-input scan keeps the historical behavior (`<input-dir>/<stem>-ocr` output unless `--output-dir` is given).
+
+## Models, memory rule, and profiles
+
+Two models are supported with `--model`: [OvisOCR3](https://huggingface.co/ATH-MaaS/OvisOCR3) (default, `quality` profile with Q8_0 — the actually available community conversion set; see the release notes for the freeze table) and [OvisOCR2](https://huggingface.co/ATH-MaaS/OvisOCR2) (fallback, with `compact`, `balanced`, `quality`, and `reference` profiles).
+
+With no explicit `--model`, the memory rule picks for you: `>= 8 GiB` RAM runs OvisOCR3 quality, `6-7 GiB` automatically falls back to OvisOCR2 balanced, `< 6 GiB` reports a floor error. An explicit `--model` is always honored as-is. The project does not claim support for HunyuanOCR or other model families in v0.1.
+
+### Profile selection
+
+Profile quality differences are small — picking one is a speed-and-VRAM decision, not a quality decision: prefer `balanced` (the recommended default) when it fits in memory, `compact` for tight budgets. The default `auto` picks by the memory rule; pass `--model-profile balanced` explicitly to lock a tier.
+
+## GPU acceleration (Windows Vulkan)
+
+Windows builds default to the CPU baseline — current release archives ship the CPU build only, and GPU variants are build/packaging opt-ins:
+
+```bash
+# Build the Vulkan variant (requires VULKAN_SDK with Bin/glslc.exe on PATH).
+cargo build --release -p ocrx --features vulkan
+ocrx scan input.pdf --device vulkan --non-interactive
+
+# Package the CPU binary plus GPU variants in one archive. Vulkan runs on
+# driver-only machines; a CUDA build additionally imports the CUDA Toolkit
+# runtime (cudart64_12.dll / cublas64_12.dll — the Toolkit, not the driver),
+# so those DLLs must be bundled for driver-only machines.
+powershell -File scripts/package-windows-x64.ps1 -GpuPackages vulkan,cuda
+```
+
+When an archive carries a GPU variant, `install.ps1` launch-verifies it and promotes it to the default `ocrx.exe` (the CPU build is kept as `ocrx-cpu.exe`); a failed launch falls back to CPU. `--device auto` picks the first available backend in the order metal > cuda > vulkan > cpu. Measured on the 30-page OvisOCR2 gate set (RTX 4090 D): Vulkan reaches ~9.6× CPU throughput with page-for-page-consistent output (mean text similarity 0.9999, minimum 0.9974). A CUDA build measured 11–15% faster than Vulkan end-to-end on the current runtime and default model (90.10 vs 90.87 on the full set), but its CUDA-runtime dependency means driver-only machines fall back to CPU until the runtime DLLs are bundled into the archives.
+
+## Status and limitations
+
+This repository is not yet a production release; pre-release validation is still in progress, so treat it as pre-production software. The current scope is intentionally narrow: two built-in models, macOS arm64 and Windows x64 packaging; behavior is defined by this README and `ocrx help`.
+
+OCR output is probabilistic and may contain incorrect or incomplete text, formulas, tables, reading order, or visual-region coordinates. Results for important documents must be manually reviewed. Do not rely on OCR-CLI as the sole source of truth for legal, financial, medical, compliance, or archival decisions.
+
+PDF complexity can affect memory use and runtime. Encrypted PDFs, malformed PDFs, unusual page sizes, and very long documents may require additional validation. The project does not currently promise a stable resource ceiling for every real-world PDF. The official OvisOCR2 model card also notes that parsing errors can occur despite filtering and quality-assurance procedures — see the [OvisOCR2 model card](https://huggingface.co/ATH-MaaS/OvisOCR2) for model-specific limitations.
 
 ## Model provenance and licensing
 
@@ -214,44 +313,6 @@ OCR-CLI uses the following important upstream components:
 
 When a release archive contains `lib/libpdfium.dylib`, the archive must include the applicable PDFium and Chromium third-party notices. PDFium redistribution requires preservation of the relevant copyright notices, license conditions, and disclaimers. The final release must also ship a complete third-party license inventory; see the repository release checklist before redistribution.
 
-## Installation and packaging
-
-The current packaging path targets macOS arm64:
-
-```bash
-OCRX_PDFIUM_LIBRARY=/absolute/path/to/libpdfium.dylib \
-  bash scripts/package-macos-arm64.sh
-```
-
-The generated archive contains the CLI binary, the OCR-CLI Skill, the PDFium library, and checksums. It does not contain OvisOCR2 weights. For a local source installation:
-
-```bash
-cargo build --release -p ocrx
-bash scripts/install.sh
-```
-
-The installation scripts are still development-preview tooling. Verify the target architecture, PDFium revision, release checksum, model manifest, and third-party notices before publishing an archive.
-
-## Agent Skill
-
-The Skill definition is available at [`assets/skills/ocrx/SKILL.md`](assets/skills/ocrx/SKILL.md). It instructs an agent to:
-
-1. run `ocrx doctor --report json` first;
-2. use only an installed local OvisOCR2 profile;
-3. keep PDF and OCR data local;
-4. use absolute input and output paths;
-5. request human verification of OCR output and extracted images.
-
-The Skill does not download model files automatically.
-
-## Limitations and safety
-
-OCR output is probabilistic and may contain incorrect or incomplete text, formulas, tables, reading order, or visual-region coordinates. Results for important documents must be manually reviewed. Do not rely on OCR-CLI as the sole source of truth for legal, financial, medical, compliance, or archival decisions.
-
-PDF complexity can affect memory use and runtime. Encrypted PDFs, malformed PDFs, unusual page sizes, and very long documents may require additional validation. The project does not currently promise a stable resource ceiling for every real-world PDF.
-
-The official OvisOCR2 model card also notes that parsing errors can occur despite filtering and quality-assurance procedures. See the [OvisOCR2 model card](https://huggingface.co/ATH-MaaS/OvisOCR2) for model-specific limitations.
-
 ## Acknowledgements
 
 OCR-CLI would not be possible without the following projects and contributors:
@@ -275,7 +336,7 @@ Model weights, PDFium binaries, llama.cpp-derived components, and other dependen
 
 ## Further documentation
 
-- [OvisOCR2 compatibility matrix](assets/compatibility/ovisocr2-macos-arm64.json)
-- [Regression-set format](assets/regression/README.md)
+- [Agent Skill definition](assets/skills/ocrx/SKILL.md)
+- [DSH plugin (npm @ocrx/dsh)](https://www.npmjs.com/package/@ocrx/dsh)
 
 Implementation plans and internal development notes are maintained in the repository for contributors but are not part of the end-user documentation.
