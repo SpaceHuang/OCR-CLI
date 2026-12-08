@@ -9,13 +9,14 @@
 //! timing/termination/audit fields).
 //!
 //! Env-gated (`OCRX_E2E_MODEL=1`, installed ovisocr3 assets). Knobs:
-//! - `OCRX_ESCAPE_MANIFEST`  manifest path
-//! - `OCRX_ESCAPE_CONFIG`    `ARM:param_id` (default `C1:p1150w64`), or
-//!                           `baseline` for the G4 baseline ladder replay
-//! - `OCRX_ESCAPE_OUT_DIR`   output dir (default `docs/develop/spike-assets/escape-run-<run_id>`)
-//! - `OCRX_ESCAPE_PAGES`     comma list of `page_id` prefixes (default: all)
+//! - `OCRX_ESCAPE_MANIFEST` manifest path
+//! - `OCRX_ESCAPE_CONFIG` `ARM:param_id` (default `C1:p1150w64`), or
+//!   `baseline` for the G4 baseline ladder replay
+//! - `OCRX_ESCAPE_OUT_DIR` output dir (default
+//!   `docs/develop/spike-assets/escape-run-<run_id>`)
+//! - `OCRX_ESCAPE_PAGES` comma list of `page_id` prefixes (default: all)
 //! - `OCRX_ESCAPE_REPLICATE` `1`|`2` (G0 double-run marker, default `1`)
-//! - `OCRX_ESCAPE_GPU`       set to load the runtime with `use_gpu = true`
+//! - `OCRX_ESCAPE_GPU` set to load the runtime with `use_gpu = true`
 
 use ocrx_pdf::{PdfiumRenderer, RenderOptions, fit_pixel_budget};
 use ocrx_runtime::{InferenceRequest, LlamaMtmdRuntime, RetrySampling, Runtime};
@@ -49,6 +50,11 @@ enum SpikeConfig {
 
 /// Spike record (manifest §`record_schema_escape_scan_jsonl`; join key =
 /// run_id + replicate + arm + param + page_id + attempt).
+// The bool fields are the frozen per-point audit facts the adjudication
+// recomputes from (escape/degenerated/nonempty/has_table/thinking), not a
+// state machine — the schema is pinned by the manifest, so the lint is
+// exempted narrowly here instead of reshaping a frozen wire format.
+#[allow(clippy::struct_excessive_bools)]
 #[derive(Debug, Clone, Serialize)]
 struct EscapeRecord {
     schema_version: u32,
@@ -241,6 +247,37 @@ fn apply_ratio(rgb8: Vec<u8>, width: u32, height: u32, num: u32, den: u32) -> (V
     (final_img.into_raw(), w, h)
 }
 
+/// The render DPI a config runs at (combo arms carry their own DPI —
+/// BLK-3: a combo MUST apply every perturbation it declares).
+fn render_dpi_for(config: Option<&SpikeConfig>) -> u16 {
+    match config {
+        Some(SpikeConfig::Dpi(d) | SpikeConfig::ComboSamplingDpi(_, _, d)) => *d,
+        _ => 300,
+    }
+}
+
+/// The bitmap ratio a config applies after render (combo arms included).
+fn ratio_for(config: Option<&SpikeConfig>) -> Option<(u32, u32)> {
+    match config {
+        Some(SpikeConfig::Ratio(num, den) | SpikeConfig::ComboSamplingRatio(_, _, num, den)) => {
+            Some((*num, *den))
+        }
+        _ => None,
+    }
+}
+
+/// The repeat-penalty chain a config applies at request build time.
+fn sampling_for(config: Option<&SpikeConfig>) -> Option<(u32, u32)> {
+    match config {
+        Some(
+            SpikeConfig::Sampling(p, w)
+            | SpikeConfig::ComboSamplingRatio(p, w, ..)
+            | SpikeConfig::ComboSamplingDpi(p, w, ..),
+        ) => Some((*p, *w)),
+        _ => None,
+    }
+}
+
 fn resolve_config(manifest: &serde_json::Value, arm: &str, param: &str) -> SpikeConfig {
     let entries = manifest["frozen_configs"]
         .as_array()
@@ -389,10 +426,7 @@ fn escape_probe_run() {
 
     for (arm, param, config) in &resolved {
         let config = config.clone();
-        let render_dpi = match &config {
-            Some(SpikeConfig::Dpi(d)) => *d,
-            _ => 300,
-        };
+        let render_dpi = render_dpi_for(config.as_ref());
 
         let attempts: Vec<(u32, Option<SpikeConfig>)> = if is_baseline {
             vec![
@@ -430,9 +464,8 @@ fn escape_probe_run() {
                 let mut perturbed_ratio = None;
 
                 let band_split = is_baseline && attempt_no == 4;
-                if let (Some(SpikeConfig::Ratio(num, den)), false) = (&config, band_split) {
-                    let (r, w, h) =
-                        apply_ratio(std::mem::take(&mut rgb8), width, height, *num, *den);
+                if let (Some((num, den)), false) = (ratio_for(config.as_ref()), band_split) {
+                    let (r, w, h) = apply_ratio(std::mem::take(&mut rgb8), width, height, num, den);
                     rgb8 = r;
                     width = w;
                     height = h;
@@ -443,14 +476,9 @@ fn escape_probe_run() {
                 } else {
                     None
                 };
-                let sampling = match (&attempt_config, is_baseline, attempt_no) {
-                    (Some(SpikeConfig::Sampling(p, w)), _, _) => Some((*p, *w)),
-                    (
-                        Some(SpikeConfig::ComboSamplingRatio(p, w, ..))
-                        | Some(SpikeConfig::ComboSamplingDpi(p, w, ..)),
-                        _,
-                        _,
-                    ) => Some((*p, *w)),
+                let attempt_sampling = sampling_for(attempt_config.as_ref());
+                let sampling = match (attempt_sampling, is_baseline, attempt_no) {
+                    (Some((p, w)), _, _) => Some((p, w)),
                     (None, true, 2) => Some(LADDER_SAMPLING),
                     _ => None,
                 };
@@ -650,6 +678,29 @@ fn band_detector_uniform_page_returns_none() {
     let height = 400_u32;
     let rgb = vec![255_u8; (width * height * 3) as usize];
     assert_eq!(detect_column_bands(width, height, &rgb), None);
+}
+
+#[test]
+fn combo_configs_apply_both_perturbations_at_the_application_layer() {
+    // BLK-3 regression: the C6 combos must carry BOTH declared perturbations
+    // through the render/decode layers — resolution alone is not enough.
+    let combo_dpi = Some(SpikeConfig::ComboSamplingDpi(1_150, 64, 200));
+    assert_eq!(render_dpi_for(combo_dpi.as_ref()), 200);
+    assert_eq!(sampling_for(combo_dpi.as_ref()), Some((1_150, 64)));
+    assert_eq!(ratio_for(combo_dpi.as_ref()), None);
+
+    let combo_ratio = Some(SpikeConfig::ComboSamplingRatio(1_300, 64, 1, 2));
+    assert_eq!(render_dpi_for(combo_ratio.as_ref()), 300);
+    assert_eq!(sampling_for(combo_ratio.as_ref()), Some((1_300, 64)));
+    assert_eq!(ratio_for(combo_ratio.as_ref()), Some((1, 2)));
+
+    // Single arms keep their single perturbation.
+    let c3a = Some(SpikeConfig::Ratio(3, 4));
+    assert_eq!(ratio_for(c3a.as_ref()), Some((3, 4)));
+    assert_eq!(sampling_for(c3a.as_ref()), None);
+    let c3b = Some(SpikeConfig::Dpi(150));
+    assert_eq!(render_dpi_for(c3b.as_ref()), 150);
+    assert_eq!(ratio_for(c3b.as_ref()), None);
 }
 
 #[test]
