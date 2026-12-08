@@ -109,11 +109,11 @@ pub enum SourceMode {
 pub const PROFILE_VOCABULARY: [&str; 4] = ["compact", "balanced", "quality", "reference"];
 
 /// The registered protocol adapters a user manifest may bind to (§5.1-1).
-pub const REGISTERED_ADAPTERS: [&str; 2] = ["ovisocr2", "ovisocr3"];
+pub const REGISTERED_ADAPTERS: [&str; 3] = ["ovisocr2", "ovisocr3", "paddleocr-vl"];
 
 /// Reserved model ids a user manifest may never claim (§6.2): the builtin
 /// catalog ids plus the `auto` selector keyword.
-pub const RESERVED_MODEL_IDS: [&str; 3] = ["ovisocr2", "ovisocr3", "auto"];
+pub const RESERVED_MODEL_IDS: [&str; 4] = ["ovisocr2", "ovisocr3", "paddleocr-vl", "auto"];
 
 /// Test-only sha256 spelling for cross-crate fixture assertions (the CLI
 /// crate does not depend on ocrx-primitives). `#[doc(hidden)]`: not part
@@ -147,7 +147,7 @@ mod tests {
             PROFILE_VOCABULARY,
             ["compact", "balanced", "quality", "reference"]
         );
-        assert_eq!(REGISTERED_ADAPTERS, ["ovisocr2", "ovisocr3"]);
-        assert_eq!(RESERVED_MODEL_IDS, ["ovisocr2", "ovisocr3", "auto"]);
+        assert_eq!(REGISTERED_ADAPTERS, ["ovisocr2", "ovisocr3", "paddleocr-vl"]);
+        assert_eq!(RESERVED_MODEL_IDS, ["ovisocr2", "ovisocr3", "paddleocr-vl", "auto"]);
     }
 }

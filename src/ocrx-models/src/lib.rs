@@ -541,13 +541,16 @@ mod tests {
             Box::new(crate::transport::FakeTransport::new()),
             None,
         );
-        let summaries = manager.list().expect("list works for both models");
-        assert_eq!(summaries.len(), 2);
+        let summaries = manager.list().expect("list works for all models");
+        assert_eq!(summaries.len(), 3);
         assert_eq!(summaries[0].model.as_str(), "ovisocr2");
         assert_eq!(summaries[0].display.quantization, "Q4_K_M");
         assert_eq!(summaries[1].model.as_str(), "ovisocr3");
         assert_eq!(summaries[1].display.quantization, "Q8_0");
         assert_eq!(summaries[1].display.display_name, "OvisOCR3");
+        assert_eq!(summaries[2].model.as_str(), "paddleocr-vl");
+        assert_eq!(summaries[2].display.quantization, "BF16");
+        assert_eq!(summaries[2].display.display_name, "PaddleOCR-VL");
         assert_eq!(
             summaries[1]
                 .profiles
@@ -694,11 +697,11 @@ mod tests {
         );
         let manager = manager_at(&root);
         let summaries = manager.list().unwrap();
-        assert_eq!(summaries.len(), 3, "builtin two + one custom");
-        assert_eq!(summaries[2].model.as_str(), "layered-ft");
-        assert_eq!(summaries[2].revision, entry.revision);
+        assert_eq!(summaries.len(), 4, "builtin three + one custom");
+        assert_eq!(summaries[3].model.as_str(), "layered-ft");
+        assert_eq!(summaries[3].revision, entry.revision);
         assert_eq!(
-            summaries[2]
+            summaries[3]
                 .profiles
                 .iter()
                 .map(|profile| profile.profile.as_str())
@@ -794,7 +797,7 @@ mod tests {
             std::env::temp_dir().join(format!("ocrx-manager-adapter-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let manager = manager_at(&root);
-        for model in ["ovisocr2", "ovisocr3"] {
+        for model in ["ovisocr2", "ovisocr3", "paddleocr-vl"] {
             let id = ocrx_inference_api::ModelId::new(model).unwrap();
             assert_eq!(manager.adapter_of(&id).unwrap(), model);
             let manifest = manager
@@ -817,7 +820,7 @@ mod tests {
         let root = std::env::temp_dir().join(format!("ocrx-manager-empty-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let manager = manager_at(&root);
-        assert_eq!(manager.list().unwrap().len(), 2);
+        assert_eq!(manager.list().unwrap().len(), 3);
         assert!(
             manager
                 .resolve_profile(
