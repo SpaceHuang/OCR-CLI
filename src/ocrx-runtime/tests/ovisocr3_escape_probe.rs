@@ -330,7 +330,11 @@ struct PageInput {
     official_keys: Vec<String>,
 }
 
-fn select_pages(manifest: &serde_json::Value, filter: Option<&str>) -> Vec<PageInput> {
+fn select_pages(
+    manifest: &serde_json::Value,
+    filter: Option<&str>,
+    pdfs_root: &std::path::Path,
+) -> Vec<PageInput> {
     let keys = manifest["frozen_table_keys"].as_array().expect("keys");
     let mut pages = Vec::new();
     for p in manifest["frozen_pages"].as_array().expect("pages") {
@@ -351,9 +355,7 @@ fn select_pages(manifest: &serde_json::Value, filter: Option<&str>) -> Vec<PageI
                 .as_str()
                 .expect("stem")
                 .to_owned(),
-            pdf: repo_root()
-                .join("benchmarks/omnidocbench")
-                .join(p["source_pdf"].as_str().expect("pdf")),
+            pdf: pdfs_root.join(p["source_pdf"].as_str().expect("pdf")),
             official_keys,
         });
     }
@@ -400,6 +402,11 @@ fn escape_probe_run() {
         .unwrap_or(1);
     let page_filter = std::env::var("OCRX_ESCAPE_PAGES").ok();
     let gpu = std::env::var_os("OCRX_ESCAPE_GPU").is_some();
+    // Benchmark assets (the 1,651 single-page PDFs) are not in git; point
+    // this at a checkout that has them (e.g. the main working tree).
+    let pdfs_root = std::env::var_os("OCRX_ESCAPE_PDFS_ROOT")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| root.join("benchmarks/omnidocbench"));
 
     let run_id = format!(
         "{}-{}",
@@ -421,7 +428,7 @@ fn escape_probe_run() {
     let mut runtime = load_runtime(gpu);
     let renderer =
         PdfiumRenderer::new(std::fs::canonicalize(pdfium_dir(&root)).expect("pdfium dir"));
-    let pages = select_pages(&manifest, page_filter.as_deref());
+    let pages = select_pages(&manifest, page_filter.as_deref(), &pdfs_root);
     let base_prompt_sha = ocrx_core::sha256(BASE_PROMPT.as_bytes());
 
     for (arm, param, config) in &resolved {
