@@ -12,6 +12,7 @@ members = [
     "src/ocrx-output",
     "src/ocrx-ovisocr2",
     "src/ocrx-ovisocr3",
+    "src/ocrx-paddleocrvl",
     "src/ocrx-scan",
     "src/ocrx-eval",
     "src/ocrx-skill",

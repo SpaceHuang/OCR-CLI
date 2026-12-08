@@ -774,6 +774,7 @@ dependencies = [
  "ocrx-models",
  "ocrx-ovisocr2",
  "ocrx-ovisocr3",
+ "ocrx-paddleocrvl",
  "ocrx-primitives",
  "ocrx-runtime",
  "serde",
@@ -827,6 +828,13 @@ version = "0.2.0"
 dependencies = [
  "ocrx-inference-api",
  "ocrx-ovisocr2",
+]
+
+[[package]]
+name = "ocrx-paddleocrvl"
+version = "0.2.0"
+dependencies = [
+ "ocrx-inference-api",
 ]
 
 [[package]]
