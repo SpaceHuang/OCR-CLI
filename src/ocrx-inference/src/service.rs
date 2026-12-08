@@ -300,6 +300,9 @@ fn adapter_for(manifest: &ModelManifest) -> Result<Box<dyn ProtocolAdapter>, Inf
     match manifest.adapter_binding.adapter.as_str() {
         "ovisocr2" => Ok(Box::new(ocrx_ovisocr2::adapter::OvisProtocolAdapter::new())),
         "ovisocr3" => Ok(Box::new(ocrx_ovisocr3::adapter::OvisProtocolAdapter::new())),
+        "paddleocr-vl" => Ok(Box::new(
+            ocrx_paddleocrvl::adapter::PaddleVLProtocolAdapter::new(),
+        )),
         other => Err(InferenceError::InvalidManifest(format!(
             "no registered protocol adapter for {other}"
         ))),
