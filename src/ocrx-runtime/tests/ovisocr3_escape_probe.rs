@@ -17,7 +17,7 @@
 //! - `OCRX_ESCAPE_REPLICATE` `1`|`2` (G0 double-run marker, default `1`)
 //! - `OCRX_ESCAPE_GPU`       set to load the runtime with `use_gpu = true`
 
-use ocrx_pdf::{fit_pixel_budget, PdfiumRenderer, RenderOptions};
+use ocrx_pdf::{PdfiumRenderer, RenderOptions, fit_pixel_budget};
 use ocrx_runtime::{InferenceRequest, LlamaMtmdRuntime, RetrySampling, Runtime};
 use serde::Serialize;
 use std::path::PathBuf;
@@ -87,7 +87,7 @@ fn repo_root() -> PathBuf {
         .unwrap_or_else(|_| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../.."))
 }
 
-fn pdfium_dir(root: &PathBuf) -> PathBuf {
+fn pdfium_dir(root: &std::path::Path) -> PathBuf {
     if let Some(dir) = std::env::var_os("OCRX_PDFIUM_LIB_DIR") {
         return PathBuf::from(dir);
     }
@@ -225,8 +225,12 @@ fn apply_ratio(rgb8: Vec<u8>, width: u32, height: u32, num: u32, den: u32) -> (V
     let scaled_width = ((u64::from(width) * u64::from(num)) / u64::from(den)).max(1) as u32;
     let scaled_height = ((u64::from(height) * u64::from(num)) / u64::from(den)).max(1) as u32;
     let img = image::RgbImage::from_raw(width, height, rgb8).expect("rgb buffer");
-    let scaled =
-        image::imageops::resize(&img, scaled_width, scaled_height, image::imageops::FilterType::Triangle);
+    let scaled = image::imageops::resize(
+        &img,
+        scaled_width,
+        scaled_height,
+        image::imageops::FilterType::Triangle,
+    );
     let (mw, mh, budget_scaled) = fit_pixel_budget(scaled.width(), scaled.height(), PIXEL_BUDGET);
     let final_img = if budget_scaled {
         image::imageops::resize(&scaled, mw, mh, image::imageops::FilterType::Triangle)
@@ -306,7 +310,10 @@ fn select_pages(manifest: &serde_json::Value, filter: Option<&str>) -> Vec<PageI
             .collect();
         pages.push(PageInput {
             page_id,
-            key_stem: p["official_image_key_stem"].as_str().expect("stem").to_owned(),
+            key_stem: p["official_image_key_stem"]
+                .as_str()
+                .expect("stem")
+                .to_owned(),
             pdf: repo_root()
                 .join("benchmarks/omnidocbench")
                 .join(p["source_pdf"].as_str().expect("pdf")),
@@ -342,7 +349,11 @@ fn escape_probe_run() {
             .map(|s| s.trim().to_owned())
             .map(|m| {
                 let (a, p) = m.split_once(':').expect("CONFIG as ARM:param_id");
-                (a.to_owned(), p.to_owned(), Some(resolve_config(&manifest, a, p)))
+                (
+                    a.to_owned(),
+                    p.to_owned(),
+                    Some(resolve_config(&manifest, a, p)),
+                )
             })
             .collect()
     };
@@ -363,198 +374,228 @@ fn escape_probe_run() {
     );
     let out_dir = std::env::var_os("OCRX_ESCAPE_OUT_DIR")
         .map(PathBuf::from)
-        .unwrap_or_else(|| root.join("docs/develop/spike-assets").join(format!("escape-run-{run_id}")));
+        .unwrap_or_else(|| {
+            root.join("docs/develop/spike-assets")
+                .join(format!("escape-run-{run_id}"))
+        });
     std::fs::create_dir_all(out_dir.join("raw")).expect("out dir");
     let sink = out_dir.join(format!("escape-scan-{run_id}.jsonl"));
 
     let mut runtime = load_runtime(gpu);
-    let renderer = PdfiumRenderer::new(std::fs::canonicalize(pdfium_dir(&root)).expect("pdfium dir"));
+    let renderer =
+        PdfiumRenderer::new(std::fs::canonicalize(pdfium_dir(&root)).expect("pdfium dir"));
     let pages = select_pages(&manifest, page_filter.as_deref());
     let base_prompt_sha = ocrx_core::sha256(BASE_PROMPT.as_bytes());
 
     for (arm, param, config) in &resolved {
-      let config = config.clone();
-      let render_dpi = match &config {
-        Some(SpikeConfig::Dpi(d)) => *d,
-        _ => 300,
-      };
+        let config = config.clone();
+        let render_dpi = match &config {
+            Some(SpikeConfig::Dpi(d)) => *d,
+            _ => 300,
+        };
 
-      let attempts: Vec<(u32, Option<SpikeConfig>)> = if is_baseline {
-        vec![
-          (1, None),
-          (2, Some(SpikeConfig::Sampling(LADDER_SAMPLING.0, LADDER_SAMPLING.1))),
-          (3, None),
-          (4, None),
-        ]
-      } else {
-        vec![(1, config.clone())]
-      };
+        let attempts: Vec<(u32, Option<SpikeConfig>)> = if is_baseline {
+            vec![
+                (1, None),
+                (
+                    2,
+                    Some(SpikeConfig::Sampling(LADDER_SAMPLING.0, LADDER_SAMPLING.1)),
+                ),
+                (3, None),
+                (4, None),
+            ]
+        } else {
+            vec![(1, config.clone())]
+        };
 
-      for page in &pages {
-        let input_sha256 = ocrx_core::sha256_file(&page.pdf).expect("pdf readable");
+        for page in &pages {
+            let input_sha256 = ocrx_core::sha256_file(&page.pdf).expect("pdf readable");
 
-        for (attempt_no, attempt_config) in
-            attempts.iter().map(|(n, c)| (*n, c.clone()))
-        {
-            let (mut width, mut height, rgb8_rendered) = {
-                let (image, _meta_a, _meta_b) = renderer
-                    .render_page_rgb8_with_audit(
-                        &page.pdf,
-                        0,
-                        RenderOptions { dpi: render_dpi, ..Default::default() },
-                    )
-                    .expect("render");
-                let (w, h) = (image.width(), image.height());
-                (w, h, image.into_raw())
-            };
-            let mut rgb8 = rgb8_rendered;
-            let mut perturbed_ratio = None;
+            for (attempt_no, attempt_config) in attempts.iter().map(|(n, c)| (*n, c.clone())) {
+                let (mut width, mut height, rgb8_rendered) = {
+                    let (image, _meta_a, _meta_b) = renderer
+                        .render_page_rgb8_with_audit(
+                            &page.pdf,
+                            0,
+                            RenderOptions {
+                                dpi: render_dpi,
+                                ..Default::default()
+                            },
+                        )
+                        .expect("render");
+                    let (w, h) = (image.width(), image.height());
+                    (w, h, image.into_raw())
+                };
+                let mut rgb8 = rgb8_rendered;
+                let mut perturbed_ratio = None;
 
-            let band_split = is_baseline && attempt_no == 4;
-            if let (Some(SpikeConfig::Ratio(num, den)), false) = (&config, band_split) {
-                let (r, w, h) = apply_ratio(std::mem::take(&mut rgb8), width, height, *num, *den);
-                rgb8 = r;
-                width = w;
-                height = h;
-                perturbed_ratio = Some(format!("{num}/{den}"));
-            }
-            let grid_override =
-                if is_baseline && (attempt_no == 3 || attempt_no == 4) { Some(BASE_GRID) } else { None };
-            let sampling = match (&attempt_config, is_baseline, attempt_no) {
-                (Some(SpikeConfig::Sampling(p, w)), _, _) => Some((*p, *w)),
-                (Some(SpikeConfig::ComboSamplingRatio(p, w, _, _)), _, _)
-                | (Some(SpikeConfig::ComboSamplingDpi(p, w, _)), _, _) => Some((*p, *w)),
-                (None, true, 2) => Some(LADDER_SAMPLING),
-                _ => None,
-            };
-            let suffix = match &attempt_config {
-                Some(SpikeConfig::Suffix(s)) => Some(s.as_str()),
-                _ => None,
-            };
-            let final_prompt = final_prompt(suffix);
+                let band_split = is_baseline && attempt_no == 4;
+                if let (Some(SpikeConfig::Ratio(num, den)), false) = (&config, band_split) {
+                    let (r, w, h) =
+                        apply_ratio(std::mem::take(&mut rgb8), width, height, *num, *den);
+                    rgb8 = r;
+                    width = w;
+                    height = h;
+                    perturbed_ratio = Some(format!("{num}/{den}"));
+                }
+                let grid_override = if is_baseline && (attempt_no == 3 || attempt_no == 4) {
+                    Some(BASE_GRID)
+                } else {
+                    None
+                };
+                let sampling = match (&attempt_config, is_baseline, attempt_no) {
+                    (Some(SpikeConfig::Sampling(p, w)), _, _) => Some((*p, *w)),
+                    (
+                        Some(SpikeConfig::ComboSamplingRatio(p, w, ..))
+                        | Some(SpikeConfig::ComboSamplingDpi(p, w, ..)),
+                        _,
+                        _,
+                    ) => Some((*p, *w)),
+                    (None, true, 2) => Some(LADDER_SAMPLING),
+                    _ => None,
+                };
+                let suffix = match &attempt_config {
+                    Some(SpikeConfig::Suffix(s)) => Some(s.as_str()),
+                    _ => None,
+                };
+                let final_prompt = final_prompt(suffix);
 
-            let started = Instant::now();
-            let (termination, nonempty, has_table, raw_text, band_count) = if band_split {
-                // rung3 replay: detect bands (fallback = single full-width
-                // band), decode each band greedy on the retry grid, merge.
-                let bands = detect_column_bands(width, height, &rgb8)
-                    .unwrap_or_else(|| vec![(0, width)]);
-                let mut merged = String::new();
-                let mut any_loop = false;
-                let mut all_eos = true;
-                for (x0, x1) in &bands {
-                    let bw = (*x1 - *x0) as usize;
-                    let mut band_rgb = Vec::with_capacity(bw * height as usize * 3);
-                    for row in 0..height as usize {
-                        let start = row * width as usize * 3 + *x0 as usize * 3;
-                        band_rgb.extend_from_slice(&rgb8[start..start + bw * 3]);
+                let started = Instant::now();
+                let (termination, nonempty, has_table, raw_text, band_count) = if band_split {
+                    // rung3 replay: detect bands (fallback = single full-width
+                    // band), decode each band greedy on the retry grid, merge.
+                    let bands = detect_column_bands(width, height, &rgb8)
+                        .unwrap_or_else(|| vec![(0, width)]);
+                    let mut merged = String::new();
+                    let mut any_loop = false;
+                    let mut all_eos = true;
+                    for (x0, x1) in &bands {
+                        let bw = (*x1 - *x0) as usize;
+                        let mut band_rgb = Vec::with_capacity(bw * height as usize * 3);
+                        for row in 0..height as usize {
+                            let start = row * width as usize * 3 + *x0 as usize * 3;
+                            band_rgb.extend_from_slice(&rgb8[start..start + bw * 3]);
+                        }
+                        let mut request = InferenceRequest::new(
+                            1,
+                            *x1 - *x0,
+                            height,
+                            band_rgb,
+                            MAX_OUTPUT_TOKENS,
+                        )
+                        .expect("band request");
+                        if let Some(tokens) = grid_override {
+                            request = request.with_image_tokens_override(tokens);
+                        }
+                        let response = runtime
+                            .generate_with_progress(
+                                request,
+                                &ocrx_core::CancellationToken::new(),
+                                &mut |_| {},
+                            )
+                            .expect("band generate");
+                        merged.push_str(&response.raw_output);
+                        if response.finish_reason == "repetition_loop" {
+                            any_loop = true;
+                        }
+                        if response.finish_reason != "eos" {
+                            all_eos = false;
+                        }
                     }
+                    let termination = if any_loop {
+                        "repetition_loop".to_owned()
+                    } else if all_eos {
+                        "eos".to_owned()
+                    } else {
+                        "max_tokens".to_owned()
+                    };
+                    let nonempty = !merged.trim().is_empty();
+                    let has_table = merged.contains("<table");
+                    (termination, nonempty, has_table, merged, Some(bands.len()))
+                } else {
                     let mut request =
-                        InferenceRequest::new(1, *x1 - *x0, height, band_rgb, MAX_OUTPUT_TOKENS)
-                            .expect("band request");
+                        InferenceRequest::new(1, width, height, rgb8.clone(), MAX_OUTPUT_TOKENS)
+                            .expect("request");
+                    if let Some((p, w)) = sampling {
+                        request = request
+                            .with_retry_sampling(RetrySampling::new(p, w).expect("sampling"));
+                    }
                     if let Some(tokens) = grid_override {
                         request = request.with_image_tokens_override(tokens);
                     }
+                    if let Some(s) = suffix {
+                        request = request.with_prompt_suffix(s.to_owned());
+                    }
                     let response = runtime
-                        .generate_with_progress(request, &ocrx_core::CancellationToken::new(), &mut |_| {})
-                        .expect("band generate");
-                    merged.push_str(&response.raw_output);
-                    if response.finish_reason == "repetition_loop" {
-                        any_loop = true;
-                    }
-                    if response.finish_reason != "eos" {
-                        all_eos = false;
-                    }
-                }
-                let termination = if any_loop {
-                    "repetition_loop".to_owned()
-                } else if all_eos {
-                    "eos".to_owned()
-                } else {
-                    "max_tokens".to_owned()
+                        .generate_with_progress(
+                            request,
+                            &ocrx_core::CancellationToken::new(),
+                            &mut |_| {},
+                        )
+                        .expect("generate");
+                    (
+                        response.finish_reason.clone(),
+                        !response.raw_output.trim().is_empty(),
+                        response.raw_output.contains("<table"),
+                        response.raw_output.clone(),
+                        None,
+                    )
                 };
-                let nonempty = !merged.trim().is_empty();
-                let has_table = merged.contains("<table");
-                (termination, nonempty, has_table, merged, Some(bands.len()))
-            } else {
-                let mut request =
-                    InferenceRequest::new(1, width, height, rgb8.clone(), MAX_OUTPUT_TOKENS)
-                        .expect("request");
-                if let Some((p, w)) = sampling {
-                    request =
-                        request.with_retry_sampling(RetrySampling::new(p, w).expect("sampling"));
-                }
-                if let Some(tokens) = grid_override {
-                    request = request.with_image_tokens_override(tokens);
-                }
-                if let Some(s) = suffix {
-                    request = request.with_prompt_suffix(s.to_owned());
-                }
-                let response = runtime
-                    .generate_with_progress(request, &ocrx_core::CancellationToken::new(), &mut |_| {})
-                    .expect("generate");
-                (
-                    response.finish_reason.clone(),
-                    !response.raw_output.trim().is_empty(),
-                    response.raw_output.contains("<table"),
-                    response.raw_output.clone(),
-                    None,
-                )
-            };
-            let wall_ms = started.elapsed().as_millis();
-            let (escape, degenerated) = classify(nonempty, &termination, has_table);
+                let wall_ms = started.elapsed().as_millis();
+                let (escape, degenerated) = classify(nonempty, &termination, has_table);
 
-            let raw_file = format!("{arm}_{param}_{}_a{attempt_no}.txt", page.page_id);
-            std::fs::write(out_dir.join("raw").join(&raw_file), &raw_text).expect("raw write");
+                let raw_file = format!("{arm}_{param}_{}_a{attempt_no}.txt", page.page_id);
+                std::fs::write(out_dir.join("raw").join(&raw_file), &raw_text).expect("raw write");
 
-            let record = EscapeRecord {
-                schema_version: 1,
-                run_id: run_id.clone(),
-                replicate,
-                candidate_arm: arm.clone(),
-                param_id: param.clone(),
-                page_id: page.page_id.clone(),
-                official_image_key_stem: page.key_stem.clone(),
-                attempt: attempt_no,
-                input_sha256: input_sha256.clone(),
-                rgb8_len: rgb8.len(),
-                rgb8_sha256: ocrx_core::sha256(&rgb8),
-                render_audit: format!(
-                    "dpi={render_dpi};rendered={width}x{height};budget_fit={PIXEL_BUDGET};bands={band_count:?}"
-                ),
-                dpi: render_dpi,
-                perturbed_ratio,
-                image_tokens_override: grid_override,
-                retry_sampling: sampling,
-                thinking_effective: false,
-                base_prompt_sha256: base_prompt_sha.clone(),
-                final_prompt_sha256: ocrx_core::sha256(final_prompt.as_bytes()),
-                prompt_sha256: ocrx_core::sha256(final_prompt.as_bytes()),
-                termination: termination.clone(),
-                degenerated,
-                raw_ref: format!("raw/{raw_file}"),
-                wall_time_ms: wall_ms,
-                escape,
-                nonempty,
-                has_table,
-                per_key_teds: serde_json::Value::Null,
-                status: "run",
-            };
-            use std::io::Write as _;
-            let mut file = std::fs::OpenOptions::new()
-                .create(true)
-                .append(true)
-                .open(&sink)
-                .expect("escape sink");
-            writeln!(file, "{}", serde_json::to_string(&record).unwrap()).expect("record write");
-            println!(
-                "ESCAPE arm={arm} param={param} page={} attempt={attempt_no} bands={band_count:?} \
+                let record = EscapeRecord {
+                    schema_version: 1,
+                    run_id: run_id.clone(),
+                    replicate,
+                    candidate_arm: arm.clone(),
+                    param_id: param.clone(),
+                    page_id: page.page_id.clone(),
+                    official_image_key_stem: page.key_stem.clone(),
+                    attempt: attempt_no,
+                    input_sha256: input_sha256.clone(),
+                    rgb8_len: rgb8.len(),
+                    rgb8_sha256: ocrx_core::sha256(&rgb8),
+                    render_audit: format!(
+                        "dpi={render_dpi};rendered={width}x{height};budget_fit={PIXEL_BUDGET};bands={band_count:?}"
+                    ),
+                    dpi: render_dpi,
+                    perturbed_ratio,
+                    image_tokens_override: grid_override,
+                    retry_sampling: sampling,
+                    thinking_effective: false,
+                    base_prompt_sha256: base_prompt_sha.clone(),
+                    final_prompt_sha256: ocrx_core::sha256(final_prompt.as_bytes()),
+                    prompt_sha256: ocrx_core::sha256(final_prompt.as_bytes()),
+                    termination: termination.clone(),
+                    degenerated,
+                    raw_ref: format!("raw/{raw_file}"),
+                    wall_time_ms: wall_ms,
+                    escape,
+                    nonempty,
+                    has_table,
+                    per_key_teds: serde_json::Value::Null,
+                    status: "run",
+                };
+                use std::io::Write as _;
+                let mut file = std::fs::OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open(&sink)
+                    .expect("escape sink");
+                writeln!(file, "{}", serde_json::to_string(&record).unwrap())
+                    .expect("record write");
+                println!(
+                    "ESCAPE arm={arm} param={param} page={} attempt={attempt_no} bands={band_count:?} \
                  finish={termination} raw_len={} escape={escape} wall_ms={wall_ms}",
-                page.page_id,
-                raw_text.len(),
-            );
+                    page.page_id,
+                    raw_text.len(),
+                );
+            }
         }
-      }
     }
     println!("DONE sink={}", sink.display());
 }
@@ -567,7 +608,10 @@ fn escape_probe_run() {
 fn prompt_construction_rule_is_base_newline_suffix() {
     assert_eq!(final_prompt(None), BASE_PROMPT);
     assert_eq!(final_prompt(Some("x")), format!("{BASE_PROMPT}\nx"));
-    assert_eq!(ocrx_core::sha256(final_prompt(Some("x")).as_bytes()).len(), 64);
+    assert_eq!(
+        ocrx_core::sha256(final_prompt(Some("x")).as_bytes()).len(),
+        64
+    );
 }
 
 #[test]

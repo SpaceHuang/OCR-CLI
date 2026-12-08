@@ -226,6 +226,21 @@ impl PageRenderer for FakeRenderer {
         image.generation = u64::from(page);
         Ok(image)
     }
+
+    fn render_perturbed(
+        &mut self,
+        page: u32,
+        numerator: u32,
+        _denominator: u32,
+    ) -> std::io::Result<RenderedPage> {
+        self.renders.borrow_mut().push(page);
+        // Observable marker for ladder-order tests: the perturbed variant
+        // comes back with a distinct width (plain renders are 1x1).
+        let width = numerator * 2;
+        let mut image = RenderedPage::new(width, 1, vec![200; width as usize * 3])?;
+        image.generation = u64::from(page);
+        Ok(image)
+    }
 }
 
 fn compatibility() -> ScanCompatibility {
@@ -1718,10 +1733,14 @@ fn ovisocr3_ladder_runs_the_sampling_rung_first() {
     assert_eq!(records[1]["attempt"], 2);
     assert_eq!(records[1]["retry_sampling"], serde_json::json!([1200, 64]));
     assert_eq!(records[1]["image_tokens_override"], serde_json::Value::Null);
-    // Attempt 3 = 2048-grid rung.
+    // Attempt 3 = 1:2 perturbed-ratio rung (o3-degeneration-escape spike:
+    // replaces the no-op 2048-grid rung; the fake renderer marks the
+    // perturbed render with a distinct width).
     assert_eq!(records[2]["attempt"], 3);
-    assert_eq!(records[2]["image_tokens_override"], 2048);
+    assert_eq!(records[2]["image_tokens_override"], serde_json::Value::Null);
     assert_eq!(records[2]["retry_sampling"], serde_json::Value::Null);
+    assert_eq!(records[2]["width"], 2);
+    assert_eq!(records[1]["width"], 1);
     let _ = std::fs::remove_dir_all(root);
 }
 

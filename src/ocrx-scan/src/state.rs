@@ -104,12 +104,18 @@ pub const DEGENERATION_RETRY_LADDER: &[DegenerationRetryStep] = &[
 /// Frozen attempts range written to checkpoints: 1 + ladder length (Q1.4a).
 pub const ATTEMPTS_MAX: u32 = 1 + DEGENERATION_RETRY_LADDER.len() as u32;
 
-/// The OvisOCR3 ladder order (plan option-a mitigation, 2026-11-15): the
-/// sampling rung leads because OvisOCR3's known failure mode —
-/// deterministic blank greedy output on dense pages — is recovered by the
-/// repeat-penalty chain, while the 2048-grid rung is a no-op there (the
-/// per-model base budget is already 2048; E1 evidence: re-render bytes are
-/// identical and only the sampling change recovers).
+/// The OvisOCR3 ladder order (plan option-a mitigation, 2026-11-15; rung-2
+/// swapped per the o3-degeneration-escape spike, 2026-12-05): the sampling
+/// rung leads because OvisOCR3's known failure mode — deterministic blank
+/// greedy output on dense pages — is recovered by the repeat-penalty chain,
+/// while the former 2048-grid rung was a no-op there (the per-model base
+/// budget is already 2048; E1 evidence: re-render bytes are identical and
+/// only the sampling change recovers). The spike's frozen matrix
+/// (`docs/develop/spike-assets/o3-escape-spike-s2-1-record.json`) showed the
+/// half-size ratio resample escapes the pages the sampling rung cannot
+/// (upsampled low-res sources: textbook/newspaper/financial-disclosure
+/// classes), so the no-op grid rung is replaced by the 1:2 perturbed-ratio
+/// rung — same 3-rung ladder, same effective attempts cap (1 + 3 = 4).
 pub const OVISOCR3_DEGENERATION_RETRY_LADDER: &[DegenerationRetryStep] = &[
     DegenerationRetryStep {
         perturbed: None,
@@ -121,13 +127,7 @@ pub const OVISOCR3_DEGENERATION_RETRY_LADDER: &[DegenerationRetryStep] = &[
         column_split: false,
         render_budget: None,
     },
-    DegenerationRetryStep {
-        perturbed: None,
-        image_tokens: Some(2048),
-        sampling: None,
-        column_split: false,
-        render_budget: None,
-    },
+    DegenerationRetryStep::perturbed(1, 2),
     DegenerationRetryStep {
         perturbed: None,
         image_tokens: None,
@@ -186,7 +186,7 @@ mod ovisocr3_ladder_tests {
                 penalty_window: 64,
             })
         );
-        assert_eq!(ovisocr3[1].image_tokens, Some(2048));
+        assert_eq!(ovisocr3[1].perturbed, Some((1, 2)));
         assert!(ovisocr3[2].column_split);
         // The ovisocr3 option-a ladder keeps its own 3-rung composition;
         // ovisocr2 carries the adjudicated M2 rung (4 rungs).

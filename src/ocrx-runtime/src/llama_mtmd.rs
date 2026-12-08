@@ -1658,7 +1658,6 @@ mod tests {
             max_output_tokens,
             image_tokens_override: None,
             retry_sampling: None,
-            prompt_suffix: None,
         }
     }
 
