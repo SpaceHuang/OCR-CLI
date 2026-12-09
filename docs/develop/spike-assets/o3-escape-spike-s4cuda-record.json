@@ -48,7 +48,7 @@
   "improved_flag": 1,
   "regressed_flag": 0,
   "md_diff_nondegenerated": 7,
-  "note": "the 7 md-diff boundary pages + the CDM giveback are the CUDA-side cost signature; per-page adjudication deferred — the configuration does not ship"
+  "note": "the 7 md-diff boundary pages are the CUDA-side boundary-drift signature (the corrected comparison shows ZERO CDM giveback — the earlier CDM-giveback claim was the v1 mis-baselining artifact); per-page content-direction adjudication is on the enablement checklist — the configuration does not ship"
  },
  "canonical": true,
  "supersedes": "v1 mis-baselined the comparison: it used the VULKAN baseline (o3-vulkan-tr 90.8698) against CUDA output. The correct same-backend baseline is o3-cuda-tr 90.1025 (main @ 51079499, cuda, no sidecar).",
