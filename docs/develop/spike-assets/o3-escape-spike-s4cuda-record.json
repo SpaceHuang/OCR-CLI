@@ -1,5 +1,5 @@
 {
- "schema_version": 2,
+ "schema_version": 3,
  "artifact": "o3-escape-spike-s4cuda-record",
  "date": "2026-12-09",
  "purpose": "CUDA full-corpus measurement of the UNGATED rung swap — the evidence behind the backend-restricted enablement (BLOCK-4 fix option b)",
@@ -10,16 +10,16 @@
   "cdm": 0.9678,
   "teds": 0.8223,
   "baseline_o3_cuda_tr": {
-   "overall": 90.8698,
-   "text": 0.9344,
-   "cdm": 0.9772,
-   "teds": 0.8145
+   "overall": 90.1025,
+   "text": 0.9319,
+   "cdm": 0.9678,
+   "teds": 0.8034
   },
   "delta": {
-   "overall": "-0.1469",
-   "text": "-0.0028",
-   "cdm": "-0.0094",
-   "teds": "+0.0078"
+   "overall": "+0.6204",
+   "text": "-0.0003",
+   "cdm": "0.0000",
+   "teds": "+0.0189 (+1.89pt)"
   },
   "corrected_baseline_o3_cuda_tr": {
    "overall": 90.1025,
@@ -52,8 +52,35 @@
  },
  "canonical": true,
  "supersedes": "v1 mis-baselined the comparison: it used the VULKAN baseline (o3-vulkan-tr 90.8698) against CUDA output. The correct same-backend baseline is o3-cuda-tr 90.1025 (main @ 51079499, cuda, no sidecar).",
- "follow_up": "CUDA enablement evaluation: run the S3 gate set on CUDA (G0' replicate-2 stability, G1 crop semantics, G4 cost) plus content-direction adjudication of the 7 corpus md-diff pages under the amended gate; if they pass, flip the CUDA face to the ratio rung (one-line selection change in ladder_for_adapter_on_device). Expected value from this measurement: ~+0.62 Overall on the NVIDIA default face.",
+ "follow_up": {
+  "cuda_enablement_gate_set": {
+   "G0'_stability": "pending — replicate-2 quality-stability double-run on CUDA",
+   "G1_committed": "pending — degenerate_tail_crop committed-semantics classification on CUDA raws",
+   "G2_ten_key": "official full-corpus metrics on CUDA already in hand (this record: TEDS +1.89pt, CDM 0.00, zero giveback); assemble the ten-key per-key ledger from reports/o3-escape-s4cuda_*",
+   "G3_byte_gate": "DONE — gold30 30/30 and corpus 213/213 byte-identical vs o3-cuda-tr with the gated binary (blk4 ledger, cuda_face_verification_gated_binary)",
+   "G4_cost": "pending — paired wall ratios on CUDA (needs CUDA attempt walls from a candidate run)"
+  },
+  "flip": "if the pending gates pass, flip ladder_for_adapter_on_device's cuda branch to OVISOCR3_DEGENERATION_RETRY_LADDER (one-line change); expected value ~+0.62 Overall on the NVIDIA default face"
+ },
  "incidents": [
   "v1 mis-baselining (self-error): compared CUDA output against the VULKAN baseline 90.8698 instead of the CUDA baseline 90.1025 — the two baselines differ ~0.77 Overall from backend numerics; caught by re-review 2026-12-09 re-review-2"
- ]
+ ],
+ "errata": {
+  "v1_misbaseline": {
+   "invalid_baseline": {
+    "overall": 90.8698,
+    "text": 0.9344,
+    "cdm": 0.9772,
+    "teds": 0.8145,
+    "actual_identity": "o3-vulkan-tr (WRONG backend)"
+   },
+   "invalid_delta": {
+    "overall": "-0.1469",
+    "cdm": "-0.0094"
+   },
+   "invalid_corpus_note": "claimed a CDM giveback as the CUDA-side cost signature",
+   "cause": "compared CUDA output against the vulkan baseline; backend numerics differ ~0.77 Overall",
+   "caught_by": "re-review-3 2026-12-10"
+  }
+ }
 }
