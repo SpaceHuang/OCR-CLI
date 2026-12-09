@@ -40,6 +40,19 @@ const DISK_MANIFEST_JSON: &str = include_str!(concat!(
     "b73668227b14316a38f8b345d6b474e4f1f0b84d/layout-paddlex.json"
 ));
 
+/// Registered ONNX layout model id (route B — first-party
+/// PaddlePaddle/PP-DocLayoutV4_onnx, the PP-DocLayoutV4 official export).
+pub const ONNX_LAYOUT_MODEL_ID: &str = "pp-doclayout-v4-onnx";
+
+/// Frozen source revision of the PP-DocLayoutV4_onnx repo.
+pub const ONNX_LAYOUT_REVISION: &str = "70eac53301e3c064b848e7c9ec89b30a6f8d65ff";
+
+/// The bundled route-B disk manifest.
+const ONNX_DISK_MANIFEST_JSON: &str = include_str!(concat!(
+    "../../../assets/manifests/pp-doclayout-v4-onnx/",
+    "70eac53301e3c064b848e7c9ec89b30a6f8d65ff/layout-onnx.json"
+));
+
 /// Disk manifest fields (ovisocr2 style — see `assets/manifests/`).
 #[derive(Debug, Deserialize)]
 struct LayoutDiskManifest {
@@ -67,8 +80,10 @@ struct LayoutDiskAsset {
 }
 
 /// Preprocessing/runtime parameters (manifest-provided; never hardcoded at
-/// call sites). `route` = the R1-adjudicated runtime route (A = paddle
-/// sidecar; route B was eliminated per the preregistered criteria).
+/// call sites). `route` = the runtime route: "A" = paddle sidecar (the
+/// R1-adjudicated V2 chain); "B" = in-Rust ort on a pinned ONNX asset
+/// (reinstated for the first-party PP-DocLayoutV4_onnx line — the zero-
+/// Python layout path).
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct LayoutRuntime {
     pub target_size: u32,
@@ -183,9 +198,9 @@ impl LayoutModelManifest {
                 "runtime class_table must be positive".into(),
             ));
         }
-        if self.runtime.route != "A" {
+        if self.runtime.route != "A" && self.runtime.route != "B" {
             return Err(InferenceError::InvalidManifest(format!(
-                "layout route {:?} is not the R1-adjudicated route A",
+                "layout route {:?} is neither the R1-adjudicated route A (paddle sidecar) nor route B (in-Rust ort)",
                 self.runtime.route
             )));
         }
@@ -248,6 +263,90 @@ pub fn paddlex_layout_manifest(
     if disk.source.revision != PADDLE_LAYOUT_REVISION {
         return Err(InferenceError::InvalidManifest(
             "bundled layout manifest revision drift".into(),
+        ));
+    }
+    let model = ModelId::new(&disk.model)
+        .map_err(|_| InferenceError::InvalidManifest("layout model id is invalid".into()))?;
+    let base = format!(
+        "{}/resolve/{}",
+        disk.source.source_url.trim_end_matches('/'),
+        disk.source.revision
+    );
+    let assets = disk
+        .assets
+        .iter()
+        .map(|asset| {
+            let role = AssetRole::new(&asset.role)
+                .map_err(|_| InferenceError::InvalidManifest(format!("bad role {asset:?}")))?;
+            Ok(AssetDescriptor {
+                role,
+                required: true,
+                scope: AssetScope::Revision,
+                relative_path: asset.file.clone(),
+                sha256: asset.sha256.to_ascii_lowercase(),
+                byte_len: asset.size_bytes,
+                source: AssetSource::Https(format!("{base}/{}", asset.file)),
+            })
+        })
+        .collect::<Result<Vec<_>, InferenceError>>()?;
+    let manifest = LayoutModelManifest {
+        schema_version: disk.schema_version,
+        model,
+        source_revision: disk.source.revision,
+        assets,
+        runtime: disk.runtime,
+        license_id: disk.source.license,
+        provenance: AssetProvenance {
+            provider: "hf-mirror".to_owned(),
+            url: disk.source.source_url,
+        },
+    };
+    manifest.validate()?;
+    Ok(manifest)
+}
+
+/// Route-B registry resolution: `pp-doclayout-v4-onnx` + frozen revision →
+/// the parsed, validated ONNX runtime manifest. Isomorphic to the route-A
+/// resolver (the disk manifest is the parse source); the single `layout-onnx`
+/// asset is the first-party PaddlePaddle ONNX export, executed in-Rust by
+/// `ocrx-layout` (zero Python).
+///
+/// # Errors
+///
+/// [`InferenceError::UnsupportedModel`] for an unregistered id,
+/// [`InferenceError::UnsupportedProfile`] for a foreign revision, and
+/// [`InferenceError::InvalidManifest`] when the bundled manifest fails
+/// validation.
+pub fn onnx_layout_manifest(
+    id: &str,
+    revision: Option<&str>,
+) -> Result<LayoutModelManifest, InferenceError> {
+    if id != ONNX_LAYOUT_MODEL_ID {
+        return Err(InferenceError::UnsupportedModel(id.to_owned()));
+    }
+    if let Some(revision) = revision {
+        if revision != ONNX_LAYOUT_REVISION {
+            return Err(InferenceError::UnsupportedProfile(format!(
+                "layout revision {revision} is not the frozen {ONNX_LAYOUT_REVISION}"
+            )));
+        }
+    }
+    let disk: LayoutDiskManifest = serde_json::from_str(ONNX_DISK_MANIFEST_JSON).map_err(|error| {
+        InferenceError::InvalidManifest(format!("bundled layout manifest is malformed: {error}"))
+    })?;
+    if disk.schema_version != 1 || disk.model != ONNX_LAYOUT_MODEL_ID {
+        return Err(InferenceError::InvalidManifest(
+            "bundled layout manifest identity mismatch".into(),
+        ));
+    }
+    if disk.source.revision != ONNX_LAYOUT_REVISION {
+        return Err(InferenceError::InvalidManifest(
+            "bundled layout manifest revision drift".into(),
+        ));
+    }
+    if disk.runtime.route != "B" {
+        return Err(InferenceError::InvalidManifest(
+            "the ONNX layout chain is route-B only".into(),
         ));
     }
     let model = ModelId::new(&disk.model)
@@ -566,9 +665,15 @@ mod tests {
     }
 
     #[test]
-    fn validation_rejects_non_route_a_and_bad_bounds() {
+    fn validation_rejects_unknown_route_and_bad_bounds() {
         let mut manifest = manifest();
+        // Route A stays valid; route B is the reinstated in-Rust ONNX line;
+        // anything else is rejected.
+        manifest.runtime.route = "A".to_owned();
+        assert!(manifest.validate().is_ok());
         manifest.runtime.route = "B".to_owned();
+        assert!(manifest.validate().is_ok());
+        manifest.runtime.route = "C".to_owned();
         assert!(manifest.validate().is_err());
         manifest.runtime.route = "A".to_owned();
         manifest.runtime.conf = 1.5;
@@ -576,5 +681,41 @@ mod tests {
         manifest.runtime.conf = 0.25;
         manifest.assets[0].sha256 = "zz".to_owned();
         assert!(manifest.validate().is_err());
+    }
+
+    #[test]
+    fn onnx_layout_manifest_resolves_the_frozen_v4_export() {
+        let manifest = onnx_layout_manifest(ONNX_LAYOUT_MODEL_ID, None).unwrap();
+        assert_eq!(manifest.validate(), Ok(()));
+        assert_eq!(manifest.model.as_str(), "pp-doclayout-v4-onnx");
+        assert_eq!(manifest.source_revision, ONNX_LAYOUT_REVISION);
+        assert_eq!(manifest.runtime.route, "B");
+        assert_eq!(manifest.runtime.target_size, 800);
+        assert!((manifest.runtime.conf - 0.5).abs() < 1e-6);
+        assert_eq!(manifest.runtime.class_table, 21);
+        assert_eq!(manifest.assets.len(), 1);
+        let onnx = manifest
+            .asset(&AssetRole::new("layout-onnx").unwrap())
+            .unwrap();
+        assert_eq!(onnx.relative_path, "layout.onnx");
+        assert_eq!(
+            onnx.sha256,
+            "88729081d05408c7435a0c8766dc62f03d655767cca220bae00742e7a0cdf49a"
+        );
+        assert_eq!(onnx.byte_len, 136_864_450);
+        assert!(
+            onnx.source
+                .as_https_url()
+                .is_some_and(|url| url.ends_with("/layout.onnx"))
+        );
+        // Foreign ids and revisions are structurally rejected.
+        assert!(matches!(
+            onnx_layout_manifest("pp-doclayout-v2", None),
+            Err(InferenceError::UnsupportedModel(_))
+        ));
+        assert!(matches!(
+            onnx_layout_manifest(ONNX_LAYOUT_MODEL_ID, Some("deadbeef")),
+            Err(InferenceError::UnsupportedProfile(_))
+        ));
     }
 }
