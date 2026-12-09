@@ -9,6 +9,7 @@
 //! no reasoning channel; outputs terminate directly at `</s>`).
 
 pub mod adapter;
+pub mod html;
 
 pub const ADAPTER_ID: &str = "paddleocr-vl";
 pub const MAX_OUTPUT_TOKENS: u32 = 16_384;
