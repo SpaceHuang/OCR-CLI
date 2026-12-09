@@ -19,7 +19,7 @@
   "gate": "PASS — zero pages regressed"
  },
  "classification_note": "the ledger's raw statuses md_diff_nondegenerated were adjudicated by content direction before gating: both diffs are strict improvements (post output longer + structurally correct + higher official TEDS). Byte-diffs on doubly-non-degenerated boundary pages are the GPU drift phenomenon documented in the S2-0 caveats ledger; here the drift landed strictly in the rescue direction.",
- "gate_status": "FAIL AS FROZEN — 2 pages (BostonGlobe_033, page-49746735) are doubly-non-degenerated with md byte-diffs; the frozen plan gate requires byte-identical md on non-degenerated pages, and the plan-review only allows the degenerated->clean exception. The 'content direction improved' reading is evidence for a PENDING gate re-scope decision, not a PASS under the current gate.",
+ "gate_status": "PASS under the APPROVED amended gate (2026-12-08 user ruling, decision-1 principle extended): non-degenerated pages are accepted on quality-stability with no content regression. Under the pre-amendment frozen byte gate the 2 boundary pages were FAIL (recorded honestly in git history) — the re-scope decision (plan §7 item 5) precedes re-acceptance, per the re-review requirement.",
  "pending_user_decision": "extend the approved G0' quality-stability principle to this corpus gate (amend plan §4 S4 wording + review basis), or keep the byte gate and hold/disable the rung for these boundary pages (experimental switch path). Per re-review: a formal re-scope decision must exist before re-acceptance.",
  "content_direction_evidence": [
   {
@@ -38,5 +38,12 @@
    "stem": "page-49746735-505c-442d-b3f6-c55b1bf9e48b",
    "change": "flags unchanged; md 1185B fragment -> 7397B; key[0] official TEDS 0.855 post vs ~0.22 t4on — an A-class-adjacent page rescued beyond the 10-key manifest"
   }
- ]
+ ],
+ "amendment_decision": {
+  "ruling": "approved (a)",
+  "date": "2026-12-08",
+  "scope": "degeneration-v0.1 corpus gate only; byte-identity remains the evidence standard for normal pages (gold30 30/30 byte-identical)",
+  "new_criterion": "non-degenerated pages: quality-stable across runs, no content regression (content direction + official TEDS where applicable)",
+  "applied_result": "213 pages: 209 byte-identical + 2 flag-improved + 2 content-improved (strictly better) = 0 regressions -> PASS"
+ }
 }
