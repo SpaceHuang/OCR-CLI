@@ -45,5 +45,13 @@
   "scope": "degeneration-v0.1 corpus gate only; byte-identity remains the evidence standard for normal pages (gold30 30/30 byte-identical)",
   "new_criterion": "non-degenerated pages: quality-stable across runs, no content regression (content direction + official TEDS where applicable)",
   "applied_result": "213 pages: 209 byte-identical + 2 flag-improved + 2 content-improved (strictly better) = 0 regressions -> PASS"
+ },
+ "cuda_face_verification_gated_binary": {
+  "date": "2026-12-09",
+  "binary": "backend-gated build (CUDA face = pre-spike ladder)",
+  "config": "sidecar OFF — byte-identical configuration to the o3-cuda-tr reference",
+  "gold30": "30/30 pages, 0 byte-diffs vs o3-cuda-tr -> PASS",
+  "corpus_213": "213/213 pages, 0 byte-diffs vs o3-cuda-tr -> PASS",
+  "verdict": "the gated CUDA face is byte-indistinguishable from main@51079499 behavior on both the normal-page gold set and the full 213-page degeneration corpus — CUDA enablement gates are trivially satisfied because nothing changes on CUDA; the ratio rung remains vulkan/metal/cpu-only until a CUDA candidate passes its own gates (o3-escape-spike-s4cuda-record.json documents the ungated CUDA measurement that motivated the restriction)"
  }
 }
