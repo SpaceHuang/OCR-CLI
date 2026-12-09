@@ -13,6 +13,7 @@ members = [
     "src/ocrx-ovisocr2",
     "src/ocrx-ovisocr3",
     "src/ocrx-paddleocrvl",
+    "src/ocrx-layout",
     "src/ocrx-scan",
     "src/ocrx-eval",
     "src/ocrx-skill",
@@ -27,6 +28,10 @@ rust-version = "1.85"
 [workspace.dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# ONNX Runtime binding for the in-Rust layout detector (route "B"). CPU EP
+# only; a GPU execution provider stays an opt-in follow-up.
+ort = "=2.0.0-rc.15"
+image = { version = "0.25.10", default-features = false }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
