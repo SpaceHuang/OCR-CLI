@@ -1,0 +1,1661 @@
+[
+    {
+        "gt_idx": [
+            0
+        ],
+        "gt": "$$\\left\\{\\begin{array}{l}\\left(1\\right)\\text{ 令 }\\tan\\frac{x}{2}=t\\Rightarrow\\left\\{{\\begin{array}{l}\\sin x=\\frac{2t}{1 + {t}^{2}}\\\\ \\cos x=\\frac{1 - {t}^{2}}{1 + {t}^{2}}\\neq\\frac{2}{3}\\end{array}\\Rightarrow\\frac{1 - \\sin x}{2 - 3\\cos x}=\\frac{1-\\frac{2t}{1 + {t}^{2}}}{2-3 \\cdot \\frac{1 - {t}^{2}}{1 + {t}^{2}}}=\\frac{1 + t^2 - {2t}}{5{t}^{2} - 1}\\left({5{t}^{2} \\neq1}\\right)}\\right.\\\\ \\left(2\\right)\\text{ 令 }\\frac{1+{t}^{2} - {2t}}{5{t}^{2} - 1}=y\\Rightarrow\\left\\{\\begin{array}{l}\\left({{5y} - 1}\\right){t}^2+{2t}-y-1=0\\\\ \\text{ 判别式法 }\\end{array}\\right.\\\\ \\Rightarrow\\left\\{{\\begin{array}{l} {5y} - 1 - 0\\text{ 时,}t = \\frac{3}{5}\\text{ 符合题意 } \\\\ 5y - 1 \\neq0\\text{ 时,}\\Delta= 4 + 4\\left( {{5y} - 1}\\right) \\left( {y + 1}\\right) \\geq0 \\end{array} \\Rightarrow y \\geq0\\text{ 或 }y \\leq\\frac{4}{5}}\\right.\\end{array}\\right.$$",
+        "pred_idx": [
+            0,
+            1,
+            2
+        ],
+        "pred": "\\begin{array}{l} {\\tan\\frac{x}{2}=t \\Rightarrow \\begin{cases} \\sin x=\\frac{2t}{1+t^{2}} \\\\ \\cos x=\\frac{1-t^{2}}{1+t^{2}} \\neq \\frac{2}{3} \\end{cases} \\Rightarrow \\frac{1-\\sin x}{2-3\\cos x} = \\frac{1-\\frac{2t}{1+t^{2}}}{2-3\\cdot\\frac{1-t^{2}}{1+t^{2}}} = \\frac{1+t^{2}-2}{5^{2}-1}t \\quad (5t \\neq 1)} \\\\ {\\frac{1+t^{2}-2t}{5t^{2}-1}=y \\Rightarrow \\begin{cases} (5y-1)t^{2}+2t-y-1=0 \\\\ \\text{判别式法} \\end{cases}} \\\\ {\\Rightarrow \\begin{cases} 5y-1=0 \\text{时}, t=\\frac{3}{5} \\text{符合题意} \\\\ 5y-1 \\neq 0 \\text{时}, \\Delta=4+4(5y-1)(y+1) \\geq 0 \\end{cases} \\Rightarrow y \\geq 0 \\text{或} y \\leq \\frac{4}{5}} \\end{array}",
+        "edit": 0.0889487870619946,
+        "gt_category_type": "equation_isolated",
+        "gt_position": [
+            3
+        ],
+        "pred_position": 7,
+        "pred_category_type": "equation_inline",
+        "gt_attribute": [
+            {}
+        ],
+        "img_id": "page-cdd33cf6-76ce-42bb-a99c-342c861afed0_formula0.png",
+        "norm_gt": "(1){令}\\tan\\fracx2=t\\rightarrow{\\sinx=\\frac2t1+t^2\\\\\\cosx=\\frac1-t^21+t^2\\neq\\frac23\\rightarrow\\frac1-\\sinx2-3\\cosx=\\frac{1-\\frac2t1+t^22-3\\cdot\\frac1-t^21+t^2=\\frac1+t^2-2t5t^2-1(5t^2\\neq1).\\\\(2){令}\\frac1+t^2-2t5t^2-1=y\\rightarrow(5y-1)t^2+2t-y-1=0\\\\{判别式法}.\\\\\\rightarrow{5y-1-0{时,}t=\\frac35{符合题意}\\\\5y-1\\neq0{时,}\\delta=4+4(5y-1)(y+1)\\geq0\\rightarrowy\\geq0{或}y\\leq\\frac45}.",
+        "norm_pred": "\\tan\\fracx2=t\\rightarrow\\sinx=\\frac2t1+t^2\\\\\\cosx=\\frac1-t^21+t^2\\neq\\frac23\\rightarrow\\frac1-\\sinx2-3\\cosx=\\frac{1-\\frac2t1+t^2{2-3\\cdot\\frac1-t^21+t^2=\\frac1+t^2-25^2-1t(5t\\neq1)\\frac1+t^2-2t5t^2-1=y\\rightarrow(5y-1)t^2+2t-y-1=0\\\\{判别式法}\\rightarrow5y-1=0{时},t=\\frac35{符合题意}\\\\5y-1\\neq0{时},\\delta=4+4(5y-1)(y+1)\\geq0\\rightarrowy\\geq0{或}y\\leq\\frac45",
+        "gt_cdm": "\\left\\{\\begin{array}{l}\\left(1\\right)\\text{ 令 }\\tan\\frac{x}{2}=t\\Rightarrow\\left\\{{\\begin{array}{l}\\sin x=\\frac{2t}{1 + {t}^{2}}\\\\ \\cos x=\\frac{1 - {t}^{2}}{1 + {t}^{2}}\\neq\\frac{2}{3}\\end{array}\\Rightarrow\\frac{1 - \\sin x}{2 - 3\\cos x}=\\frac{1-\\frac{2t}{1 + {t}^{2}}}{2-3 \\cdot \\frac{1 - {t}^{2}}{1 + {t}^{2}}}=\\frac{1 + t^2 - {2t}}{5{t}^{2} - 1}\\left({5{t}^{2} \\neq1}\\right)}\\right.\\\\ \\left(2\\right)\\text{ 令 }\\frac{1+{t}^{2} - {2t}}{5{t}^{2} - 1}=y\\Rightarrow\\left\\{\\begin{array}{l}\\left({{5y} - 1}\\right){t}^2+{2t}-y-1=0\\\\ \\text{ 判别式法 }\\end{array}\\right.\\\\ \\Rightarrow\\left\\{{\\begin{array}{l} {5y} - 1 - 0\\text{ 时,}t = \\frac{3}{5}\\text{ 符合题意 } \\\\ 5y - 1 \\neq0\\text{ 时,}\\Delta= 4 + 4\\left( {{5y} - 1}\\right) \\left( {y + 1}\\right) \\geq0 \\end{array} \\Rightarrow y \\geq0\\text{ 或 }y \\leq\\frac{4}{5}}\\right.\\end{array}\\right.",
+        "image_name": "page-cdd33cf6-76ce-42bb-a99c-342c861afed0_formula0.png",
+        "upper_len": 371,
+        "metric": {
+            "Edit_dist": 0.0889487870619946,
+            "CDM": 0.962
+        },
+        "Edit_num": 33,
+        "img_id_cdm": "0",
+        "pred_cdm": "\\begin{array}{l} {\\tan\\frac{x}{2}=t \\Rightarrow \\begin{cases} \\sin x=\\frac{2t}{1+t^{2}} \\\\ \\cos x=\\frac{1-t^{2}}{1+t^{2}} \\neq \\frac{2}{3} \\end{cases} \\Rightarrow \\frac{1-\\sin x}{2-3\\cos x} = \\frac{1-\\frac{2t}{1+t^{2}}}{2-3\\cdot\\frac{1-t^{2}}{1+t^{2}}} = \\frac{1+t^{2}-2}{5^{2}-1}t \\quad (5t \\neq 1)} \\\\ {\\frac{1+t^{2}-2t}{5t^{2}-1}=y \\Rightarrow \\begin{cases} (5y-1)t^{2}+2t-y-1=0 \\\\ \\text{判别式法} \\end{cases}} \\\\ {\\Rightarrow \\begin{cases} 5y-1=0 \\text{时}, t=\\frac{3}{5} \\text{符合题意} \\\\ 5y-1 \\neq 0 \\text{时}, \\Delta=4+4(5y-1)(y+1) \\geq 0 \\end{cases} \\Rightarrow y \\geq 0 \\text{或} y \\leq \\frac{4}{5}} \\end{array}"
+    },
+    {
+        "gt_idx": [
+            0
+        ],
+        "gt": "$$= \\left\\{  \\begin{array}{ll}  - {\\lambda }_{i}{f}_{{\\lambda }_{1},{\\lambda }_{2},\\cdots ,{\\lambda }_{n - 1}}\\left( {{p}_{1},{p}_{2},\\cdots ,{p}_{n}}\\right) , & i = 1,\\cdots n-1,\\\\  \\left( {\\partial  + {\\lambda }_{1} + {\\lambda }_{2} + \\cdots  + {\\lambda }_{n - 1}}\\right) {f}_{{\\lambda }_{1},{\\lambda }_{2},\\cdots ,{\\lambda }_{n - 1}}\\left( {{p}_{1},{p}_{2},\\cdots ,{p}_{n}}\\right) , & i = n. \\end{array}\\right.  \\tag{12}$$",
+        "pred_idx": [
+            0
+        ],
+        "pred": "\\[ =\\begin{cases}-\\lambda_{i}f_{\\lambda_{1},\\lambda_{2},\\cdots,\\lambda_{n-1}}(p_{1},p_{2},\\cdots,p_{n}),&i=1,\\cdots,n-1,\\\\(\\partial+\\lambda_{1}+\\lambda_{2}+\\cdots+\\lambda_{n-1})f_{\\lambda_{1},\\lambda_{2},\\cdots,\\lambda_{n-1}}(p_{1},p_{2},\\cdots,p_{n}),&i=n.\\end{cases} \\]",
+        "edit": 0.11894273127753303,
+        "gt_category_type": "equation_isolated",
+        "gt_position": [
+            4
+        ],
+        "pred_position": 0,
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "img_id": "page-cdb92c2f-f43f-45ef-ace7-91d4664a7834_formula0.png",
+        "norm_gt": "=-{\\lambda}_if_{\\lambda}_1,{\\lambda}_2,\\cdots,{\\lambda}_n-1}(p_1,p_2,\\cdots,p_n),i=1,\\cdotsn-1,\\\\({\\partial+{\\lambda}_1+{\\lambda}_2+\\cdots+{\\lambda}_n-1})f_{\\lambda}_1,{\\lambda}_2,\\cdots,{\\lambda}_n-1}(p_1,p_2,\\cdots,p_n),i=n..",
+        "norm_pred": "=-\\lambda_if_\\lambda_1,\\lambda_2,\\cdots,\\lambda_n-1(p_1,p_2,\\cdots,p_n),i=1,\\cdots,n-1,\\\\(\\partial+\\lambda_1+\\lambda_2+\\cdots+\\lambda_n-1)f_\\lambda_1,\\lambda_2,\\cdots,\\lambda_n-1(p_1,p_2,\\cdots,p_n),i=n",
+        "gt_cdm": "= \\left\\{  \\begin{array}{ll}  - {\\lambda }_{i}{f}_{{\\lambda }_{1},{\\lambda }_{2},\\cdots ,{\\lambda }_{n - 1}}\\left( {{p}_{1},{p}_{2},\\cdots ,{p}_{n}}\\right) , & i = 1,\\cdots n-1,\\\\  \\left( {\\partial  + {\\lambda }_{1} + {\\lambda }_{2} + \\cdots  + {\\lambda }_{n - 1}}\\right) {f}_{{\\lambda }_{1},{\\lambda }_{2},\\cdots ,{\\lambda }_{n - 1}}\\left( {{p}_{1},{p}_{2},\\cdots ,{p}_{n}}\\right) , & i = n. \\end{array}\\right.",
+        "image_name": "page-cdb92c2f-f43f-45ef-ace7-91d4664a7834_formula0.png",
+        "upper_len": 227,
+        "metric": {
+            "Edit_dist": 0.11894273127753303,
+            "CDM": 0.0
+        },
+        "Edit_num": 27,
+        "img_id_cdm": "1",
+        "pred_cdm": "=\\begin{cases}-\\lambda_{i}f_{\\lambda_{1},\\lambda_{2},\\cdots,\\lambda_{n-1}}(p_{1},p_{2},\\cdots,p_{n}),&i=1,\\cdots,n-1,\\\\(\\partial+\\lambda_{1}+\\lambda_{2}+\\cdots+\\lambda_{n-1})f_{\\lambda_{1},\\lambda_{2},\\cdots,\\lambda_{n-1}}(p_{1},p_{2},\\cdots,p_{n}),&i=n.\\end{cases}"
+    },
+    {
+        "gt_idx": [
+            0
+        ],
+        "gt": "$$(\\delta _{HomL} f)_{\\lambda_1, \\cdots, \\lambda_n}(p_1, \\cdots, p_{n+1})$$",
+        "pred_idx": [
+            0
+        ],
+        "pred": "\\[ (\\delta_{HomL}f)\\lambda_{1},\\cdots,\\lambda_{n}(p_{1},\\cdots,p_{n+1}) \\]",
+        "gt_position": [
+            6
+        ],
+        "pred_position": 0,
+        "norm_gt": "(\\delta_homlf)_\\lambda_1,\\cdots,\\lambda_n(p_1,\\cdots,p_n+1)",
+        "norm_pred": "(\\delta_homlf)\\lambda_1,\\cdots,\\lambda_n(p_1,\\cdots,p_n+1)",
+        "gt_category_type": "equation_isolated",
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "edit": 0.01694915254237288,
+        "img_id": "page-cdb92c2f-f43f-45ef-ace7-91d4664a7834_formula1.png",
+        "gt_cdm": "(\\delta _{HomL} f)_{\\lambda_1, \\cdots, \\lambda_n}(p_1, \\cdots, p_{n+1})",
+        "image_name": "page-cdb92c2f-f43f-45ef-ace7-91d4664a7834_formula1.png",
+        "upper_len": 59,
+        "metric": {
+            "Edit_dist": 0.01694915254237288,
+            "CDM": 1.0
+        },
+        "Edit_num": 1,
+        "img_id_cdm": "2",
+        "pred_cdm": "(\\delta_{HomL}f)\\lambda_{1},\\cdots,\\lambda_{n}(p_{1},\\cdots,p_{n+1})"
+    },
+    {
+        "gt_idx": [
+            0
+        ],
+        "gt": "$${\\int }_{Q}\\left| {g\\lambda }\\right| \\mathop{\\prod }\\limits_{{i \\in  \\tau }}{\\left( \\mathop{\\sum }\\limits_{{P \\in  \\tilde{\\mathcal{S}},P \\subseteq  Q}}{\\eta }_{i,P}{\\chi }_{P}\\left( x\\right) \\right) }^{{k}_{i} - {t}_{i}} \\lesssim  {\\int }_{Q}{A}_{\\tilde{\\mathcal{S}},{\\eta }_{\\tau \\left( 1\\right) }}^{{k}_{\\tau \\left( 1\\right) } - {t}_{\\tau \\left( 1\\right) }}\\left( {{A}_{\\tilde{\\mathcal{S}},{\\eta }_{\\tau \\left( 2\\right) }}^{{k}_{\\tau \\left( 2\\right) } - {t}_{\\tau \\left( 2\\right) }}\\left( {{A}_{\\tilde{\\mathcal{S}},{\\eta }_{\\tau \\left( 3\\right) }}^{{k}_{\\tau \\left( 3\\right) } - {t}_{\\tau \\left( 3\\right) }}\\left| {g\\lambda }\\right| }\\right) }\\right) .\\tag{4.27}$$",
+        "pred_idx": [
+            0
+        ],
+        "pred": "\\[ \\int_{Q}|g\\lambda|\\prod_{i\\in\\tau}\\Big(\\sum_{P\\in\\tilde{\\mathcal{S}},P\\subseteq Q}\\eta_{i,P}\\chi_{P}(x)\\Big)^{k_{i}-t_{i}}\\leq\\int_{Q}A_{\\tilde{\\mathcal{S}},\\eta_{\\tau(1)}}^{k_{\\tau(1)}-t_{\\tau(1)}}\\big(A_{\\tilde{\\mathcal{S}},\\eta_{\\tau(2)}}^{k_{\\tau(2)}-t_{\\tau(2)}}\\big(A_{\\tilde{\\mathcal{S}},\\eta_{\\tau(3)}}^{k_{\\tau(3)}-t_{\\tau(3)}}|g\\lambda|\\big)\\Big). \\]",
+        "edit": 0.25732899022801303,
+        "gt_category_type": "equation_isolated",
+        "gt_position": [
+            3
+        ],
+        "pred_position": 0,
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "img_id": "page-dc728bd5-50a9-41e8-9e5a-d4b01e6664a2_formula0.png",
+        "norm_gt": "{\\int}_q|{g\\lambda}|\\mathop{\\prod}\\limits_{i\\in\\tau}{(\\mathop{\\sum}\\limits_{p\\in\\tildes,p\\subseteqq}{\\eta}_{i,p}{\\chi}_p(x))}^k_i-t_i\\lesssim{\\int}_qa_{\\tildes,{\\eta}_\\tau(1)^{k_\\tau(1)-t_\\tau(1)({a_{\\tildes,{\\eta}_\\tau(2)^{k_\\tau(2)-t_\\tau(2)({a_{\\tildes,{\\eta}_\\tau(3)^{k_\\tau(3)-t_\\tau(3)|{g\\lambda}|})})",
+        "norm_pred": "\\int_q|g\\lambda|\\prod_{i\\in\\tau}\\big(\\sum_{p\\in\\tildes,p\\subseteqq}\\eta_{i,p}\\chi_p(x)\\big)^k_i-t_i\\leq\\int_qa_{\\tildes,\\eta_\\tau(1)^{k_\\tau(1)-t_\\tau(1)\\big(a_{\\tildes,\\eta_\\tau(2)^{k_\\tau(2)-t_\\tau(2)\\big(a_{\\tildes,\\eta_\\tau(3)^{k_\\tau(3)-t_\\tau(3)|g\\lambda|\\big)\\big)",
+        "gt_cdm": "{\\int }_{Q}\\left| {g\\lambda }\\right| \\mathop{\\prod }\\limits_{{i \\in  \\tau }}{\\left( \\mathop{\\sum }\\limits_{{P \\in  \\tilde{\\mathcal{S}},P \\subseteq  Q}}{\\eta }_{i,P}{\\chi }_{P}\\left( x\\right) \\right) }^{{k}_{i} - {t}_{i}} \\lesssim  {\\int }_{Q}{A}_{\\tilde{\\mathcal{S}},{\\eta }_{\\tau \\left( 1\\right) }}^{{k}_{\\tau \\left( 1\\right) } - {t}_{\\tau \\left( 1\\right) }}\\left( {{A}_{\\tilde{\\mathcal{S}},{\\eta }_{\\tau \\left( 2\\right) }}^{{k}_{\\tau \\left( 2\\right) } - {t}_{\\tau \\left( 2\\right) }}\\left( {{A}_{\\tilde{\\mathcal{S}},{\\eta }_{\\tau \\left( 3\\right) }}^{{k}_{\\tau \\left( 3\\right) } - {t}_{\\tau \\left( 3\\right) }}\\left| {g\\lambda }\\right| }\\right) }\\right) .",
+        "image_name": "page-dc728bd5-50a9-41e8-9e5a-d4b01e6664a2_formula0.png",
+        "upper_len": 307,
+        "metric": {
+            "Edit_dist": 0.25732899022801303,
+            "CDM": 0.991
+        },
+        "Edit_num": 79,
+        "img_id_cdm": "3",
+        "pred_cdm": "\\int_{Q}|g\\lambda|\\prod_{i\\in\\tau}\\Big(\\sum_{P\\in\\tilde{\\mathcal{S}},P\\subseteq Q}\\eta_{i,P}\\chi_{P}(x)\\Big)^{k_{i}-t_{i}}\\leq\\int_{Q}A_{\\tilde{\\mathcal{S}},\\eta_{\\tau(1)}}^{k_{\\tau(1)}-t_{\\tau(1)}}\\big(A_{\\tilde{\\mathcal{S}},\\eta_{\\tau(2)}}^{k_{\\tau(2)}-t_{\\tau(2)}}\\big(A_{\\tilde{\\mathcal{S}},\\eta_{\\tau(3)}}^{k_{\\tau(3)}-t_{\\tau(3)}}|g\\lambda|\\big)\\Big)."
+    },
+    {
+        "gt_idx": [
+            0
+        ],
+        "gt": "$$\\lesssim\\prod_{i\\in\\tau}\\|b_{i}\\|_{\\mathrm{BMO}_{\\eta_{i}}}^{k_{i}}\\int_{Q}A_{\\tilde{S},\\eta_{\\tau(1)}}^{k_{\\tau(1)}-t_{\\tau(1)}}\\left(A_{\\tilde{S},\\eta_{\\tau(2)}}^{k_{\\tau(2)}-t_{\\tau(2)}}\\left(A_{\\tilde{\\mathcal{S}},\\eta_{\\tau(3)}}^{k_{\\tau(3)}-t_{\\tau(3)}}|g\\lambda|\\right)\\right)A_{\\eta,\\tilde{\\mathcal{S}}}(\\vec{\\mathbf{A}})$$",
+        "pred_idx": [
+            0
+        ],
+        "pred": "\\[ \\lesssim\\prod_{i\\in\\tau}\\|b_{i}\\|_{\\mathrm{BMO}}^{k_{i}}\\int_{Q}A_{\\tilde{\\mathcal{S}},\\eta_{\\tau(1)}}^{k_{\\tau(1)}-t_{\\tau(1)}}(A_{\\tilde{\\mathcal{S}},\\eta_{\\tau(2)}}^{k_{\\tau(2)}-t_{\\tau(2)}}(A_{\\tilde{\\mathcal{S}},\\eta_{\\tau(3)}}^{k_{\\tau(3)}-t_{\\tau(3)}}|g\\lambda|))\\mathcal{A}_{\\eta,\\tilde{\\mathcal{S}}}(\\vec{\\mathbf{A}}) \\]",
+        "gt_position": [
+            13
+        ],
+        "pred_position": 0,
+        "norm_gt": "\\lesssim\\prod_{i\\in\\tau}\\|b_i\\|_{bmo_\\eta_i^k_i\\int_qa_{\\tildes,\\eta_\\tau(1)^{k_\\tau(1)-t_\\tau(1)(a_{\\tildes,\\eta_\\tau(2)^{k_\\tau(2)-t_\\tau(2)(a_{\\tildes,\\eta_\\tau(3)^{k_\\tau(3)-t_\\tau(3)|g\\lambda|))a_{\\eta,\\tildes(\\veca)",
+        "norm_pred": "\\lesssim\\prod_{i\\in\\tau}\\|b_i\\|_bmo^k_i\\int_qa_{\\tildes,\\eta_\\tau(1)^{k_\\tau(1)-t_\\tau(1)(a_{\\tildes,\\eta_\\tau(2)^{k_\\tau(2)-t_\\tau(2)(a_{\\tildes,\\eta_\\tau(3)^{k_\\tau(3)-t_\\tau(3)|g\\lambda|))a_{\\eta,\\tildes(\\veca)",
+        "gt_category_type": "equation_isolated",
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "edit": 0.03619909502262444,
+        "img_id": "page-dc728bd5-50a9-41e8-9e5a-d4b01e6664a2_formula10.png",
+        "gt_cdm": "\\lesssim\\prod_{i\\in\\tau}\\|b_{i}\\|_{\\mathrm{BMO}_{\\eta_{i}}}^{k_{i}}\\int_{Q}A_{\\tilde{S},\\eta_{\\tau(1)}}^{k_{\\tau(1)}-t_{\\tau(1)}}\\left(A_{\\tilde{S},\\eta_{\\tau(2)}}^{k_{\\tau(2)}-t_{\\tau(2)}}\\left(A_{\\tilde{\\mathcal{S}},\\eta_{\\tau(3)}}^{k_{\\tau(3)}-t_{\\tau(3)}}|g\\lambda|\\right)\\right)A_{\\eta,\\tilde{\\mathcal{S}}}(\\vec{\\mathbf{A}})",
+        "image_name": "page-dc728bd5-50a9-41e8-9e5a-d4b01e6664a2_formula10.png",
+        "upper_len": 221,
+        "metric": {
+            "Edit_dist": 0.03619909502262444,
+            "CDM": 0.989
+        },
+        "Edit_num": 8,
+        "img_id_cdm": "4",
+        "pred_cdm": "\\lesssim\\prod_{i\\in\\tau}\\|b_{i}\\|_{\\mathrm{BMO}}^{k_{i}}\\int_{Q}A_{\\tilde{\\mathcal{S}},\\eta_{\\tau(1)}}^{k_{\\tau(1)}-t_{\\tau(1)}}(A_{\\tilde{\\mathcal{S}},\\eta_{\\tau(2)}}^{k_{\\tau(2)}-t_{\\tau(2)}}(A_{\\tilde{\\mathcal{S}},\\eta_{\\tau(3)}}^{k_{\\tau(3)}-t_{\\tau(3)}}|g\\lambda|))\\mathcal{A}_{\\eta,\\tilde{\\mathcal{S}}}(\\vec{\\mathbf{A}})"
+    },
+    {
+        "gt_idx": [
+            0
+        ],
+        "gt": "$$Z{Z}^{\\top }\\stackrel{\\left( 1\\right) }{ = }T\\left\\lbrack  \\begin{array}{cc} {D}_{\\text{des }}^{\\frac{1}{2}\\top }\\left( {\\left( {\\mathop{\\sum }\\limits_{{i = 1}}^{T}\\bar{x}{\\left( {\\omega }_{i}\\right) }^{\\mathrm{H}}\\bar{x}\\left( {\\omega }_{i}\\right) }\\right)  \\otimes  {I}_{{n}_{\\phi }}}\\right) {D}_{\\text{des }}^{\\frac{1}{2}\\top }{D}_{\\text{des }}^{\\frac{1}{2}\\top }\\left( {\\mathop{\\sum }\\limits_{{i = 1}}^{T}\\bar{x}{\\left( {\\omega }_{i}\\right) }^{\\top }\\left( {\\bar{\\phi }{\\left( {\\omega }_{i}\\right) }^{\\mathrm{H}} \\otimes  {I}_{{n}_{x}}}\\right) }\\right)  \\otimes  {I}_{{n}_{\\phi }} \\\\  {\\left( \\mathop{\\sum }\\limits_{{i = 1}}^{T}\\bar{x}{\\left( {\\omega }_{i}\\right) }^{\\top }\\left( \\bar{\\phi }{\\left( {\\omega }_{i}\\right) }^{\\mathrm{H}} \\otimes  {I}_{{n}_{x}}\\right) \\right) }^{\\mathrm{H}} \\otimes  {I}_{{n}_{\\phi }}{D}_{\\text{des }}^{\\frac{1}{2}}\\left( {\\left( {\\mathop{\\sum }\\limits_{{i = 1}}^{T}\\bar{\\phi }\\left( {\\omega }_{i}\\right) \\bar{\\phi }{\\left( {\\omega }_{i}\\right) }^{\\mathrm{H}}}\\right)  \\otimes  {I}_{{n}_{x}}}\\right)  \\otimes  {I}_{{n}_{\\phi }} \\end{array}\\right\\rbrack$$",
+        "pred_idx": [
+            0
+        ],
+        "pred": "\\[ Z Z^{\\top}\\stackrel{(1)}{=}T\\left[\\begin{matrix}{D_{\\mathrm{d e s}}^{\\frac{1}{2}\\top}\\left(\\left(\\sum_{i=1}^{T}\\bar{x}(\\omega_{i})^{\\mathsf{H}}\\bar{x}(\\omega_{i})\\right)\\otimes I_{n_{\\phi}}\\right)D_{\\mathrm{d e s}}^{\\frac{1}{2}}}&{D_{\\mathrm{d e s}}^{\\frac{1}{2}\\top}\\left(\\sum_{i=1}^{T}\\bar{x}(\\omega_{i})^{\\top}\\left(\\bar{\\phi}(\\omega_{i})^{\\mathsf{H}}\\otimes I_{n_{\\mathbf{x}}}\\right)\\right)\\otimes I_{n_{\\phi}}}\\\\ {\\left(\\sum_{i=1}^{T}\\bar{x}(\\omega_{i})^{\\top}\\left(\\bar{\\phi}(\\omega_{i})^{\\mathsf{H}}\\otimes I_{n_{\\mathbf{x}}}\\right)\\right)^{\\mathsf{H}}\\otimes I_{n_{\\phi}}D_{\\mathrm{d e s}}^{\\frac{1}{2}}}&{\\left(\\left(\\sum_{i=1}^{T}\\bar{\\phi}(\\omega_{i})\\bar{\\phi}(\\omega_{i})^{\\mathsf{H}}\\right)\\otimes I_{n_{\\mathbf{x}}}\\right)\\otimes I_{n_{\\phi}}}\\end{matrix}\\right] \\]",
+        "gt_position": [
+            ""
+        ],
+        "pred_position": 0,
+        "norm_gt": "zz^{\\top}\\stackrel(1)=t\\lbrackd_des^{\\frac12\\top}({({\\mathop{\\sum}\\limits_i=1^t\\barx{({\\omega}_i)}^h\\barx({\\omega}_i)})\\otimesi_{n_{\\phi})d_des^{\\frac12\\top}d_des^{\\frac12\\top}({\\mathop{\\sum}\\limits_i=1^t\\barx{({\\omega}_i)}^{\\top}({\\bar{\\phi}{({\\omega}_i)}^h\\otimesi_n_x)})\\otimesi_{n_{\\phi}\\\\{(\\mathop{\\sum}\\limits_i=1^t\\barx{({\\omega}_i)}^{\\top}(\\bar{\\phi}{({\\omega}_i)}^h\\otimesi_n_x))}^h\\otimesi_{n_{\\phi}d_des^{\\frac12}({({\\mathop{\\sum}\\limits_i=1^t\\bar{\\phi}({\\omega}_i)\\bar{\\phi}{({\\omega}_i)}^h)\\otimesi_n_x)\\otimesi_{n_{\\phi}\\rbrack",
+        "norm_pred": "zz^{\\top}\\stackrel(1)=t[{d_des^{\\frac12\\top}((\\sum_i=1^t\\barx(\\omega_i)^h\\barx(\\omega_i))\\otimesi_{n_{\\phi})d_des^{\\frac12}{d_des^{\\frac12\\top}(\\sum_i=1^t\\barx(\\omega_i)^{\\top}(\\bar{\\phi}(\\omega_i)^h\\otimesi_{n_x))\\otimesi_{n_{\\phi}\\\\{(\\sum_i=1^t\\barx(\\omega_i)^{\\top}(\\bar{\\phi}(\\omega_i)^h\\otimesi_{n_x))^h\\otimesi_{n_{\\phi}d_des^{\\frac12}{((\\sum_i=1^t\\bar{\\phi}(\\omega_i)\\bar{\\phi}(\\omega_i)^h)\\otimesi_{n_x)\\otimesi_{n_{\\phi}]",
+        "gt_category_type": "equation_isolated",
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "edit": 0.22735674676524953,
+        "img_id": "page-404e0471-bd71-426a-8e5a-81b8327f88e5_formula0.png",
+        "gt_cdm": "Z{Z}^{\\top }\\stackrel{\\left( 1\\right) }{ = }T\\left\\lbrack  \\begin{array}{cc} {D}_{\\text{des }}^{\\frac{1}{2}\\top }\\left( {\\left( {\\mathop{\\sum }\\limits_{{i = 1}}^{T}\\bar{x}{\\left( {\\omega }_{i}\\right) }^{\\mathrm{H}}\\bar{x}\\left( {\\omega }_{i}\\right) }\\right)  \\otimes  {I}_{{n}_{\\phi }}}\\right) {D}_{\\text{des }}^{\\frac{1}{2}\\top }{D}_{\\text{des }}^{\\frac{1}{2}\\top }\\left( {\\mathop{\\sum }\\limits_{{i = 1}}^{T}\\bar{x}{\\left( {\\omega }_{i}\\right) }^{\\top }\\left( {\\bar{\\phi }{\\left( {\\omega }_{i}\\right) }^{\\mathrm{H}} \\otimes  {I}_{{n}_{x}}}\\right) }\\right)  \\otimes  {I}_{{n}_{\\phi }} \\\\  {\\left( \\mathop{\\sum }\\limits_{{i = 1}}^{T}\\bar{x}{\\left( {\\omega }_{i}\\right) }^{\\top }\\left( \\bar{\\phi }{\\left( {\\omega }_{i}\\right) }^{\\mathrm{H}} \\otimes  {I}_{{n}_{x}}\\right) \\right) }^{\\mathrm{H}} \\otimes  {I}_{{n}_{\\phi }}{D}_{\\text{des }}^{\\frac{1}{2}}\\left( {\\left( {\\mathop{\\sum }\\limits_{{i = 1}}^{T}\\bar{\\phi }\\left( {\\omega }_{i}\\right) \\bar{\\phi }{\\left( {\\omega }_{i}\\right) }^{\\mathrm{H}}}\\right)  \\otimes  {I}_{{n}_{x}}}\\right)  \\otimes  {I}_{{n}_{\\phi }} \\end{array}\\right\\rbrack",
+        "pred_cdm_alt": "Z Z^{\\top}\\stackrel{(1)}{=}T\\left[\\begin{matrix}D_{d e s}^{\\frac{1}{2}\\top}\\left(\\left(\\sum_{i=1}^{T}\\bar{x}(\\omega_{i})^{H}\\bar{x}(\\omega_{i})\\right)\\otimes I_{n_{\\phi}}\\right)D_{d e s}^{\\frac{1}{2}}&D_{d e s}^{\\frac{1}{2}\\top}\\left(\\sum_{i=1}^{T}\\bar{x}(\\omega_{i})^{\\top}\\left(\\bar{\\phi}(\\omega_{i})^{H}\\otimes I_{n_{x}}\\right)\\right)\\otimes I_{n_{\\phi}}\\\\\\left(\\sum_{i=1}^{T}\\bar{x}(\\omega_{i})^{\\top}\\left(\\bar{\\phi}(\\omega_{i})^{H}\\otimes I_{n_{x}}\\right)\\right)^{H}\\otimes I_{n_{\\phi}}D_{d e s}^{\\frac{1}{2}}&\\left(\\left(\\sum_{i=1}^{T}\\bar{\\phi}(\\omega_{i})\\bar{\\phi}(\\omega_{i})^{H}\\right)\\otimes I_{n_{x}}\\right)\\otimes I_{n_{\\phi}}\\end{matrix}\\right]",
+        "image_name": "page-404e0471-bd71-426a-8e5a-81b8327f88e5_formula0.png",
+        "upper_len": 541,
+        "metric": {
+            "Edit_dist": 0.22735674676524953,
+            "CDM": 0.997
+        },
+        "Edit_num": 123,
+        "img_id_cdm": "5",
+        "pred_cdm": "Z Z^{\\top}\\stackrel{(1)}{=}T\\left[\\begin{matrix}{D_{\\mathrm{d e s}}^{\\frac{1}{2}\\top}\\left(\\left(\\sum_{i=1}^{T}\\bar{x}(\\omega_{i})^{\\mathsf{H}}\\bar{x}(\\omega_{i})\\right)\\otimes I_{n_{\\phi}}\\right)D_{\\mathrm{d e s}}^{\\frac{1}{2}}}&{D_{\\mathrm{d e s}}^{\\frac{1}{2}\\top}\\left(\\sum_{i=1}^{T}\\bar{x}(\\omega_{i})^{\\top}\\left(\\bar{\\phi}(\\omega_{i})^{\\mathsf{H}}\\otimes I_{n_{\\mathbf{x}}}\\right)\\right)\\otimes I_{n_{\\phi}}}\\\\ {\\left(\\sum_{i=1}^{T}\\bar{x}(\\omega_{i})^{\\top}\\left(\\bar{\\phi}(\\omega_{i})^{\\mathsf{H}}\\otimes I_{n_{\\mathbf{x}}}\\right)\\right)^{\\mathsf{H}}\\otimes I_{n_{\\phi}}D_{\\mathrm{d e s}}^{\\frac{1}{2}}}&{\\left(\\left(\\sum_{i=1}^{T}\\bar{\\phi}(\\omega_{i})\\bar{\\phi}(\\omega_{i})^{\\mathsf{H}}\\right)\\otimes I_{n_{\\mathbf{x}}}\\right)\\otimes I_{n_{\\phi}}}\\end{matrix}\\right]"
+    },
+    {
+        "gt_idx": [
+            0
+        ],
+        "gt": "$${\\bar{\\Phi }}_{\\mathrm{u}}{\\bar{\\Phi }}_{\\mathrm{w}}^{\\mathrm{H}} + {\\bar{\\Phi }}_{\\mathrm{w}}{\\bar{\\Phi }}_{\\mathrm{u}}^{\\mathrm{H}} \\succeq   - \\epsilon {\\bar{\\Phi }}_{\\mathrm{u}}{\\bar{\\Phi }}_{\\mathrm{u}}^{\\mathrm{H}} - \\frac{1}{\\epsilon }{\\bar{\\Phi }}_{\\mathrm{w}}{\\bar{\\Phi }}_{\\mathrm{w}}^{\\mathrm{H}} \\tag{A.3}$$",
+        "pred_idx": [
+            0
+        ],
+        "pred": "\\[ \\bar{\\Phi}_{\\mathrm{u}}\\bar{\\Phi}_{\\mathrm{w}}^{\\mathrm{H}}+\\bar{\\Phi}_{\\mathrm{w}}\\bar{\\Phi}_{\\mathrm{u}}^{\\mathrm{H}}\\geq-\\epsilon\\bar{\\Phi}_{\\mathrm{u}}\\bar{\\Phi}_{\\mathrm{u}}^{\\mathrm{H}}-\\frac{1}{\\epsilon}\\bar{\\Phi}_{\\mathrm{w}}\\bar{\\Phi}_{\\mathrm{w}}^{\\mathrm{H}} \\]",
+        "edit": 0.0821917808219178,
+        "gt_category_type": "equation_isolated",
+        "gt_position": [
+            3
+        ],
+        "pred_position": 0,
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "img_id": "page-404e0471-bd71-426a-8e5a-81b8327f88e5_formula1.png",
+        "norm_gt": "{\\bar{\\phi}_u{\\bar{\\phi}_w^h+{\\bar{\\phi}_w{\\bar{\\phi}_u^h\\succeq-\\epsilon{\\bar{\\phi}_u{\\bar{\\phi}_u^h-\\frac1{\\epsilon}{\\bar{\\phi}_w{\\bar{\\phi}_w^h",
+        "norm_pred": "\\bar{\\phi}_u\\bar{\\phi}_w^h+\\bar{\\phi}_w\\bar{\\phi}_u^h\\geq-\\epsilon\\bar{\\phi}_u\\bar{\\phi}_u^h-\\frac1{\\epsilon}\\bar{\\phi}_w\\bar{\\phi}_w^h",
+        "gt_cdm": "{\\bar{\\Phi }}_{\\mathrm{u}}{\\bar{\\Phi }}_{\\mathrm{w}}^{\\mathrm{H}} + {\\bar{\\Phi }}_{\\mathrm{w}}{\\bar{\\Phi }}_{\\mathrm{u}}^{\\mathrm{H}} \\succeq   - \\epsilon {\\bar{\\Phi }}_{\\mathrm{u}}{\\bar{\\Phi }}_{\\mathrm{u}}^{\\mathrm{H}} - \\frac{1}{\\epsilon }{\\bar{\\Phi }}_{\\mathrm{w}}{\\bar{\\Phi }}_{\\mathrm{w}}^{\\mathrm{H}}",
+        "image_name": "page-404e0471-bd71-426a-8e5a-81b8327f88e5_formula1.png",
+        "upper_len": 146,
+        "metric": {
+            "Edit_dist": 0.0821917808219178,
+            "CDM": 0.972
+        },
+        "Edit_num": 12,
+        "img_id_cdm": "6",
+        "pred_cdm": "\\bar{\\Phi}_{\\mathrm{u}}\\bar{\\Phi}_{\\mathrm{w}}^{\\mathrm{H}}+\\bar{\\Phi}_{\\mathrm{w}}\\bar{\\Phi}_{\\mathrm{u}}^{\\mathrm{H}}\\geq-\\epsilon\\bar{\\Phi}_{\\mathrm{u}}\\bar{\\Phi}_{\\mathrm{u}}^{\\mathrm{H}}-\\frac{1}{\\epsilon}\\bar{\\Phi}_{\\mathrm{w}}\\bar{\\Phi}_{\\mathrm{w}}^{\\mathrm{H}}"
+    },
+    {
+        "gt_idx": [
+            0
+        ],
+        "gt": "$$日平均气温=一日内气温观测值之和{\\div} 观测次数$$",
+        "pred_idx": [
+            ""
+        ],
+        "pred": "",
+        "gt_position": [
+            4
+        ],
+        "pred_position": "",
+        "norm_gt": "日平均气温=一日内气温观测值之和{\\div}观测次数",
+        "norm_pred": "",
+        "gt_category_type": "equation_isolated",
+        "pred_category_type": "",
+        "gt_attribute": [
+            {}
+        ],
+        "edit": 1,
+        "img_id": "notes_1ba14cb325bc448f7201b20502ecf2b5_16_formula0.png",
+        "gt_cdm": "日平均气温=一日内气温观测值之和{\\div} 观测次数",
+        "image_name": "notes_1ba14cb325bc448f7201b20502ecf2b5_16_formula0.png",
+        "upper_len": 26,
+        "metric": {
+            "Edit_dist": 1.0,
+            "CDM": 0.0
+        },
+        "Edit_num": 26,
+        "img_id_cdm": "7",
+        "pred_cdm": ""
+    },
+    {
+        "gt_idx": [
+            0
+        ],
+        "gt": "$$月平均气温=一月内日平均气温之和{\\div} 当月天数$$",
+        "pred_idx": [
+            ""
+        ],
+        "pred": "",
+        "gt_position": [
+            5
+        ],
+        "pred_position": "",
+        "norm_gt": "月平均气温=一月内日平均气温之和{\\div}当月天数",
+        "norm_pred": "",
+        "gt_category_type": "equation_isolated",
+        "pred_category_type": "",
+        "gt_attribute": [
+            {}
+        ],
+        "edit": 1,
+        "img_id": "notes_1ba14cb325bc448f7201b20502ecf2b5_16_formula1.png",
+        "gt_cdm": "月平均气温=一月内日平均气温之和{\\div} 当月天数",
+        "image_name": "notes_1ba14cb325bc448f7201b20502ecf2b5_16_formula1.png",
+        "upper_len": 26,
+        "metric": {
+            "Edit_dist": 1.0,
+            "CDM": 0.0
+        },
+        "Edit_num": 26,
+        "img_id_cdm": "8",
+        "pred_cdm": ""
+    },
+    {
+        "gt_idx": [
+            0
+        ],
+        "gt": "$$r^{2}\\left(\\operatorname{tr}\\chi-\\frac{2}{r}\\right)+r\\operatorname{div}^{\\mathbf{S}}(rf_{n})-2R_{n}^{\\#}+rf_{n}\\cdot r\\eta=O\\left(\\frac{\\varepsilon_{0}}{u^{\\delta_{dec}}}\\right),$$",
+        "pred_idx": [
+            0
+        ],
+        "pred": "\\[ r^{2}\\left(\\mathrm{tr}\\chi-\\frac{2}{r}\\right)+r\\mathrm{div}^{\\mathbf{S}}(r f_{n})-2R_{n}^{\\#}+r f_{n}\\cdot r\\eta=O\\left(\\frac{\\varepsilon_{0}}{u^{\\delta_{dec}}}\\right), \\]",
+        "gt_position": [
+            10
+        ],
+        "pred_position": 0,
+        "norm_gt": "r^2(tr\\chi-\\frac2)+rdiv^s(rf_n)-2r_n^{\\#}+rf_n\\cdotr\\eta=o(\\frac\\varepsilon_0{u^\\delta_dec),",
+        "norm_pred": "r^2(tr\\chi-\\frac2)+rdiv^s(rf_n)-2r_n^{\\#}+rf_n\\cdotr\\eta=o(\\frac\\varepsilon_0{u^\\delta_dec),",
+        "gt_category_type": "equation_isolated",
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "edit": 0.0,
+        "img_id": "page-8524b54d-6372-4f9e-a662-5254349cfda3_formula10.png",
+        "gt_cdm": "r^{2}\\left(\\operatorname{tr}\\chi-\\frac{2}{r}\\right)+r\\operatorname{div}^{\\mathbf{S}}(rf_{n})-2R_{n}^{\\#}+rf_{n}\\cdot r\\eta=O\\left(\\frac{\\varepsilon_{0}}{u^{\\delta_{dec}}}\\right),",
+        "image_name": "page-8524b54d-6372-4f9e-a662-5254349cfda3_formula10.png",
+        "upper_len": 92,
+        "metric": {
+            "Edit_dist": 0.0,
+            "CDM": 1.0
+        },
+        "Edit_num": 0,
+        "img_id_cdm": "9",
+        "pred_cdm": "r^{2}\\left(\\mathrm{tr}\\chi-\\frac{2}{r}\\right)+r\\mathrm{div}^{\\mathbf{S}}(r f_{n})-2R_{n}^{\\#}+r f_{n}\\cdot r\\eta=O\\left(\\frac{\\varepsilon_{0}}{u^{\\delta_{dec}}}\\right),"
+    },
+    {
+        "gt_idx": [
+            0
+        ],
+        "gt": "$$(\\mathscr{M})_{\\ell\\geq2,S^{\\prime},J^{\\prime(p)}}+((\\mathring{\\Delta}^{^{\\prime}}+2)\\Lambda)_{\\ell\\geq2,S^{\\prime},J^{{\\prime}(p)}}+\\mathcal{L}[\\mu](F,F,\\Lambda)=O\\left(\\frac{\\varepsilon_{0}}{u^{\\delta_{dec}}}\\right),$$",
+        "pred_idx": [
+            0
+        ],
+        "pred": "\\[ (\\mathcal{M})_{\\ell\\geq2,S^{\\prime},J^{\\prime}(p)}+(\\Delta^{\\circ\\prime}+2)\\Lambda)_{\\ell\\geq2,S^{\\prime},J^{\\prime}(p)}+\\mathcal{L}[\\mu](F,F,\\Lambda)=O\\left(\\frac{\\varepsilon_{0}}{u^{\\delta_{d e c}}}\\right), \\]",
+        "gt_position": [
+            16
+        ],
+        "pred_position": 0,
+        "norm_gt": "(m)_{\\ell\\geq2,s^{\\prime},j^\\prime(p)+((\\mathring{\\delta}^{^{\\prime}+2)\\lambda)_{\\ell\\geq2,s^{\\prime},j^{\\prime}(p)}+l[\\mu](f,f,\\lambda)=o(\\frac\\varepsilon_0{u^\\delta_dec),",
+        "norm_pred": "(m)_{\\ell\\geq2,s^{\\prime},j^{\\prime}(p)}+(\\delta^{\\circ\\prime}+2)\\lambda)_{\\ell\\geq2,s^{\\prime},j^{\\prime}(p)}+l[\\mu](f,f,\\lambda)=o(\\frac\\varepsilon_0{u^\\delta_dec),",
+        "gt_category_type": "equation_isolated",
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "edit": 0.11627906976744186,
+        "img_id": "page-8524b54d-6372-4f9e-a662-5254349cfda3_formula14.png",
+        "gt_cdm": "(\\mathscr{M})_{\\ell\\geq2,S^{\\prime},J^{\\prime(p)}}+((\\mathring{\\Delta}^{^{\\prime}}+2)\\Lambda)_{\\ell\\geq2,S^{\\prime},J^{{\\prime}(p)}}+\\mathcal{L}[\\mu](F,F,\\Lambda)=O\\left(\\frac{\\varepsilon_{0}}{u^{\\delta_{dec}}}\\right),",
+        "image_name": "page-8524b54d-6372-4f9e-a662-5254349cfda3_formula14.png",
+        "upper_len": 172,
+        "metric": {
+            "Edit_dist": 0.11627906976744186,
+            "CDM": 0.976
+        },
+        "Edit_num": 20,
+        "img_id_cdm": "10",
+        "pred_cdm": "(\\mathcal{M})_{\\ell\\geq2,S^{\\prime},J^{\\prime}(p)}+(\\Delta^{\\circ\\prime}+2)\\Lambda)_{\\ell\\geq2,S^{\\prime},J^{\\prime}(p)}+\\mathcal{L}[\\mu](F,F,\\Lambda)=O\\left(\\frac{\\varepsilon_{0}}{u^{\\delta_{d e c}}}\\right),"
+    },
+    {
+        "gt_idx": [
+            0
+        ],
+        "gt": "\\[& \\int_{-100}^{-10} \\left( \\frac{x^2 - x}{x^3 - 3x + 1} \\right)^2 dx +\\]",
+        "pred_idx": [
+            0
+        ],
+        "pred": "\\[&\\int_{-100}^{-10}\\left(\\frac{x^{2}-x}{x^{3}-3x+1}\\right)^{2}dx+\\]",
+        "edit": 0.0,
+        "gt_category_type": "equation_isolated",
+        "gt_position": [
+            9.001
+        ],
+        "pred_position": 18,
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "img_id": "exam_paper_en-file-putnam-archive_1993_Problems_1993_page_001_formula1.png",
+        "norm_gt": "\\int_-100^-10(\\fracx^2-xx^3-3x+1)^2dx+",
+        "norm_pred": "\\int_-100^-10(\\fracx^2-xx^3-3x+1)^2dx+",
+        "gt_cdm": "& \\int_{-100}^{-10} \\left( \\frac{x^2 - x}{x^3 - 3x + 1} \\right)^2 dx +",
+        "image_name": "exam_paper_en-file-putnam-archive_1993_Problems_1993_page_001_formula1.png",
+        "upper_len": 38,
+        "metric": {
+            "Edit_dist": 0.0,
+            "CDM": 1.0
+        },
+        "Edit_num": 0,
+        "img_id_cdm": "11",
+        "pred_cdm": "&\\int_{-100}^{-10}\\left(\\frac{x^{2}-x}{x^{3}-3x+1}\\right)^{2}dx+"
+    },
+    {
+        "gt_idx": [
+            1
+        ],
+        "gt": "\\[& \\int_{\\frac{1}{101}}^{\\frac{1}{11}} \\left( \\frac{x^2 - x}{x^3 - 3x + 1} \\right)^2 dx +\\]",
+        "pred_idx": [
+            1
+        ],
+        "pred": "\\[&\\int_{\\frac{1}{101}}^{\\frac{1}{11}}\\left(\\frac{x^{2}-x}{x^{3}-3x+1}\\right)^{2}dx+\\]",
+        "edit": 0.0,
+        "gt_category_type": "equation_isolated",
+        "gt_position": [
+            9.002
+        ],
+        "pred_position": 84,
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "img_id": "exam_paper_en-file-putnam-archive_1993_Problems_1993_page_001_formula1.png",
+        "norm_gt": "\\int_{\\frac1101}^{\\frac111}(\\fracx^2-xx^3-3x+1)^2dx+",
+        "norm_pred": "\\int_{\\frac1101}^{\\frac111}(\\fracx^2-xx^3-3x+1)^2dx+",
+        "gt_cdm": "& \\int_{\\frac{1}{101}}^{\\frac{1}{11}} \\left( \\frac{x^2 - x}{x^3 - 3x + 1} \\right)^2 dx +",
+        "image_name": "exam_paper_en-file-putnam-archive_1993_Problems_1993_page_001_formula1.png",
+        "upper_len": 52,
+        "metric": {
+            "Edit_dist": 0.0,
+            "CDM": 1.0
+        },
+        "Edit_num": 0,
+        "img_id_cdm": "12",
+        "pred_cdm": "&\\int_{\\frac{1}{101}}^{\\frac{1}{11}}\\left(\\frac{x^{2}-x}{x^{3}-3x+1}\\right)^{2}dx+"
+    },
+    {
+        "gt_idx": [
+            2
+        ],
+        "gt": "\\[& \\int_{\\frac{101}{100}}^{\\frac{11}{10}} \\left( \\frac{x^2 - x}{x^3 - 3x + 1} \\right)^2 dx\\]",
+        "pred_idx": [
+            2
+        ],
+        "pred": "\\[&\\int_{\\frac{101}{100}}^{\\frac{11}{10}}\\left(\\frac{x^{2}-x}{x^{3}-3x+1}\\right)^{2}dx\\]",
+        "edit": 0.0,
+        "gt_category_type": "equation_isolated",
+        "gt_position": [
+            9.003
+        ],
+        "pred_position": 168,
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "img_id": "exam_paper_en-file-putnam-archive_1993_Problems_1993_page_001_formula1.png",
+        "norm_gt": "\\int_{\\frac101100}^{\\frac1110}(\\fracx^2-xx^3-3x+1)^2dx",
+        "norm_pred": "\\int_{\\frac101100}^{\\frac1110}(\\fracx^2-xx^3-3x+1)^2dx",
+        "gt_cdm": "& \\int_{\\frac{101}{100}}^{\\frac{11}{10}} \\left( \\frac{x^2 - x}{x^3 - 3x + 1} \\right)^2 dx",
+        "image_name": "exam_paper_en-file-putnam-archive_1993_Problems_1993_page_001_formula1.png",
+        "upper_len": 54,
+        "metric": {
+            "Edit_dist": 0.0,
+            "CDM": 1.0
+        },
+        "Edit_num": 0,
+        "img_id_cdm": "13",
+        "pred_cdm": "&\\int_{\\frac{101}{100}}^{\\frac{11}{10}}\\left(\\frac{x^{2}-x}{x^{3}-3x+1}\\right)^{2}dx"
+    },
+    {
+        "gt_idx": [
+            0
+        ],
+        "gt": "$$+ \\frac{3 H_F \\beta^2 d}{2 \\mu_{\\min}^2} \\sum_{k=0}^{T} \\mathbb{E}_{\\zeta_{[0,k-1]}} [\\delta_k^2],$$",
+        "pred_idx": [
+            0
+        ],
+        "pred": "\\[ +\\frac{3H_{\\mathrm{F}}\\beta^{2}d}{2\\mu_{\\mathrm{m i n}}^{2}}\\sum_{k=0}^{T}\\mathbb{E}_{\\zeta_{[0,k-1]}}[\\delta_{k}^{2}], \\]",
+        "gt_position": [
+            17
+        ],
+        "pred_position": 0,
+        "norm_gt": "+\\frac3h_f\\beta^2d{2\\mu_{\\min}^2}\\sum_k=0^te_{\\zeta_[0,k-1][\\delta_k^2],",
+        "norm_pred": "+\\frac3h_f\\beta^2d2\\mu_min^2\\sum_k=0^te_{\\zeta_[0,k-1][\\delta_k^2],",
+        "gt_category_type": "equation_isolated",
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "edit": 0.06944444444444445,
+        "img_id": "page-e13fef95-c179-4a0f-94f9-1cc970aab788_formula16.png",
+        "gt_cdm": "+ \\frac{3 H_F \\beta^2 d}{2 \\mu_{\\min}^2} \\sum_{k=0}^{T} \\mathbb{E}_{\\zeta_{[0,k-1]}} [\\delta_k^2],",
+        "image_name": "page-e13fef95-c179-4a0f-94f9-1cc970aab788_formula16.png",
+        "upper_len": 72,
+        "metric": {
+            "Edit_dist": 0.06944444444444445,
+            "CDM": 1.0
+        },
+        "Edit_num": 5,
+        "img_id_cdm": "14",
+        "pred_cdm": "+\\frac{3H_{\\mathrm{F}}\\beta^{2}d}{2\\mu_{\\mathrm{m i n}}^{2}}\\sum_{k=0}^{T}\\mathbb{E}_{\\zeta_{[0,k-1]}}[\\delta_{k}^{2}],"
+    },
+    {
+        "gt_idx": [
+            0
+        ],
+        "gt": "$$f(x) = \\log(1 + e^x)$$",
+        "pred_idx": [
+            0
+        ],
+        "pred": "\\[ f(x)=\\log(1+e^{x}) \\]",
+        "gt_position": [
+            19
+        ],
+        "pred_position": 0,
+        "norm_gt": "f(x)=\\log(1+e^x)",
+        "norm_pred": "f(x)=\\log(1+e^x)",
+        "gt_category_type": "equation_isolated",
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "edit": 0.0,
+        "img_id": "exam_paper_en-file-putnam-archive_2003_Solutions_2003s_page_001_formula5.png",
+        "gt_cdm": "f(x) = \\log(1 + e^x)",
+        "image_name": "exam_paper_en-file-putnam-archive_2003_Solutions_2003s_page_001_formula5.png",
+        "upper_len": 16,
+        "metric": {
+            "Edit_dist": 0.0,
+            "CDM": 1.0
+        },
+        "Edit_num": 0,
+        "img_id_cdm": "15",
+        "pred_cdm": "f(x)=\\log(1+e^{x})"
+    },
+    {
+        "gt_idx": [
+            0
+        ],
+        "gt": "$$d_1(\\Phi_n, \\hat{\\Phi}_n \\upharpoonright  _{\\mathbb{T}^2}) = d_1(\\phi_n \\circ R^{m_n}_{\\alpha_{n+1}} \\circ \\phi_n^{-1}, (\\hat{\\phi}_n \\circ R^{m_n}_{\\alpha_{n+1}} \\circ \\hat{\\phi}_n^{-1}) { \\upharpoonright  }_{\\mathbb{T}^2})$$",
+        "pred_idx": [
+            0
+        ],
+        "pred": "\\[ d_{1}(\\Phi_{n},\\hat{\\Phi}_{n}\\uparrow_{\\mathbb{T}^{2}})=d_{1}(\\phi_{n}\\circ R_{\\alpha_{n+1}}^{m_{n}}\\circ\\phi_{n}^{-1},(\\hat{\\phi}_{n}\\circ R_{\\alpha_{n+1}}^{m_{n}}\\circ\\hat{\\phi}_{n}^{-1})\\uparrow_{\\mathbb{T}^{2}}) \\]",
+        "gt_position": [
+            16
+        ],
+        "pred_position": 0,
+        "norm_gt": "d_1(\\phi_n,\\hat{\\phi}_n\\upharpoonright_t^2)=d_1(\\phi_n\\circr^m_n_\\alpha_n+1\\circ\\phi_n^-1,(\\hat{\\phi}_n\\circr^m_n_\\alpha_n+1\\circ\\hat{\\phi}_n^-1){\\upharpoonright}_t^2)",
+        "norm_pred": "d_1(\\phi_n,\\hat{\\phi}_n\\uparrow_t^2)=d_1(\\phi_n\\circr_\\alpha_n+1^m_n\\circ\\phi_n^-1,(\\hat{\\phi}_n\\circr_\\alpha_n+1^m_n\\circ\\hat{\\phi}_n^-1)\\uparrow_t^2)",
+        "gt_category_type": "equation_isolated",
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "edit": 0.2155688622754491,
+        "img_id": "page-1ce383cc-63a3-43c9-b6f2-7498a952b65c_formula10.png",
+        "gt_cdm": "d_1(\\Phi_n, \\hat{\\Phi}_n \\upharpoonright  _{\\mathbb{T}^2}) = d_1(\\phi_n \\circ R^{m_n}_{\\alpha_{n+1}} \\circ \\phi_n^{-1}, (\\hat{\\phi}_n \\circ R^{m_n}_{\\alpha_{n+1}} \\circ \\hat{\\phi}_n^{-1}) { \\upharpoonright  }_{\\mathbb{T}^2})",
+        "image_name": "page-1ce383cc-63a3-43c9-b6f2-7498a952b65c_formula10.png",
+        "upper_len": 167,
+        "metric": {
+            "Edit_dist": 0.2155688622754491,
+            "CDM": 0.964
+        },
+        "Edit_num": 36,
+        "img_id_cdm": "16",
+        "pred_cdm": "d_{1}(\\Phi_{n},\\hat{\\Phi}_{n}\\uparrow_{\\mathbb{T}^{2}})=d_{1}(\\phi_{n}\\circ R_{\\alpha_{n+1}}^{m_{n}}\\circ\\phi_{n}^{-1},(\\hat{\\phi}_{n}\\circ R_{\\alpha_{n+1}}^{m_{n}}\\circ\\hat{\\phi}_{n}^{-1})\\uparrow_{\\mathbb{T}^{2}})"
+    },
+    {
+        "gt_idx": [
+            0
+        ],
+        "gt": "$$\n\\textcircled{d}\\frac{q^8 r^8} {p^{2}}\n$$",
+        "pred_idx": [
+            0
+        ],
+        "pred": "\\[ \\frac{q^{8}r^{8}}{p^{2}} \\]",
+        "gt_position": [
+            85
+        ],
+        "pred_position": 47,
+        "norm_gt": "d\\fracq^8r^8p^2",
+        "norm_pred": "\\fracq^8r^8p^2",
+        "gt_category_type": "equation_isolated",
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "edit": 0.06666666666666667,
+        "img_id": "yanbaopptmerge_9081a70ff98b3e7d640660a9412c447d.pdf_1287_formula45.png",
+        "gt_cdm": "\\textcircled{d}\\frac{q^8 r^8} {p^{2}}",
+        "image_name": "yanbaopptmerge_9081a70ff98b3e7d640660a9412c447d.pdf_1287_formula45.png",
+        "upper_len": 15,
+        "metric": {
+            "Edit_dist": 0.06666666666666667,
+            "CDM": 0.933
+        },
+        "Edit_num": 1,
+        "img_id_cdm": "17",
+        "pred_cdm": "\\frac{q^{8}r^{8}}{p^{2}}"
+    },
+    {
+        "gt_idx": [
+            0
+        ],
+        "gt": "$$P_{I,I+1} = \\frac{1}{4}(1 + Z_{4I-3} X_{4I-1} Z_{4I+1})(1 + Z_{4I-1} X_{4I+1} Z_{4I+3}),$$",
+        "pred_idx": [
+            0
+        ],
+        "pred": "\\[ P_{I,I+1}=\\frac{1}{4}(1+Z_{4I-3}X_{4I-1}Z_{4I+1})(1+Z_{4I-1}X_{4I+1}Z_{4I+3}), \\]",
+        "gt_position": [
+            6
+        ],
+        "pred_position": 0,
+        "norm_gt": "p_i,i+1=\\frac14(1+z_4i-3x_4i-1z_4i+1)(1+z_4i-1x_4i+1z_4i+3),",
+        "norm_pred": "p_i,i+1=\\frac14(1+z_4i-3x_4i-1z_4i+1)(1+z_4i-1x_4i+1z_4i+3),",
+        "gt_category_type": "equation_isolated",
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "edit": 0.0,
+        "img_id": "page-ae356bde-652d-44a9-9e21-76cadf5a9dea_formula2.png",
+        "gt_cdm": "P_{I,I+1} = \\frac{1}{4}(1 + Z_{4I-3} X_{4I-1} Z_{4I+1})(1 + Z_{4I-1} X_{4I+1} Z_{4I+3}),",
+        "image_name": "page-ae356bde-652d-44a9-9e21-76cadf5a9dea_formula2.png",
+        "upper_len": 60,
+        "metric": {
+            "Edit_dist": 0.0,
+            "CDM": 1.0
+        },
+        "Edit_num": 0,
+        "img_id_cdm": "18",
+        "pred_cdm": "P_{I,I+1}=\\frac{1}{4}(1+Z_{4I-3}X_{4I-1}Z_{4I+1})(1+Z_{4I-1}X_{4I+1}Z_{4I+3}),"
+    },
+    {
+        "gt_idx": [
+            0
+        ],
+        "gt": "$${\\rho }_{1}( \\sigma )  \\mathrel{\\text{:=}} \\left( {\\exp\\{  {{\\Psi }_{n,\\varepsilon }^{( 1) }( {\\sigma ,{\\widehat{\\mu }}_{n,\\varepsilon }^{\\left( 0\\right) }}) }\\}  {\\pi }_{1}( \\sigma ) }\\right)  \\cdot  {\\left( {\\int }_{{\\bar{\\Theta }}_{1}}\\exp\\{  {\\Psi }_{n,\\varepsilon }^{( 1) }( \\sigma ,{\\widehat{\\mu }}_{n,\\varepsilon }) \\}  {\\pi }_{1}( \\sigma ) d\\sigma \\right) }^{-1},$$",
+        "pred_idx": [
+            0
+        ],
+        "pred": "\\[ \\rho_{1}(\\sigma):=\\left(\\exp\\{\\Psi_{n,\\varepsilon}^{(1)}(\\sigma,\\widehat{\\mu}_{n,\\varepsilon}^{(0)})\\}\\pi_{1}(\\sigma)\\right)\\cdot\\left(\\int_{\\overline{\\Theta}_{1}}\\exp\\{\\Psi_{n,\\varepsilon}^{(1)}(\\sigma,\\widehat{\\mu}_{n,\\varepsilon})\\}\\pi_{1}(\\sigma)d\\sigma\\right)^{-1}, \\]",
+        "gt_position": [
+            13
+        ],
+        "pred_position": 0,
+        "norm_gt": "{\\rho}_1(\\sigma)\\mathrel:=({\\exp{\\psi}_{n,\\varepsilon}^(1)({\\sigma,{\\widehat{\\mu}_{n,\\varepsilon}^(0))}{\\pi}_1(\\sigma)})\\cdot{({\\int}_{\\bar{\\theta}_1}\\exp{\\psi}_{n,\\varepsilon}^(1)(\\sigma,{\\widehat{\\mu}_{n,\\varepsilon}){\\pi}_1(\\sigma)d\\sigma)}^-1,",
+        "norm_pred": "\\rho_1(\\sigma):=(\\exp\\psi_{n,\\varepsilon}^(1)(\\sigma,\\widehat{\\mu}_{n,\\varepsilon}^(0))\\pi_1(\\sigma))\\cdot(\\int_{\\overline{\\theta}_1}\\exp\\psi_{n,\\varepsilon}^(1)(\\sigma,\\widehat{\\mu}_{n,\\varepsilon})\\pi_1(\\sigma)d\\sigma)^-1,",
+        "gt_category_type": "equation_isolated",
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "edit": 0.1417004048582996,
+        "img_id": "page-37a801d0-4422-4ddb-8b45-73b259396212_formula3.png",
+        "gt_cdm": "{\\rho }_{1}( \\sigma )  \\mathrel{\\text{:=}} \\left( {\\exp\\{  {{\\Psi }_{n,\\varepsilon }^{( 1) }( {\\sigma ,{\\widehat{\\mu }}_{n,\\varepsilon }^{\\left( 0\\right) }}) }\\}  {\\pi }_{1}( \\sigma ) }\\right)  \\cdot  {\\left( {\\int }_{{\\bar{\\Theta }}_{1}}\\exp\\{  {\\Psi }_{n,\\varepsilon }^{( 1) }( \\sigma ,{\\widehat{\\mu }}_{n,\\varepsilon }) \\}  {\\pi }_{1}( \\sigma ) d\\sigma \\right) }^{-1},",
+        "image_name": "page-37a801d0-4422-4ddb-8b45-73b259396212_formula3.png",
+        "upper_len": 247,
+        "metric": {
+            "Edit_dist": 0.1417004048582996,
+            "CDM": 0.987
+        },
+        "Edit_num": 35,
+        "img_id_cdm": "19",
+        "pred_cdm": "\\rho_{1}(\\sigma):=\\left(\\exp\\{\\Psi_{n,\\varepsilon}^{(1)}(\\sigma,\\widehat{\\mu}_{n,\\varepsilon}^{(0)})\\}\\pi_{1}(\\sigma)\\right)\\cdot\\left(\\int_{\\overline{\\Theta}_{1}}\\exp\\{\\Psi_{n,\\varepsilon}^{(1)}(\\sigma,\\widehat{\\mu}_{n,\\varepsilon})\\}\\pi_{1}(\\sigma)d\\sigma\\right)^{-1},"
+    },
+    {
+        "gt_idx": [
+            0
+        ],
+        "gt": "$$\na_{n} = 2^{n(n-1)/2} \\prod_{i=1}^{n-1} (2^{i} - 1).\n$$",
+        "pred_idx": [
+            0
+        ],
+        "pred": "\\[ a_{n}=2^{n(n-1)/2}\\prod_{i=1}^{n-1}(2^{i}-1). \\]",
+        "gt_position": [
+            32
+        ],
+        "pred_position": 0,
+        "norm_gt": "a_n=2^n(n-1)/2\\prod_i=1^n-1(2^i-1)",
+        "norm_pred": "a_n=2^n(n-1)/2\\prod_i=1^n-1(2^i-1)",
+        "gt_category_type": "equation_isolated",
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "edit": 0.0,
+        "img_id": "exam_paper_en-file-putnam-archive_1999_Solutions_1999s_page_002_formula11.png",
+        "gt_cdm": "a_{n} = 2^{n(n-1)/2} \\prod_{i=1}^{n-1} (2^{i} - 1).",
+        "image_name": "exam_paper_en-file-putnam-archive_1999_Solutions_1999s_page_002_formula11.png",
+        "upper_len": 34,
+        "metric": {
+            "Edit_dist": 0.0,
+            "CDM": 1.0
+        },
+        "Edit_num": 0,
+        "img_id_cdm": "20",
+        "pred_cdm": "a_{n}=2^{n(n-1)/2}\\prod_{i=1}^{n-1}(2^{i}-1)."
+    },
+    {
+        "gt_idx": [
+            0
+        ],
+        "gt": "$$\\mathcal{G}_q(\\mathfrak{l}, \\Phi, \\Phi) = \\sum_{\\substack{\\pi ~\\text{cuspidal} \\\\ c(\\pi) | \\mathfrak{uvq}}} \\lambda_\\pi(\\mathfrak{l}) \\sum_{\\psi \\in \\mathcal{B}(\\pi, \\mathfrak{uvq})} \\left| \\langle \\varphi_1 \\varphi_2^\\mathfrak{q}, \\psi \\rangle \\right|^2$$",
+        "pred_idx": [
+            0
+        ],
+        "pred": "\\[ \\mathcal{G}_{\\mathrm{q}}(\\mathfrak{l},\\Phi,\\Phi)=\\sum_{\\substack{\\pi\\mathrm{cuspidal}\\\\ \\mathrm{c}(\\pi)|\\mathrm{u v q}}}\\lambda_{\\pi}(\\mathfrak{l})\\sum_{\\substack{\\psi\\in\\mathcal{B}(\\pi,\\mathrm{u v q})}}|\\langle\\varphi_{1}\\varphi_{2}^{\\mathrm{q}},\\psi\\rangle|^{2} \\]",
+        "gt_position": [
+            5
+        ],
+        "pred_position": 0,
+        "norm_gt": "g_q(,\\phi,\\phi)=\\sum_{\\substack\\picuspidal\\\\c(\\pi)|uvq\\lambda_\\pi()\\sum_\\psi\\inb(\\pi,uvq)|\\langle\\varphi_1\\varphi_2^q,\\psi\\rangle|^2",
+        "norm_pred": "g_q(,\\phi,\\phi)=\\sum_{\\substack\\picuspidal\\\\(\\pi)|uvq\\lambda_{\\pi}()\\sum_{\\substack\\psi\\inb(\\pi,uvq)|\\langle\\varphi_1\\varphi_2^q,\\psi\\rangle|^2",
+        "gt_category_type": "equation_isolated",
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "edit": 0.09090909090909091,
+        "img_id": "page-e721a819-6dbf-453a-a7ad-857c24f9aa3e_formula6.png",
+        "gt_cdm": "\\mathcal{G}_q(\\mathfrak{l}, \\Phi, \\Phi) = \\sum_{\\substack{\\pi ~\\text{cuspidal} \\\\ c(\\pi) | \\mathfrak{uvq}}} \\lambda_\\pi(\\mathfrak{l}) \\sum_{\\psi \\in \\mathcal{B}(\\pi, \\mathfrak{uvq})} \\left| \\langle \\varphi_1 \\varphi_2^\\mathfrak{q}, \\psi \\rangle \\right|^2",
+        "image_name": "page-e721a819-6dbf-453a-a7ad-857c24f9aa3e_formula6.png",
+        "upper_len": 143,
+        "metric": {
+            "Edit_dist": 0.09090909090909091,
+            "CDM": 1.0
+        },
+        "Edit_num": 13,
+        "img_id_cdm": "21",
+        "pred_cdm": "\\mathcal{G}_{\\mathrm{q}}(\\mathfrak{l},\\Phi,\\Phi)=\\sum_{\\substack{\\pi\\mathrm{cuspidal}\\\\ \\mathrm{c}(\\pi)|\\mathrm{u v q}}}\\lambda_{\\pi}(\\mathfrak{l})\\sum_{\\substack{\\psi\\in\\mathcal{B}(\\pi,\\mathrm{u v q})}}|\\langle\\varphi_{1}\\varphi_{2}^{\\mathrm{q}},\\psi\\rangle|^{2}"
+    },
+    {
+        "gt_idx": [
+            0
+        ],
+        "gt": "$$\\lesssim  \\frac{1}{{\\sigma }_{K}^{ * }}\\left( {\\sigma \\sqrt{{MK}\\log d} + \\sqrt{M}B\\log d{\\|{\\mathbf{U}}^{ * }\\|}_{2,\\infty } + \\sqrt{M}{\\gamma }_{1}^{\\prime }}\\right)$$",
+        "pred_idx": [
+            0
+        ],
+        "pred": "\\[ \\lesssim\\frac{1}{\\sigma_{K}^{*}}\\Big(\\sigma\\sqrt{M K\\log d}+\\sqrt{M B}\\log d\\|\\mathbf{U}^{*}\\|_{2,\\infty}+\\sqrt{M}\\gamma_{1}^{\\prime}\\Big) \\]",
+        "gt_position": [
+            18
+        ],
+        "pred_position": 0,
+        "norm_gt": "\\lesssim\\frac1{\\sigma}_k^{*}({\\sigma\\sqrt{mk\\logd}+\\sqrtmb\\logd{\\|u^{*}\\|}_{2,\\infty}+\\sqrtm{\\gamma}_1^{\\prime})",
+        "norm_pred": "\\lesssim\\frac1{\\sigma_k^{*}\\big(\\sigma\\sqrt{mk\\logd}+\\sqrtmb\\logd\\|u^{*}\\|_{2,\\infty}+\\sqrtm\\gamma_1^{\\prime}\\big)",
+        "gt_category_type": "equation_isolated",
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "edit": 0.12280701754385964,
+        "img_id": "page-85377cdf-d6a2-4611-bd50-08795bf7acb6_formula17.png",
+        "gt_cdm": "\\lesssim  \\frac{1}{{\\sigma }_{K}^{ * }}\\left( {\\sigma \\sqrt{{MK}\\log d} + \\sqrt{M}B\\log d{\\|{\\mathbf{U}}^{ * }\\|}_{2,\\infty } + \\sqrt{M}{\\gamma }_{1}^{\\prime }}\\right)",
+        "image_name": "page-85377cdf-d6a2-4611-bd50-08795bf7acb6_formula17.png",
+        "upper_len": 114,
+        "metric": {
+            "Edit_dist": 0.12280701754385964,
+            "CDM": 1.0
+        },
+        "Edit_num": 14,
+        "img_id_cdm": "22",
+        "pred_cdm": "\\lesssim\\frac{1}{\\sigma_{K}^{*}}\\Big(\\sigma\\sqrt{M K\\log d}+\\sqrt{M B}\\log d\\|\\mathbf{U}^{*}\\|_{2,\\infty}+\\sqrt{M}\\gamma_{1}^{\\prime}\\Big)"
+    },
+    {
+        "gt_idx": [
+            0
+        ],
+        "gt": "$$1 + {2}^{2\\lambda n}/{d}^{2} \\leq  1 + {\\left| \\mathscr {B}\\right| }^{2}/{d}^{2} \\leq  1 + {\\delta }^{-2} = O\\left( 1\\right) ,$$",
+        "pred_idx": [
+            0
+        ],
+        "pred": "\\[ 1+2^{2\\lambda n}/d^{2}\\leq1+|\\mathcal{B}|^{2}/d^{2}\\leq1+\\delta^{-2}=0(1), \\]",
+        "gt_position": [
+            11
+        ],
+        "pred_position": 0,
+        "norm_gt": "1+2^{2\\lambdan}/d^2\\leq1+{|b|}^2/d^2\\leq1+{\\delta}^-2=o(1),",
+        "norm_pred": "1+2^{2\\lambdan}/d^2\\leq1+|b|^2/d^2\\leq1+\\delta^-2=0(1),",
+        "gt_category_type": "equation_isolated",
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "edit": 0.0847457627118644,
+        "img_id": "page-3ec8e45c-1c38-41d2-bb9d-c50745232f2a_formula4.png",
+        "gt_cdm": "1 + {2}^{2\\lambda n}/{d}^{2} \\leq  1 + {\\left| \\mathscr {B}\\right| }^{2}/{d}^{2} \\leq  1 + {\\delta }^{-2} = O\\left( 1\\right) ,",
+        "image_name": "page-3ec8e45c-1c38-41d2-bb9d-c50745232f2a_formula4.png",
+        "upper_len": 59,
+        "metric": {
+            "Edit_dist": 0.0847457627118644,
+            "CDM": 0.968
+        },
+        "Edit_num": 5,
+        "img_id_cdm": "23",
+        "pred_cdm": "1+2^{2\\lambda n}/d^{2}\\leq1+|\\mathcal{B}|^{2}/d^{2}\\leq1+\\delta^{-2}=0(1),"
+    },
+    {
+        "gt_idx": [
+            0
+        ],
+        "gt": "$$\n\\textcircled{d} a^{1 6}\n$$",
+        "pred_idx": [
+            ""
+        ],
+        "pred": "",
+        "gt_position": [
+            38
+        ],
+        "pred_position": "",
+        "norm_gt": "da^16",
+        "norm_pred": "",
+        "gt_category_type": "equation_isolated",
+        "pred_category_type": "",
+        "gt_attribute": [
+            {}
+        ],
+        "edit": 1,
+        "img_id": "yanbaopptmerge_9081a70ff98b3e7d640660a9412c447d.pdf_1287_formula19.png",
+        "gt_cdm": "\\textcircled{d} a^{1 6}",
+        "image_name": "yanbaopptmerge_9081a70ff98b3e7d640660a9412c447d.pdf_1287_formula19.png",
+        "upper_len": 5,
+        "metric": {
+            "Edit_dist": 1.0,
+            "CDM": 0.0
+        },
+        "Edit_num": 5,
+        "img_id_cdm": "24",
+        "pred_cdm": ""
+    },
+    {
+        "gt_idx": [
+            0
+        ],
+        "gt": "$$\\leq \\bar{\\mu}(\\cup_{l=0}^{k_n-1} \\Gamma_{n,l,j} \\cap (f_n, \\mathrm{d} f_n)^{-m_n}(\\cup_{(i,k) \\in \\mathcal{C}^2_n} C^i_{n,k})) - \\bar{\\mu}(\\Gamma_{n,j}) \\bar{\\mu}(\\cup_{(i,k) \\in \\mathcal{C}^2_n} C^i_{n,k}) + \\frac{\\epsilon}{3} \\bar{\\mu}(\\Gamma_{n,j}) \\bar{\\mu}(A)$$",
+        "pred_idx": [
+            0
+        ],
+        "pred": "\\[ \\leq\\bar{\\mu}(\\cup_{l=0}^{k_{n}}-1\\Gamma_{n,l,j}\\cap(f_{n},\\mathrm{d}f_{n})^{-m_{n}}(\\cup_{(i,k)\\in\\mathcal{C}_{n}^{2}}C_{n,k}^{i}))-\\bar{\\mu}(\\Gamma_{n,j})\\bar{\\mu}(\\cup_{(i,k)\\in\\mathcal{C}_{n}^{2}}C_{n,k}^{i})+\\frac{\\epsilon}{3}\\bar{\\mu}(\\Gamma_{n,j})\\bar{\\mu}(A) \\]",
+        "gt_position": [
+            4
+        ],
+        "pred_position": 0,
+        "norm_gt": "\\leq\\bar{\\mu}(\\cup_l=0^k_n-1\\gamma_{n,l,j}\\cap(f_n,df_n)^-m_n(\\cup_(i,k)\\inc^2_nc^i_{n,k}))-\\bar{\\mu}(\\gamma_{n,j})\\bar{\\mu}(\\cup_(i,k)\\inc^2_nc^i_{n,k})+\\frac{\\epsilon}3\\bar{\\mu}(\\gamma_{n,j})\\bar{\\mu}(a)",
+        "norm_pred": "\\leq\\bar{\\mu}(\\cup_l=0^k_n-1\\gamma_{n,l,j}\\cap(f_n,df_n)^-m_n(\\cup_(i,k)\\inc_n^2c_{n,k}^i))-\\bar{\\mu}(\\gamma_{n,j})\\bar{\\mu}(\\cup_(i,k)\\inc_n^2c_{n,k}^i)+\\frac{\\epsilon}3\\bar{\\mu}(\\gamma_{n,j})\\bar{\\mu}(a)",
+        "gt_category_type": "equation_isolated",
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "edit": 0.06829268292682927,
+        "img_id": "page-1ce383cc-63a3-43c9-b6f2-7498a952b65c_formula3.png",
+        "gt_cdm": "\\leq \\bar{\\mu}(\\cup_{l=0}^{k_n-1} \\Gamma_{n,l,j} \\cap (f_n, \\mathrm{d} f_n)^{-m_n}(\\cup_{(i,k) \\in \\mathcal{C}^2_n} C^i_{n,k})) - \\bar{\\mu}(\\Gamma_{n,j}) \\bar{\\mu}(\\cup_{(i,k) \\in \\mathcal{C}^2_n} C^i_{n,k}) + \\frac{\\epsilon}{3} \\bar{\\mu}(\\Gamma_{n,j}) \\bar{\\mu}(A)",
+        "image_name": "page-1ce383cc-63a3-43c9-b6f2-7498a952b65c_formula3.png",
+        "upper_len": 205,
+        "metric": {
+            "Edit_dist": 0.06829268292682927,
+            "CDM": 1.0
+        },
+        "Edit_num": 14,
+        "img_id_cdm": "25",
+        "pred_cdm": "\\leq\\bar{\\mu}(\\cup_{l=0}^{k_{n}}-1\\Gamma_{n,l,j}\\cap(f_{n},\\mathrm{d}f_{n})^{-m_{n}}(\\cup_{(i,k)\\in\\mathcal{C}_{n}^{2}}C_{n,k}^{i}))-\\bar{\\mu}(\\Gamma_{n,j})\\bar{\\mu}(\\cup_{(i,k)\\in\\mathcal{C}_{n}^{2}}C_{n,k}^{i})+\\frac{\\epsilon}{3}\\bar{\\mu}(\\Gamma_{n,j})\\bar{\\mu}(A)"
+    },
+    {
+        "gt_idx": [
+            0
+        ],
+        "gt": "$$\\mathbf{F e}_{3} \\mathbf{O}_{4} \\text{的相对分子质量}  = 5 6 \\times3+1 6 \\times4=2 3 2$$",
+        "pred_idx": [
+            0
+        ],
+        "pred": "\\[ ## Fe_{3}O_{4} 的相对分子质量 = 56 \\times 3 + 16 \\times 4 = 232 \\]",
+        "edit": 0.1,
+        "gt_category_type": "equation_isolated",
+        "gt_position": [
+            3
+        ],
+        "pred_position": 0,
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "img_id": "yanbaopptmerge_yanbaoPPT_1465_formula0.png",
+        "norm_gt": "fe_3o_4{的相对分子质量}=56\\times3+16\\times4=232",
+        "norm_pred": "##fe_3o_4的相对分子质量=56\\times3+16\\times4=232",
+        "gt_cdm": "\\mathbf{F e}_{3} \\mathbf{O}_{4} \\text{的相对分子质量}  = 5 6 \\times3+1 6 \\times4=2 3 2",
+        "image_name": "yanbaopptmerge_yanbaoPPT_1465_formula0.png",
+        "upper_len": 40,
+        "metric": {
+            "Edit_dist": 0.1,
+            "CDM": 1.0
+        },
+        "Edit_num": 4,
+        "img_id_cdm": "26",
+        "pred_cdm": "## Fe_{3}O_{4} 的相对分子质量 = 56 \\times 3 + 16 \\times 4 = 232"
+    },
+    {
+        "gt_idx": [
+            0
+        ],
+        "gt": "$$\\left\\{\n\\begin{array}{l}\nf(x) = \\sqrt{a(x-b)} + \\sqrt{c(d-x)} \\Rightarrow h(x) = -\\sqrt{a(d-x)} + \\sqrt{c(x-b)} \\\\\n{(x-b)和(d-x)\\text交换位置,} \\sqrt{a(d-x)} \\text{前再添负号}\n\\end{array}\n\\right.$$",
+        "pred_idx": [
+            0
+        ],
+        "pred": "\\[\\left\\{ \\begin{array}{l} f(x)=\\sqrt{a(x-b)}+\\sqrt{c(d-x)}\\Rightarrow h(x)=-\\sqrt{a(d-x)}+\\sqrt{c(x-b)}\\\\(x-b)和(d-x)交换位置,\\sqrt{a(d-x)}前再添负号 \\end{array} \\right.\\]",
+        "gt_position": [
+            12
+        ],
+        "pred_position": 0,
+        "norm_gt": "f(x)=\\sqrta(x-b)+\\sqrtc(d-x)\\rightarrowh(x)=-\\sqrta(d-x)+\\sqrtc(x-b)\\\\(x-b)和(d-x)交换位置,\\sqrta(d-x){前再添负号}",
+        "norm_pred": "f(x)=\\sqrta(x-b)+\\sqrtc(d-x)\\rightarrowh(x)=-\\sqrta(d-x)+\\sqrtc(x-b)\\\\(x-b)和(d-x)交换位置,\\sqrta(d-x)前再添负号",
+        "gt_category_type": "equation_isolated",
+        "pred_category_type": "equation_inline",
+        "gt_attribute": [
+            {}
+        ],
+        "edit": 0.019230769230769232,
+        "img_id": "page-b21c7247-a843-4316-a44d-c3365077f077_formula0.png",
+        "gt_cdm": "\\left\\{\n\\begin{array}{l}\nf(x) = \\sqrt{a(x-b)} + \\sqrt{c(d-x)} \\Rightarrow h(x) = -\\sqrt{a(d-x)} + \\sqrt{c(x-b)} \\\\\n{(x-b)和(d-x)\\text交换位置,} \\sqrt{a(d-x)} \\text{前再添负号}\n\\end{array}\n\\right.",
+        "image_name": "page-b21c7247-a843-4316-a44d-c3365077f077_formula0.png",
+        "upper_len": 104,
+        "metric": {
+            "Edit_dist": 0.019230769230769232,
+            "CDM": 0.0
+        },
+        "Edit_num": 2,
+        "img_id_cdm": "27",
+        "pred_cdm": "\\left\\{ \\begin{array}{l} f(x)=\\sqrt{a(x-b)}+\\sqrt{c(d-x)}\\Rightarrow h(x)=-\\sqrt{a(d-x)}+\\sqrt{c(x-b)}\\\\(x-b)和(d-x)交换位置,\\sqrt{a(d-x)}前再添负号 \\end{array} \\right."
+    },
+    {
+        "gt_idx": [
+            0
+        ],
+        "gt": "$${y}_{\\text{semi}_j} = \\left\\{\\begin{array}{l} 0 \\text{ ,不拆解次品半成品}j \\\\  1\\text{,拆解} \\end{array}\\right.$$",
+        "pred_idx": [
+            ""
+        ],
+        "pred": "",
+        "gt_position": [
+            9
+        ],
+        "pred_position": "",
+        "norm_gt": "y_semi_j=0{,不拆解次品半成品}j\\\\1{,拆解}",
+        "norm_pred": "",
+        "gt_category_type": "equation_isolated",
+        "pred_category_type": "",
+        "gt_attribute": [
+            {}
+        ],
+        "edit": 1,
+        "img_id": "page-4b8f8a9d-e061-4207-a42e-ebf9b7090099_formula0.png",
+        "gt_cdm": "{y}_{\\text{semi}_j} = \\left\\{\\begin{array}{l} 0 \\text{ ,不拆解次品半成品}j \\\\  1\\text{,拆解} \\end{array}\\right.",
+        "image_name": "page-4b8f8a9d-e061-4207-a42e-ebf9b7090099_formula0.png",
+        "upper_len": 30,
+        "metric": {
+            "Edit_dist": 1.0,
+            "CDM": 0.0
+        },
+        "Edit_num": 30,
+        "img_id_cdm": "28",
+        "pred_cdm": ""
+    },
+    {
+        "gt_idx": [
+            0
+        ],
+        "gt": "$$\n\\therefore F\\left(\\frac{3\\sqrt{3}}2,0\\right),\n$$",
+        "pred_idx": [
+            1
+        ],
+        "pred": "\\[\\therefore F\\left(\\frac{3\\sqrt{3}}{2},0\\right),\\]",
+        "edit": 0.0,
+        "gt_category_type": "equation_isolated",
+        "gt_position": [
+            6
+        ],
+        "pred_position": 0,
+        "pred_category_type": "equation_inline",
+        "gt_attribute": [
+            {}
+        ],
+        "img_id": "jiaocaineedrop_33137159.pdf_3_formula4.png",
+        "norm_gt": "\\thereforef(\\frac{3\\sqrt3}2,0),",
+        "norm_pred": "\\thereforef(\\frac{3\\sqrt3}2,0),",
+        "gt_cdm": "\\therefore F\\left(\\frac{3\\sqrt{3}}2,0\\right),",
+        "image_name": "jiaocaineedrop_33137159.pdf_3_formula4.png",
+        "upper_len": 31,
+        "metric": {
+            "Edit_dist": 0.0,
+            "CDM": 1.0
+        },
+        "Edit_num": 0,
+        "img_id_cdm": "29",
+        "pred_cdm": "\\therefore F\\left(\\frac{3\\sqrt{3}}{2},0\\right),"
+    },
+    {
+        "gt_idx": [
+            0
+        ],
+        "gt": "$$\n2 4 \\div1. 2=2 0\n$$",
+        "pred_idx": [
+            ""
+        ],
+        "pred": "",
+        "gt_position": [
+            4
+        ],
+        "pred_position": "",
+        "norm_gt": "24\\div1.2=20",
+        "norm_pred": "",
+        "gt_category_type": "equation_isolated",
+        "pred_category_type": "",
+        "gt_attribute": [
+            {}
+        ],
+        "edit": 1,
+        "img_id": "jiaocaineedrop_jiaocai_needrop_en_541_formula3.png",
+        "gt_cdm": "2 4 \\div1. 2=2 0",
+        "image_name": "jiaocaineedrop_jiaocai_needrop_en_541_formula3.png",
+        "upper_len": 12,
+        "metric": {
+            "Edit_dist": 1.0,
+            "CDM": 0.0
+        },
+        "Edit_num": 12,
+        "img_id_cdm": "30",
+        "pred_cdm": ""
+    },
+    {
+        "gt_idx": [
+            0
+        ],
+        "gt": "$$\\operatorname{CSTE} = \\mathop{\\sum }\\limits_{{j = 1}}^{n}\\left\\lbrack  \\frac{{Q}_{\\mathrm{c}}\\left( {t}_{j}\\right) }{{\\mathrm{{COP}}}_{\\text{bin }}\\left( {t}_{j}\\right) }\\right\\rbrack   \\times  {n}_{j} \\cdots \\tag{A.6}$$",
+        "pred_idx": [
+            0
+        ],
+        "pred": "\\[ \\mathrm{CSTE}=\\sum_{j=1}^{n}\\left[\\frac{Q_{c}(t_{j})}{\\mathrm{COP}_{\\mathrm{bin}}(t_{j})}\\right]\\times n_{j} \\]",
+        "edit": 0.43529411764705883,
+        "gt_category_type": "equation_isolated",
+        "gt_position": [
+            15
+        ],
+        "pred_position": 0,
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "img_id": "page-e2fbf592-51f5-431a-8ae6-0c62e3349e89_formula2.png",
+        "norm_gt": "cste=\\mathop{\\sum}\\limits_j=1^n\\lbrack\\fracq_(t_j)cop_bin(t_j)}\\rbrack\\timesn_j\\cdots",
+        "norm_pred": "cste=\\sum_j=1^n[\\fracq_(t_j)cop_bin(t_j)]\\timesn_j",
+        "gt_cdm": "\\operatorname{CSTE} = \\mathop{\\sum }\\limits_{{j = 1}}^{n}\\left\\lbrack  \\frac{{Q}_{\\mathrm{c}}\\left( {t}_{j}\\right) }{{\\mathrm{{COP}}}_{\\text{bin }}\\left( {t}_{j}\\right) }\\right\\rbrack   \\times  {n}_{j} \\cdots",
+        "image_name": "page-e2fbf592-51f5-431a-8ae6-0c62e3349e89_formula2.png",
+        "upper_len": 85,
+        "metric": {
+            "Edit_dist": 0.43529411764705883,
+            "CDM": 0.955
+        },
+        "Edit_num": 37,
+        "img_id_cdm": "31",
+        "pred_cdm": "\\mathrm{CSTE}=\\sum_{j=1}^{n}\\left[\\frac{Q_{c}(t_{j})}{\\mathrm{COP}_{\\mathrm{bin}}(t_{j})}\\right]\\times n_{j}"
+    },
+    {
+        "gt_idx": [
+            0
+        ],
+        "gt": "$$\n4\\frac34-\\frac12\\!=\\!4\\,\\frac14\n$$",
+        "pred_idx": [
+            0
+        ],
+        "pred": "\\[ 4\\frac{3}{4}-\\frac{1}{2}=4\\frac{1}{4} \\]",
+        "gt_position": [
+            11
+        ],
+        "pred_position": 0,
+        "norm_gt": "4\\frac34-\\frac12=4\\frac14",
+        "norm_pred": "4\\frac34-\\frac12=4\\frac14",
+        "gt_category_type": "equation_isolated",
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "edit": 0.0,
+        "img_id": "jiaocaineedrop_jiaocai_needrop_en_1496_formula8.png",
+        "gt_cdm": "4\\frac34-\\frac12\\!=\\!4\\,\\frac14",
+        "image_name": "jiaocaineedrop_jiaocai_needrop_en_1496_formula8.png",
+        "upper_len": 25,
+        "metric": {
+            "Edit_dist": 0.0,
+            "CDM": 1.0
+        },
+        "Edit_num": 0,
+        "img_id_cdm": "32",
+        "pred_cdm": "4\\frac{3}{4}-\\frac{1}{2}=4\\frac{1}{4}"
+    },
+    {
+        "gt_idx": [
+            0
+        ],
+        "gt": "$$120+58=178$$",
+        "pred_idx": [
+            0
+        ],
+        "pred": "\\[ ## 120 +58 = 178 \\]",
+        "gt_position": [
+            8
+        ],
+        "pred_position": 0,
+        "norm_gt": "120+58=178",
+        "norm_pred": "##120+58=178",
+        "gt_category_type": "equation_isolated",
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "edit": 0.16666666666666666,
+        "img_id": "jiaocaineedrop_jiaocai_needrop_en_2518_formula3.png",
+        "gt_cdm": "120+58=178",
+        "image_name": "jiaocaineedrop_jiaocai_needrop_en_2518_formula3.png",
+        "upper_len": 12,
+        "metric": {
+            "Edit_dist": 0.16666666666666666,
+            "CDM": 1.0
+        },
+        "Edit_num": 2,
+        "img_id_cdm": "33",
+        "pred_cdm": "## 120 +58 = 178"
+    },
+    {
+        "gt_idx": [
+            0
+        ],
+        "gt": "$$\\therefore a_{n}=n^{2}\\cdot2^{n}$$",
+        "pred_idx": [
+            0
+        ],
+        "pred": "\\[ \\therefore a_{n}=n^{2}\\cdot2^{n} \\]",
+        "gt_position": [
+            11
+        ],
+        "pred_position": 0,
+        "norm_gt": "\\thereforea_n=n^2\\cdot2^n",
+        "norm_pred": "\\thereforea_n=n^2\\cdot2^n",
+        "gt_category_type": "equation_isolated",
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "edit": 0.0,
+        "img_id": "jiaocaineedrop_jiaocai_needrop_en_1761_formula1.png",
+        "gt_cdm": "\\therefore a_{n}=n^{2}\\cdot2^{n}",
+        "image_name": "jiaocaineedrop_jiaocai_needrop_en_1761_formula1.png",
+        "upper_len": 25,
+        "metric": {
+            "Edit_dist": 0.0,
+            "CDM": 1.0
+        },
+        "Edit_num": 0,
+        "img_id_cdm": "34",
+        "pred_cdm": "\\therefore a_{n}=n^{2}\\cdot2^{n}"
+    },
+    {
+        "gt_idx": [
+            0
+        ],
+        "gt": "$$\\left. \\begin{array}{l} {f}_{1} = {P}_{G1} - {P}_{D1} - {U}_{1}\\mathop{\\sum }\\limits_{{j = 1}}^{n}{U}_{j}\\left\\lbrack  {{G}_{1j}\\cos \\left( {{\\delta }_{1} - {\\delta }_{j}}\\right)  + {B}_{1j}\\sin \\left( {{\\delta }_{1} - {\\delta }_{j}}\\right) }\\right\\rbrack   = 0 \\\\  \\vdots \\\\  {f}_{n} = {P}_{Gn} - {P}_{Dn} - {U}_{n}\\mathop{\\sum }\\limits_{{j = 1}}^{n}{U}_{j}\\left\\lbrack  {{G}_{nj}\\cos \\left( {{\\delta }_{n} - {\\delta }_{j}}\\right)  + {B}_{nj}\\sin \\left( {{\\delta }_{n} - {\\delta }_{j}}\\right) }\\right\\rbrack   = 0 \\\\  {f}_{n + 1} = {Q}_{G1} - {Q}_{D1} + {U}_{1}\\mathop{\\sum }\\limits_{{j = 1}}^{n}{U}_{j}\\left\\lbrack  {{B}_{1j}\\cos \\left( {{\\delta }_{1} - {\\delta }_{j}}\\right)  - {G}_{1j}\\sin \\left( {{\\delta }_{1} - {\\delta }_{j}}\\right) }\\right\\rbrack   = 0 \\\\  \\vdots \\\\  {f}_{2n + 1} = {Q}_{Gn} - {Q}_{Dn} - {U}_{n}\\mathop{\\sum }\\limits_{{j = 1}}^{n}{U}_{j}\\left\\lbrack  {{B}_{nj}\\cos \\left( {{\\delta }_{n} - {\\delta }_{j}}\\right)  - {G}_{nj}\\sin \\left( {{\\delta }_{n} - {\\delta }_{j}}\\right) }\\right\\rbrack   = 0 \\end{array}\\right\\}$$",
+        "pred_idx": [
+            0
+        ],
+        "pred": "\\[\\begin{array}{l} {&f_{1}=P_{G1}-P_{D1}-U_{1}\\sum_{j=1}^{n}U_{j}\\left[G_{1j}\\cos(\\delta_{1}-\\delta_{j})+B_{1j}\\sin(\\delta_{1}-\\delta_{j})\\right]=0} \\\\ {&\\vdots} \\\\ {&f_{n}=P_{Gn}-P_{Dn}-U_{n}\\sum_{j=1}^{n}U_{j}\\left[G_{nj}\\cos(\\delta_{n}-\\delta_{j})+B_{nj}\\sin(\\delta_{n}-\\delta_{j})\\right]=0} \\\\ {&f_{n+1}=Q_{G1}-Q_{D1}+U_{1}\\sum_{j=1}^{n}U_{j}\\left[B_{1j}\\cos(\\delta_{1}-\\delta_{j})-G_{1j}\\sin(\\delta_{1}-\\delta_{j})\\right]=0} \\\\ {&\\vdots} \\\\ {&f_{2n+1}=Q_{Gn}-Q_{Dn}-U_{n}\\sum_{j=1}^{n}U_{j}\\left[B_{nj}\\cos(\\delta_{n}-\\delta_{j})-G_{nj}\\sin(\\delta_{n}-\\delta_{j})\\right]=0} \\end{array}\\]",
+        "gt_position": [
+            27
+        ],
+        "pred_position": 18,
+        "norm_gt": ".f_1=p_g1-p_d1-u_1\\mathop{\\sum}\\limits_j=1^nu_j\\lbrack{g_1j\\cos({\\delta}_1-{\\delta}_j})+b_1j\\sin({\\delta}_1-{\\delta}_j})}\\rbrack=0\\\\\\vdots\\\\f_n=p_gn-p_dn-u_n\\mathop{\\sum}\\limits_j=1^nu_j\\lbrack{g_nj\\cos({\\delta}_n-{\\delta}_j})+b_nj\\sin({\\delta}_n-{\\delta}_j})}\\rbrack=0\\\\f_n+1=q_g1-q_d1+u_1\\mathop{\\sum}\\limits_j=1^nu_j\\lbrack{b_1j\\cos({\\delta}_1-{\\delta}_j})-g_1j\\sin({\\delta}_1-{\\delta}_j})}\\rbrack=0\\\\\\vdots\\\\f_2n+1=q_gn-q_dn-u_n\\mathop{\\sum}\\limits_j=1^nu_j\\lbrack{b_nj\\cos({\\delta}_n-{\\delta}_j})-g_nj\\sin({\\delta}_n-{\\delta}_j})}\\rbrack=0",
+        "norm_pred": "f_1=p_g1-p_d1-u_1\\sum_j=1^nu_j[g_1j\\cos(\\delta_1-\\delta_j)+b_1j\\sin(\\delta_1-\\delta_j)]=0\\\\{\\vdots}\\\\f_n=p_gn-p_dn-u_n\\sum_j=1^nu_j[g_nj\\cos(\\delta_n-\\delta_j)+b_nj\\sin(\\delta_n-\\delta_j)]=0\\\\f_n+1=q_g1-q_d1+u_1\\sum_j=1^nu_j[b_1j\\cos(\\delta_1-\\delta_j)-g_1j\\sin(\\delta_1-\\delta_j)]=0\\\\{\\vdots}\\\\f_2n+1=q_gn-q_dn-u_n\\sum_j=1^nu_j[b_nj\\cos(\\delta_n-\\delta_j)-g_nj\\sin(\\delta_n-\\delta_j)]=0",
+        "gt_category_type": "equation_isolated",
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "edit": 0.3180147058823529,
+        "img_id": "page-74c7629d-b064-4b8f-8667-bf943f5ba367_formula7.png",
+        "gt_cdm": "\\left. \\begin{array}{l} {f}_{1} = {P}_{G1} - {P}_{D1} - {U}_{1}\\mathop{\\sum }\\limits_{{j = 1}}^{n}{U}_{j}\\left\\lbrack  {{G}_{1j}\\cos \\left( {{\\delta }_{1} - {\\delta }_{j}}\\right)  + {B}_{1j}\\sin \\left( {{\\delta }_{1} - {\\delta }_{j}}\\right) }\\right\\rbrack   = 0 \\\\  \\vdots \\\\  {f}_{n} = {P}_{Gn} - {P}_{Dn} - {U}_{n}\\mathop{\\sum }\\limits_{{j = 1}}^{n}{U}_{j}\\left\\lbrack  {{G}_{nj}\\cos \\left( {{\\delta }_{n} - {\\delta }_{j}}\\right)  + {B}_{nj}\\sin \\left( {{\\delta }_{n} - {\\delta }_{j}}\\right) }\\right\\rbrack   = 0 \\\\  {f}_{n + 1} = {Q}_{G1} - {Q}_{D1} + {U}_{1}\\mathop{\\sum }\\limits_{{j = 1}}^{n}{U}_{j}\\left\\lbrack  {{B}_{1j}\\cos \\left( {{\\delta }_{1} - {\\delta }_{j}}\\right)  - {G}_{1j}\\sin \\left( {{\\delta }_{1} - {\\delta }_{j}}\\right) }\\right\\rbrack   = 0 \\\\  \\vdots \\\\  {f}_{2n + 1} = {Q}_{Gn} - {Q}_{Dn} - {U}_{n}\\mathop{\\sum }\\limits_{{j = 1}}^{n}{U}_{j}\\left\\lbrack  {{B}_{nj}\\cos \\left( {{\\delta }_{n} - {\\delta }_{j}}\\right)  - {G}_{nj}\\sin \\left( {{\\delta }_{n} - {\\delta }_{j}}\\right) }\\right\\rbrack   = 0 \\end{array}\\right\\}",
+        "pred_cdm_alt": "\\begin{array}{l}&f_{1}=P_{G1}-P_{D1}-U_{1}\\sum_{j=1}^{n}U_{j}\\left[G_{1j}\\cos(\\delta_{1}-\\delta_{j})+B_{1j}\\sin(\\delta_{1}-\\delta_{j})\\right]=0\\\\&\\vdots\\\\&f_{n}=P_{Gn}-P_{Dn}-U_{n}\\sum_{j=1}^{n}U_{j}\\left[G_{nj}\\cos(\\delta_{n}-\\delta_{j})+B_{nj}\\sin(\\delta_{n}-\\delta_{j})\\right]=0\\\\&f_{n+1}=Q_{G1}-Q_{D1}+U_{1}\\sum_{j=1}^{n}U_{j}\\left[B_{1j}\\cos(\\delta_{1}-\\delta_{j})-G_{1j}\\sin(\\delta_{1}-\\delta_{j})\\right]=0\\\\&\\vdots\\\\&f_{2n+1}=Q_{Gn}-Q_{Dn}-U_{n}\\sum_{j=1}^{n}U_{j}\\left[B_{nj}\\cos(\\delta_{n}-\\delta_{j})-G_{nj}\\sin(\\delta_{n}-\\delta_{j})\\right]=0\\end{array}",
+        "image_name": "page-74c7629d-b064-4b8f-8667-bf943f5ba367_formula7.png",
+        "upper_len": 544,
+        "metric": {
+            "Edit_dist": 0.3180147058823529,
+            "CDM": 0.998
+        },
+        "Edit_num": 173,
+        "img_id_cdm": "35",
+        "pred_cdm": "\\begin{array}{l} {&f_{1}=P_{G1}-P_{D1}-U_{1}\\sum_{j=1}^{n}U_{j}\\left[G_{1j}\\cos(\\delta_{1}-\\delta_{j})+B_{1j}\\sin(\\delta_{1}-\\delta_{j})\\right]=0} \\\\ {&\\vdots} \\\\ {&f_{n}=P_{Gn}-P_{Dn}-U_{n}\\sum_{j=1}^{n}U_{j}\\left[G_{nj}\\cos(\\delta_{n}-\\delta_{j})+B_{nj}\\sin(\\delta_{n}-\\delta_{j})\\right]=0} \\\\ {&f_{n+1}=Q_{G1}-Q_{D1}+U_{1}\\sum_{j=1}^{n}U_{j}\\left[B_{1j}\\cos(\\delta_{1}-\\delta_{j})-G_{1j}\\sin(\\delta_{1}-\\delta_{j})\\right]=0} \\\\ {&\\vdots} \\\\ {&f_{2n+1}=Q_{Gn}-Q_{Dn}-U_{n}\\sum_{j=1}^{n}U_{j}\\left[B_{nj}\\cos(\\delta_{n}-\\delta_{j})-G_{nj}\\sin(\\delta_{n}-\\delta_{j})\\right]=0} \\end{array}"
+    },
+    {
+        "gt_idx": [
+            0
+        ],
+        "gt": "$$12.48-0.48 =$$",
+        "pred_idx": [
+            0
+        ],
+        "pred": "\\[ ### 12.48 -0.48= \\]",
+        "gt_position": [
+            38
+        ],
+        "pred_position": 0,
+        "norm_gt": "12.48-0.48=",
+        "norm_pred": "###12.48-0.48=",
+        "gt_category_type": "equation_isolated",
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "edit": 0.21428571428571427,
+        "img_id": "jiaocaineedrop_jiaocai_needrop_en_2518_formula24.png",
+        "gt_cdm": "12.48-0.48 =",
+        "image_name": "jiaocaineedrop_jiaocai_needrop_en_2518_formula24.png",
+        "upper_len": 14,
+        "metric": {
+            "Edit_dist": 0.21428571428571427,
+            "CDM": 1.0
+        },
+        "Edit_num": 3,
+        "img_id_cdm": "36",
+        "pred_cdm": "### 12.48 -0.48="
+    },
+    {
+        "gt_idx": [
+            0
+        ],
+        "gt": "$$i = 1,2,\\ldots ,n$$",
+        "pred_idx": [
+            ""
+        ],
+        "pred": "",
+        "gt_position": [
+            20
+        ],
+        "pred_position": "",
+        "norm_gt": "i=1,2,\\ldots,n",
+        "norm_pred": "",
+        "gt_category_type": "equation_isolated",
+        "pred_category_type": "",
+        "gt_attribute": [
+            {}
+        ],
+        "edit": 1,
+        "img_id": "page-74c7629d-b064-4b8f-8667-bf943f5ba367_formula14.png",
+        "gt_cdm": "i = 1,2,\\ldots ,n",
+        "image_name": "page-74c7629d-b064-4b8f-8667-bf943f5ba367_formula14.png",
+        "upper_len": 14,
+        "metric": {
+            "Edit_dist": 1.0,
+            "CDM": 0.0
+        },
+        "Edit_num": 14,
+        "img_id_cdm": "37",
+        "pred_cdm": ""
+    },
+    {
+        "gt_idx": [
+            0
+        ],
+        "gt": "$$\\left. {\\frac{3}{2}\\frac{c}{{T}_{1}^{2}}\\left\\lbrack  {{e}^{-\\gamma /{v}_{a}{}^{2 }}\\left( {\\frac{1}{{v}_{a}^{2}} + \\frac{1}{\\gamma }}\\right)  - {e}^{-\\gamma /{v}_{1}{}^{2 }}\\left( {\\frac{1}{{v}_{1}^{2}} + \\frac{1}{\\gamma }}\\right) }\\right\\rbrack  }\\right\\}$$",
+        "pred_idx": [
+            0
+        ],
+        "pred": "\\[\\frac{3}{2}\\frac{c}{T_{1}^{2}}\\left[e^{-y_{1}t_{0}}\\left(\\frac{1}{v_{0}^{2}}+\\frac{1}{y}\\right)-e^{-y_{1}t_{1}}\\left(\\frac{1}{v_{1}^{2}}+\\frac{1}{y}\\right)\\right]\\]",
+        "gt_position": [
+            1
+        ],
+        "pred_position": 0,
+        "norm_gt": ".{\\frac32\\fract_1^2\\lbrack{e^-\\gamma/v_a^2({\\frac1v_a^2+\\frac1{\\gamma})-e^-\\gamma/v_1^2({\\frac1v_1^2+\\frac1{\\gamma})}\\rbrack}",
+        "norm_pred": "\\frac32\\fract_1^2[e^-y_1t_0(\\frac1v_0^2+\\frac1y)-e^-y_1t_1(\\frac1v_1^2+\\frac1y)]",
+        "gt_category_type": "equation_isolated",
+        "pred_category_type": "equation_inline",
+        "gt_attribute": [
+            {}
+        ],
+        "edit": 0.472,
+        "img_id": "page-c9654418-0624-48d4-8be7-6065f45dd1f9_formula1.png",
+        "gt_cdm": "\\left. {\\frac{3}{2}\\frac{c}{{T}_{1}^{2}}\\left\\lbrack  {{e}^{-\\gamma /{v}_{a}{}^{2 }}\\left( {\\frac{1}{{v}_{a}^{2}} + \\frac{1}{\\gamma }}\\right)  - {e}^{-\\gamma /{v}_{1}{}^{2 }}\\left( {\\frac{1}{{v}_{1}^{2}} + \\frac{1}{\\gamma }}\\right) }\\right\\rbrack  }\\right\\}",
+        "image_name": "page-c9654418-0624-48d4-8be7-6065f45dd1f9_formula1.png",
+        "upper_len": 125,
+        "metric": {
+            "Edit_dist": 0.472,
+            "CDM": 0.753
+        },
+        "Edit_num": 59,
+        "img_id_cdm": "38",
+        "pred_cdm": "\\frac{3}{2}\\frac{c}{T_{1}^{2}}\\left[e^{-y_{1}t_{0}}\\left(\\frac{1}{v_{0}^{2}}+\\frac{1}{y}\\right)-e^{-y_{1}t_{1}}\\left(\\frac{1}{v_{1}^{2}}+\\frac{1}{y}\\right)\\right]"
+    },
+    {
+        "gt_idx": [
+            0
+        ],
+        "gt": "$$u _ {功分器-衰减网络} = { \\frac { 0 . 0 9 9 \\times 0 . 3 3 3 \\times 1 0 0 } { { \\sqrt { 2 } } \\times 1 1 . 5 } } = 0.203 \\mathrm { d B }$$",
+        "pred_idx": [
+            0
+        ],
+        "pred": "\\[M_{\\text{功分器-衰减网络}} = \\frac{0.099 \\times 0.333 \\times 100}{\\sqrt{2} \\times 11.5} = 0.203 \\text{dB}\\]",
+        "gt_position": [
+            3
+        ],
+        "pred_position": 0,
+        "norm_gt": "u_功分器-衰减网络={\\frac{0.099\\times0.333\\times100}{\\sqrt2}\\times11.5}=0.203db",
+        "norm_pred": "m_功分器-衰减网络=\\frac{0.099\\times0.333\\times100}{\\sqrt2\\times11.5}=0.203db",
+        "gt_category_type": "equation_isolated",
+        "pred_category_type": "equation_inline",
+        "gt_attribute": [
+            {}
+        ],
+        "edit": 0.04225352112676056,
+        "img_id": "book_zh_CNASGL0262018_extracted_page_82_formula1.png",
+        "gt_cdm": "u _ {功分器-衰减网络} = { \\frac { 0 . 0 9 9 \\times 0 . 3 3 3 \\times 1 0 0 } { { \\sqrt { 2 } } \\times 1 1 . 5 } } = 0.203 \\mathrm { d B }",
+        "image_name": "book_zh_CNASGL0262018_extracted_page_82_formula1.png",
+        "upper_len": 71,
+        "metric": {
+            "Edit_dist": 0.04225352112676056,
+            "CDM": 0.976
+        },
+        "Edit_num": 3,
+        "img_id_cdm": "39",
+        "pred_cdm": "M_{\\text{功分器-衰减网络}} = \\frac{0.099 \\times 0.333 \\times 100}{\\sqrt{2} \\times 11.5} = 0.203 \\text{dB}"
+    },
+    {
+        "gt_idx": [
+            0
+        ],
+        "gt": "$$\n\\begin{array} { l c r } { { u _ {2 } = 0 . 5\\% /\\sqrt { 3 } = 0 . 2 9 \\% } } \\\\ { { \\nu = ( 1 / 2 ) ( 1 0 / 1 0 0 ) ^ { - 2 } = 5 0 } } \\end{array}\n$$",
+        "pred_idx": [
+            0,
+            1
+        ],
+        "pred": "\\begin{array}{l} {u_{2}=0.5\\%/\\sqrt{3}=0.29\\%} \\\\ {v=(1/2)(10/100)^{-2}=50} \\end{array}",
+        "edit": 0.10416666666666667,
+        "gt_category_type": "equation_isolated",
+        "gt_position": [
+            10
+        ],
+        "pred_position": 0,
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "img_id": "book_zh_CNASGL0072018_extracted_page_48_formula3.png",
+        "norm_gt": "u_2=0.5\\%/\\sqrt3=0.29\\%\\\\\\nu=(1/2)(10/100)^-2=50",
+        "norm_pred": "u_2=0.5\\%/\\sqrt3=0.29\\%v=(1/2)(10/100)^-2=50",
+        "gt_cdm": "\\begin{array} { l c r } { { u _ {2 } = 0 . 5\\% /\\sqrt { 3 } = 0 . 2 9 \\% } } \\\\ { { \\nu = ( 1 / 2 ) ( 1 0 / 1 0 0 ) ^ { - 2 } = 5 0 } } \\end{array}",
+        "image_name": "book_zh_CNASGL0072018_extracted_page_48_formula3.png",
+        "upper_len": 48,
+        "metric": {
+            "Edit_dist": 0.10416666666666667,
+            "CDM": 0.972
+        },
+        "Edit_num": 5,
+        "img_id_cdm": "40",
+        "pred_cdm": "\\begin{array}{l} {u_{2}=0.5\\%/\\sqrt{3}=0.29\\%} \\\\ {v=(1/2)(10/100)^{-2}=50} \\end{array}"
+    },
+    {
+        "gt_idx": [
+            0
+        ],
+        "gt": "$$\\left(\\begin{array}{cccccccccccc}1 & {\\chi}_{80}^9 & {\\chi}_{20}^5 & {\\chi}_{20}^5 & {\\chi}_{20}^5 & {\\chi}_{20}^5 & {\\chi}_{20}^5 & {\\chi}_{20}^5 & {\\chi}_{80}^8 & {\\chi}_{80}^8\\\\ {\\chi}_{80}^9 & 1 & {\\chi}_{20}^5 & {\\chi}_{20}^5 & {\\chi}_{20}^5 & {\\chi}_{20}^5 & {\\chi}_{20}^5 & {\\chi}_{20}^5 & -{\\chi}_{80}^8 & -{\\chi}_{80}^8\\\\ {\\chi}_{50}^5 & {\\chi}_{20}^5 &  &  &  &  &  &  & 0 & 0\\\\ {\\chi}_{20}^5 & {\\chi}_{20}^5 &  &  &  &  &  &  & 0 & 0\\\\ {\\chi}_{20}^5 & {\\chi}_{20}^5 &  &  &  ***&  &  &  & 0 & 0\\\\ {\\chi}_{20}^5 & {\\chi}_{20}^5 &  &  &  &  &  &  & 0 & 0\\\\ {\\chi}_{20}^5 & {\\chi}_{20}^5 &  &  &  &  &  &  & 0 & 0\\\\ {\\chi}_{20}^5 & {\\chi}_{20}^5 &  &  &  &  &  &  & 0 & 0\\\\ {\\chi}_{80}^8 & {-\\chi}_{80}^8 & 0 & 0 & 0 & 0 & 0 & 0 & {-\\chi}_{20}^6 & {\\chi}_{180}^{14}\\\\ {\\chi}_{80}^8 & {-\\chi}_{80}^8 & 0 & 0 & 0 & 0 & 0 & 0 & {\\chi}_{180}^{14} & {-\\chi}_{20}^6\\end{array}\\right)\\tag{17}$$",
+        "pred_idx": [
+            3
+        ],
+        "pred": "\\begin{pmatrix}5\\&\\chi_{20}^{5}",
+        "gt_position": [
+            2
+        ],
+        "pred_position": 106,
+        "norm_gt": "(1{\\chi}_80^9{\\chi}_20^5{\\chi}_20^5{\\chi}_20^5{\\chi}_20^5{\\chi}_20^5{\\chi}_20^5{\\chi}_80^8{\\chi}_80^8\\\\{\\chi}_80^91{\\chi}_20^5{\\chi}_20^5{\\chi}_20^5{\\chi}_20^5{\\chi}_20^5{\\chi}_20^5-{\\chi}_80^8-{\\chi}_80^8\\\\{\\chi}_50^5{\\chi}_20^500\\\\{\\chi}_20^5{\\chi}_20^500\\\\{\\chi}_20^5{\\chi}_20^5***00\\\\{\\chi}_20^5{\\chi}_20^500\\\\{\\chi}_20^5{\\chi}_20^500\\\\{\\chi}_20^5{\\chi}_20^500\\\\{\\chi}_80^8-\\chi_80^8000000-\\chi_20^6{\\chi}_180^14\\\\{\\chi}_80^8-\\chi_80^8000000{\\chi}_180^14-\\chi_20^6)",
+        "norm_pred": "5\\&\\chi_20^5",
+        "gt_category_type": "equation_isolated",
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "edit": 0.976545842217484,
+        "img_id": "page-b4b6b1d1-5fa6-42ce-8a62-8a6ddd4608f6_formula0.png",
+        "gt_cdm": "\\left(\\begin{array}{cccccccccccc}1 & {\\chi}_{80}^9 & {\\chi}_{20}^5 & {\\chi}_{20}^5 & {\\chi}_{20}^5 & {\\chi}_{20}^5 & {\\chi}_{20}^5 & {\\chi}_{20}^5 & {\\chi}_{80}^8 & {\\chi}_{80}^8\\\\ {\\chi}_{80}^9 & 1 & {\\chi}_{20}^5 & {\\chi}_{20}^5 & {\\chi}_{20}^5 & {\\chi}_{20}^5 & {\\chi}_{20}^5 & {\\chi}_{20}^5 & -{\\chi}_{80}^8 & -{\\chi}_{80}^8\\\\ {\\chi}_{50}^5 & {\\chi}_{20}^5 &  &  &  &  &  &  & 0 & 0\\\\ {\\chi}_{20}^5 & {\\chi}_{20}^5 &  &  &  &  &  &  & 0 & 0\\\\ {\\chi}_{20}^5 & {\\chi}_{20}^5 &  &  &  ***&  &  &  & 0 & 0\\\\ {\\chi}_{20}^5 & {\\chi}_{20}^5 &  &  &  &  &  &  & 0 & 0\\\\ {\\chi}_{20}^5 & {\\chi}_{20}^5 &  &  &  &  &  &  & 0 & 0\\\\ {\\chi}_{20}^5 & {\\chi}_{20}^5 &  &  &  &  &  &  & 0 & 0\\\\ {\\chi}_{80}^8 & {-\\chi}_{80}^8 & 0 & 0 & 0 & 0 & 0 & 0 & {-\\chi}_{20}^6 & {\\chi}_{180}^{14}\\\\ {\\chi}_{80}^8 & {-\\chi}_{80}^8 & 0 & 0 & 0 & 0 & 0 & 0 & {\\chi}_{180}^{14} & {-\\chi}_{20}^6\\end{array}\\right)",
+        "image_name": "page-b4b6b1d1-5fa6-42ce-8a62-8a6ddd4608f6_formula0.png",
+        "upper_len": 469,
+        "metric": {
+            "Edit_dist": 0.976545842217484,
+            "CDM": 0.0
+        },
+        "Edit_num": 458,
+        "img_id_cdm": "41",
+        "pred_cdm": "\\begin{pmatrix}5\\&\\chi_{20}^{5}"
+    },
+    {
+        "gt_idx": [
+            0
+        ],
+        "gt": "$${\\rho }_{1}\\left( \\mathfrak{s}\\right)  = \\frac{-1}{\\sqrt{5}}\\left( \\begin{array}{ccc} 1 & \\sqrt{2} & \\sqrt{2} \\\\  \\sqrt{2} & 2\\cos \\frac{2\\pi }{5} & 2\\cos \\frac{6\\pi }{5} \\\\  \\sqrt{2} & 2\\cos \\frac{6\\pi }{5} & 2\\cos \\frac{2\\pi }{5} \\end{array}\\right) \\text{ and }{\\rho }_{1}\\left( \\mathfrak{t}\\right)  = \\operatorname{diag}\\left( {1,{\\zeta }_{5}^{2},{\\zeta }_{5}^{3}}\\right) .$$",
+        "pred_idx": [
+            0,
+            1
+        ],
+        "pred": "\\begin{array}{l} {\\rho_{1}(\\mathfrak{s})=\\frac{-1}{\\sqrt{5}}\\begin{pmatrix}1&\\sqrt{2}&\\sqrt{2}\\\\\\sqrt{2}&2\\cos\\frac{2\\pi}{5}&2\\cos\\frac{6\\pi}{5}\\\\\\sqrt{2}&2\\cos\\frac{6\\pi}{5}&2\\cos\\frac{2\\pi}{5}\\end{pmatrix}} \\\\ {\\rho_{1}(\\mathfrak{t})=\\mathrm{diag}(1,\\zeta_{5}^{2},\\zeta_{5}^{3}).} \\end{array}",
+        "edit": 0.08620689655172414,
+        "gt_category_type": "equation_isolated",
+        "gt_position": [
+            5
+        ],
+        "pred_position": 0,
+        "pred_category_type": "equation_inline",
+        "gt_attribute": [
+            {}
+        ],
+        "img_id": "page-b4b6b1d1-5fa6-42ce-8a62-8a6ddd4608f6_formula1.png",
+        "norm_gt": "{\\rho}_1(s)=\\frac-1{\\sqrt5}(1\\sqrt2\\sqrt2\\\\\\sqrt22\\cos\\frac{2\\pi}52\\cos\\frac{6\\pi}5\\\\\\sqrt22\\cos\\frac{6\\pi}52\\cos\\frac{2\\pi}5)and{\\rho}_1(t)=diag({1,{\\zeta}_5^2,{\\zeta}_5^3})",
+        "norm_pred": "\\rho_1(s)=\\frac-1{\\sqrt5}1\\sqrt2\\sqrt2\\\\\\sqrt22\\cos\\frac{2\\pi}52\\cos\\frac{6\\pi}5\\\\\\sqrt22\\cos\\frac{6\\pi}52\\cos\\frac{2\\pi}5\\rho_1(t)=diag(1,\\zeta_5^2,\\zeta_5^3)",
+        "gt_cdm": "{\\rho }_{1}\\left( \\mathfrak{s}\\right)  = \\frac{-1}{\\sqrt{5}}\\left( \\begin{array}{ccc} 1 & \\sqrt{2} & \\sqrt{2} \\\\  \\sqrt{2} & 2\\cos \\frac{2\\pi }{5} & 2\\cos \\frac{6\\pi }{5} \\\\  \\sqrt{2} & 2\\cos \\frac{6\\pi }{5} & 2\\cos \\frac{2\\pi }{5} \\end{array}\\right) \\text{ and }{\\rho }_{1}\\left( \\mathfrak{t}\\right)  = \\operatorname{diag}\\left( {1,{\\zeta }_{5}^{2},{\\zeta }_{5}^{3}}\\right) .",
+        "pred_cdm_alt": "\\rho_{1}(\\mathfrak{s})=\\frac{-1}{\\sqrt{5}}\\begin{pmatrix}1&\\sqrt{2}&\\sqrt{2}\\\\\\sqrt{2}&2\\cos\\frac{2\\pi}{5}&2\\cos\\frac{6\\pi}{5}\\\\\\sqrt{2}&2\\cos\\frac{6\\pi}{5}&2\\cos\\frac{2\\pi}{5}\\end{pmatrix} \\qquad \\rho_{1}(\\mathfrak{t})=diag(1,\\zeta_{5}^{2},\\zeta_{5}^{3}).",
+        "image_name": "page-b4b6b1d1-5fa6-42ce-8a62-8a6ddd4608f6_formula1.png",
+        "upper_len": 174,
+        "metric": {
+            "Edit_dist": 0.08620689655172414,
+            "CDM": 0.981
+        },
+        "Edit_num": 15,
+        "img_id_cdm": "42",
+        "pred_cdm": "\\rho_{1}(\\mathfrak{s})=\\frac{-1}{\\sqrt{5}}\\begin{pmatrix}1&\\sqrt{2}&\\sqrt{2}\\\\\\sqrt{2}&2\\cos\\frac{2\\pi}{5}&2\\cos\\frac{6\\pi}{5}\\\\\\sqrt{2}&2\\cos\\frac{6\\pi}{5}&2\\cos\\frac{2\\pi}{5}\\end{pmatrix} \\qquad \\rho_{1}(\\mathfrak{t})=diag(1,\\zeta_{5}^{2},\\zeta_{5}^{3})."
+    },
+    {
+        "gt_idx": [
+            0
+        ],
+        "gt": "$${\\rho }_{2}\\left( \\mathfrak{s}\\right)  = \\frac{1}{2}\\left( \\begin{array}{ccc}  - 1 & 1 & \\sqrt{2} \\\\  1 &  - 1 & \\sqrt{2} \\\\  \\sqrt{2} &  - \\sqrt{2} & 0 \\end{array}\\right) ,{\\rho }_{2}\\left( \\mathfrak{t}\\right)  = \\operatorname{diag}\\left( {{\\zeta }_{4},{\\zeta }_{4}^{3},1}\\right) ,$$",
+        "pred_idx": [
+            0
+        ],
+        "pred": "\\[ \\rho_{2}(\\mathfrak{s})=\\frac{1}{2}\\begin{pmatrix}{{{-1}}}&{{{1}}}&{{{\\sqrt{2}}}} \\\\{{{1}}}&{{{-1}}}&{{{\\sqrt{2}}}} \\\\{{{\\sqrt{2}}}}&{{{-\\sqrt{2}}}}&{{{0}}}\\end{pmatrix},\\rho_{2}(\\mathfrak{t})=\\mathrm{diag}(\\zeta_{4},\\zeta_{4}^{3},1), \\]",
+        "gt_position": [
+            7
+        ],
+        "pred_position": 0,
+        "norm_gt": "{\\rho}_2(s)=\\frac12(-11\\sqrt2\\\\1-1\\sqrt2\\\\\\sqrt2-\\sqrt20),{\\rho}_2(t)=diag({\\zeta}_4,{\\zeta}_4^3,1}),",
+        "norm_pred": "\\rho_2(s)=\\frac12-11{\\sqrt2}\\1-1{\\sqrt2}\\{\\sqrt2}-\\sqrt20,\\rho_2(t)=diag(\\zeta_4,\\zeta_4^3,1),",
+        "gt_category_type": "equation_isolated",
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "edit": 0.16831683168316833,
+        "img_id": "page-b4b6b1d1-5fa6-42ce-8a62-8a6ddd4608f6_formula2.png",
+        "gt_cdm": "{\\rho }_{2}\\left( \\mathfrak{s}\\right)  = \\frac{1}{2}\\left( \\begin{array}{ccc}  - 1 & 1 & \\sqrt{2} \\\\  1 &  - 1 & \\sqrt{2} \\\\  \\sqrt{2} &  - \\sqrt{2} & 0 \\end{array}\\right) ,{\\rho }_{2}\\left( \\mathfrak{t}\\right)  = \\operatorname{diag}\\left( {{\\zeta }_{4},{\\zeta }_{4}^{3},1}\\right) ,",
+        "pred_cdm_alt": "\\rho_{2}(\\mathfrak{s})=\\frac{1}{2}\\begin{pmatrix}-1&1&\\sqrt{2}\\\\1&-1&\\sqrt{2}\\\\\\sqrt{2}&-\\sqrt{2}&0\\end{pmatrix},\\rho_{2}(\\mathfrak{t})=diag(\\zeta_{4},\\zeta_{4}^{3},1),",
+        "image_name": "page-b4b6b1d1-5fa6-42ce-8a62-8a6ddd4608f6_formula2.png",
+        "upper_len": 101,
+        "metric": {
+            "Edit_dist": 0.16831683168316833,
+            "CDM": 1.0
+        },
+        "Edit_num": 17,
+        "img_id_cdm": "43",
+        "pred_cdm": "\\rho_{2}(\\mathfrak{s})=\\frac{1}{2}\\begin{pmatrix}-1&1&\\sqrt{2}\\\\1&-1&\\sqrt{2}\\\\\\sqrt{2}&-\\sqrt{2}&0\\end{pmatrix},\\rho_{2}(\\mathfrak{t})=diag(\\zeta_{4},\\zeta_{4}^{3},1),"
+    },
+    {
+        "gt_idx": [
+            0
+        ],
+        "gt": "$${\\rho }_{3}\\left( \\mathfrak{s}\\right)  = \\frac{1}{2}\\left( \\begin{array}{cc} {\\zeta }_{4} & \\sqrt{3}{\\zeta }_{4} \\\\  \\sqrt{3}{\\zeta }_{4} &  - {\\zeta }_{4} \\end{array}\\right) ,{\\rho }_{3}\\left( \\mathfrak{t}\\right)  = \\operatorname{diag}\\left( {{\\zeta }_{4},{\\zeta }_{4}^{3}}\\right) ,$$",
+        "pred_idx": [
+            0
+        ],
+        "pred": "\\[ \\rho_{3}(\\mathfrak{z})=\\frac{1}{2}\\Bigg(\\begin{array}{cc}\\zeta_{4}&\\sqrt{3}\\zeta_{4}\\\\\\sqrt{3}\\zeta_{4}&-\\zeta_{4}\\end{array}\\Bigg),\\rho_{3}(\\mathfrak{t})=\\mathrm{diag}(\\zeta_{4},\\zeta_{4}^{3}), \\]",
+        "gt_position": [
+            8
+        ],
+        "pred_position": 0,
+        "norm_gt": "{\\rho}_3(s)=\\frac12({\\zeta}_4\\sqrt3{\\zeta}_4\\\\\\sqrt3{\\zeta}_4-{\\zeta}_4),{\\rho}_3(t)=diag({\\zeta}_4,{\\zeta}_4^3}),",
+        "norm_pred": "\\rho_3(z)=\\frac12\\bigg(\\zeta_4\\sqrt3\\zeta_4\\\\\\sqrt3\\zeta_4-\\zeta_4\\bigg),\\rho_3(t)=diag(\\zeta_4,\\zeta_4^3),",
+        "gt_category_type": "equation_isolated",
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "edit": 0.24561403508771928,
+        "img_id": "page-b4b6b1d1-5fa6-42ce-8a62-8a6ddd4608f6_formula3.png",
+        "gt_cdm": "{\\rho }_{3}\\left( \\mathfrak{s}\\right)  = \\frac{1}{2}\\left( \\begin{array}{cc} {\\zeta }_{4} & \\sqrt{3}{\\zeta }_{4} \\\\  \\sqrt{3}{\\zeta }_{4} &  - {\\zeta }_{4} \\end{array}\\right) ,{\\rho }_{3}\\left( \\mathfrak{t}\\right)  = \\operatorname{diag}\\left( {{\\zeta }_{4},{\\zeta }_{4}^{3}}\\right) ,",
+        "pred_cdm_alt": "\\rho_{3}(\\mathfrak{z})=\\frac{1}{2}\\Bigg(\\begin{array}{cc}\\zeta_{4}&\\sqrt{3}\\zeta_{4}\\\\\\sqrt{3}\\zeta_{4}&-\\zeta_{4}\\end{array}\\Bigg),\\rho_{3}(\\mathfrak{t})=diag(\\zeta_{4},\\zeta_{4}^{3}),",
+        "image_name": "page-b4b6b1d1-5fa6-42ce-8a62-8a6ddd4608f6_formula3.png",
+        "upper_len": 114,
+        "metric": {
+            "Edit_dist": 0.24561403508771928,
+            "CDM": 0.977
+        },
+        "Edit_num": 28,
+        "img_id_cdm": "44",
+        "pred_cdm": "\\rho_{3}(\\mathfrak{z})=\\frac{1}{2}\\Bigg(\\begin{array}{cc}\\zeta_{4}&\\sqrt{3}\\zeta_{4}\\\\\\sqrt{3}\\zeta_{4}&-\\zeta_{4}\\end{array}\\Bigg),\\rho_{3}(\\mathfrak{t})=\\mathrm{diag}(\\zeta_{4},\\zeta_{4}^{3}),"
+    },
+    {
+        "gt_idx": [
+            0
+        ],
+        "gt": "$${\\rho }_{1} \\oplus  2{\\rho }_{2} \\oplus  {\\rho }_{0},\\quad{\\rho }_{1} \\oplus  {\\rho }_{2} \\oplus  {\\rho }_{3} \\oplus  2{\\rho }_{0},\\quad{\\rho }_{1} \\oplus  {\\rho }_{2} \\oplus  {\\rho }_{4} \\oplus  {\\rho }_{5} \\oplus  2{\\rho }_{0}.$$",
+        "pred_idx": [
+            0
+        ],
+        "pred": "\\[\\rho_{1}\\oplus2\\rho_{2}\\oplus\\rho_{0},\\quad\\rho_{1}\\oplus\\rho_{2}\\oplus\\rho_{3}\\oplus2\\rho_{0},\\quad\\rho_{1}\\oplus\\rho_{2}\\oplus\\rho_{4}\\oplus\\rho_{5}\\oplus2\\rho_{0}.\\]",
+        "gt_position": [
+            11
+        ],
+        "pred_position": 0,
+        "norm_gt": "{\\rho}_1\\oplus2{\\rho}_2\\oplus{\\rho}_0,{\\rho}_1\\oplus{\\rho}_2\\oplus{\\rho}_3\\oplus2{\\rho}_0,{\\rho}_1\\oplus{\\rho}_2\\oplus{\\rho}_4\\oplus{\\rho}_5\\oplus2{\\rho}_0",
+        "norm_pred": "\\rho_1\\oplus2\\rho_2\\oplus\\rho_0,\\rho_1\\oplus\\rho_2\\oplus\\rho_3\\oplus2\\rho_0,\\rho_1\\oplus\\rho_2\\oplus\\rho_4\\oplus\\rho_5\\oplus2\\rho_0",
+        "gt_category_type": "equation_isolated",
+        "pred_category_type": "equation_inline",
+        "gt_attribute": [
+            {}
+        ],
+        "edit": 0.15483870967741936,
+        "img_id": "page-b4b6b1d1-5fa6-42ce-8a62-8a6ddd4608f6_formula4.png",
+        "gt_cdm": "{\\rho }_{1} \\oplus  2{\\rho }_{2} \\oplus  {\\rho }_{0},\\quad{\\rho }_{1} \\oplus  {\\rho }_{2} \\oplus  {\\rho }_{3} \\oplus  2{\\rho }_{0},\\quad{\\rho }_{1} \\oplus  {\\rho }_{2} \\oplus  {\\rho }_{4} \\oplus  {\\rho }_{5} \\oplus  2{\\rho }_{0}.",
+        "image_name": "page-b4b6b1d1-5fa6-42ce-8a62-8a6ddd4608f6_formula4.png",
+        "upper_len": 155,
+        "metric": {
+            "Edit_dist": 0.15483870967741936,
+            "CDM": 1.0
+        },
+        "Edit_num": 24,
+        "img_id_cdm": "45",
+        "pred_cdm": "\\rho_{1}\\oplus2\\rho_{2}\\oplus\\rho_{0},\\quad\\rho_{1}\\oplus\\rho_{2}\\oplus\\rho_{3}\\oplus2\\rho_{0},\\quad\\rho_{1}\\oplus\\rho_{2}\\oplus\\rho_{4}\\oplus\\rho_{5}\\oplus2\\rho_{0}."
+    },
+    {
+        "gt_idx": [
+            0
+        ],
+        "gt": "$$\\rho_4(\\mathfrak{s}) = \\zeta_4^3, \\quad \\rho_4( \\mathfrak{t}) = \\zeta_4, \\quad \\rho_5(\\mathfrak{s}) = \\zeta_4, \\quad \\rho_5( \\mathfrak{t}) = \\zeta_4^3.$$",
+        "pred_idx": [
+            0
+        ],
+        "pred": "\\[ \\rho_{4}(\\mathfrak{s})=\\zeta_{4}^{3},\\rho_{4}(\\mathfrak{t})=\\zeta_{4},\\rho_{5}(\\mathfrak{s})=\\zeta_{4},\\rho_{5}(\\mathfrak{t})=\\zeta_{4}^{3}. \\]",
+        "gt_position": [
+            9
+        ],
+        "pred_position": 0,
+        "norm_gt": "\\rho_4(s)=\\zeta_4^3,\\rho_4(t)=\\zeta_4,\\rho_5(s)=\\zeta_4,\\rho_5(t)=\\zeta_4^3",
+        "norm_pred": "\\rho_4(s)=\\zeta_4^3,\\rho_4(t)=\\zeta_4,\\rho_5(s)=\\zeta_4,\\rho_5(t)=\\zeta_4^3",
+        "gt_category_type": "equation_isolated",
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "edit": 0.0,
+        "img_id": "page-b4b6b1d1-5fa6-42ce-8a62-8a6ddd4608f6_formula5.png",
+        "gt_cdm": "\\rho_4(\\mathfrak{s}) = \\zeta_4^3, \\quad \\rho_4( \\mathfrak{t}) = \\zeta_4, \\quad \\rho_5(\\mathfrak{s}) = \\zeta_4, \\quad \\rho_5( \\mathfrak{t}) = \\zeta_4^3.",
+        "image_name": "page-b4b6b1d1-5fa6-42ce-8a62-8a6ddd4608f6_formula5.png",
+        "upper_len": 75,
+        "metric": {
+            "Edit_dist": 0.0,
+            "CDM": 1.0
+        },
+        "Edit_num": 0,
+        "img_id_cdm": "46",
+        "pred_cdm": "\\rho_{4}(\\mathfrak{s})=\\zeta_{4}^{3},\\rho_{4}(\\mathfrak{t})=\\zeta_{4},\\rho_{5}(\\mathfrak{s})=\\zeta_{4},\\rho_{5}(\\mathfrak{t})=\\zeta_{4}^{3}."
+    },
+    {
+        "gt_idx": [
+            0
+        ],
+        "gt": "\\[5.076 \\ \\mathrm{m}^{2}=( \\qquad\\qquad) \\mathrm{d m}^{2}~~~~~~~~~~2.5L=\\left (  \\right ) mL\\]",
+        "pred_idx": [
+            0
+        ],
+        "pred": "\\[ 0.15m³ = ( )dm³ = ( )cm³ \\]",
+        "edit": 0.6,
+        "gt_category_type": "equation_isolated",
+        "gt_position": [
+            9.001
+        ],
+        "pred_position": 49,
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "img_id": "jiaocaineedrop_jiaocai_needrop_en_2211_formula0.png",
+        "norm_gt": "5.076\\m^2=()dm^22.5l=()ml",
+        "norm_pred": "0.15m³=()dm³=()cm³",
+        "gt_cdm": "5.076 \\ \\mathrm{m}^{2}=( \\qquad\\qquad) \\mathrm{d m}^{2}~~~~~~~~~~2.5L=\\left (  \\right ) mL",
+        "image_name": "jiaocaineedrop_jiaocai_needrop_en_2211_formula0.png",
+        "upper_len": 25,
+        "metric": {
+            "Edit_dist": 0.6,
+            "CDM": 0.649
+        },
+        "Edit_num": 15,
+        "img_id_cdm": "47",
+        "pred_cdm": "0.15m³ = ( )dm³ = ( )cm³"
+    },
+    {
+        "gt_idx": [
+            2
+        ],
+        "gt": "\\[1.05~{\\mathrm{L}}\\!=\\!(\\phantom{-}\\!\\!\\!\\!\\!\\phantom{\\frac{1}{\\mathrm{d}\\mathrm{m}^{+}}})\\mathrm{d}\\mathrm{m}^{3}=\\left(\\right)mL\\]",
+        "pred_idx": [
+            1
+        ],
+        "pred": "\\[ 1.05 L = ( )dm³ = ( )mL. \\]",
+        "edit": 0.11764705882352941,
+        "gt_category_type": "equation_isolated",
+        "gt_position": [
+            9.003
+        ],
+        "pred_position": 73,
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "img_id": "jiaocaineedrop_jiaocai_needrop_en_2211_formula0.png",
+        "norm_gt": "1.05l=()dm^3=()ml",
+        "norm_pred": "1.05l=()dm³=()ml",
+        "gt_cdm": "1.05~{\\mathrm{L}}\\!=\\!(\\phantom{-}\\!\\!\\!\\!\\!\\phantom{\\frac{1}{\\mathrm{d}\\mathrm{m}^{+}}})\\mathrm{d}\\mathrm{m}^{3}=\\left(\\right)mL",
+        "image_name": "jiaocaineedrop_jiaocai_needrop_en_2211_formula0.png",
+        "upper_len": 17,
+        "metric": {
+            "Edit_dist": 0.11764705882352941,
+            "CDM": 0.938
+        },
+        "Edit_num": 2,
+        "img_id_cdm": "48",
+        "pred_cdm": "1.05 L = ( )dm³ = ( )mL."
+    },
+    {
+        "gt_idx": [
+            1
+        ],
+        "gt": "\\[5 \\mathrm{m}^{3}24\\mathrm{dm}^{3}=(\\qquad\\qquad)\\mathrm{dm}^{3}~~~~~~~0.15m^{3}=( \\qquad\\qquad) \\mathrm{dm}^{3}=( \\qquad\\qquad)\\mathrm{cm}^{3}\\]",
+        "pred_idx": [
+            ""
+        ],
+        "pred": "",
+        "edit": 1,
+        "gt_category_type": "equation_isolated",
+        "gt_position": [
+            9.002
+        ],
+        "pred_position": "",
+        "pred_category_type": "",
+        "gt_attribute": [
+            {}
+        ],
+        "img_id": "jiaocaineedrop_jiaocai_needrop_en_2211_formula0.png",
+        "norm_gt": "5m^324dm^3=()dm^30.15m^3=()dm^3=()cm^3",
+        "norm_pred": "",
+        "gt_cdm": "5 \\mathrm{m}^{3}24\\mathrm{dm}^{3}=(\\qquad\\qquad)\\mathrm{dm}^{3}~~~~~~~0.15m^{3}=( \\qquad\\qquad) \\mathrm{dm}^{3}=( \\qquad\\qquad)\\mathrm{cm}^{3}",
+        "image_name": "jiaocaineedrop_jiaocai_needrop_en_2211_formula0.png",
+        "upper_len": 38,
+        "metric": {
+            "Edit_dist": 1.0,
+            "CDM": 0.0
+        },
+        "Edit_num": 38,
+        "img_id_cdm": "49",
+        "pred_cdm": ""
+    }
+]

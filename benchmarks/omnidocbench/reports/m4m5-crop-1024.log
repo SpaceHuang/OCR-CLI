@@ -1,0 +1,626 @@
+2026-11-13 22:20:48.534 | INFO     | src.dataset.end2end_dataset:_collect_page_matches:2055 - [quick-match] using page workers=8
+Matching pages:   0%|                                                                                               | 0/141 [00:00<?, ?it/s]Matching pages:   1%|6                                                                                      | 1/141 [00:00<00:16,  8.34it/s]Matching pages:   8%|######7                                                                               | 11/141 [00:00<00:02, 57.86it/s]Matching pages:  15%|############8                                                                         | 21/141 [00:00<00:01, 75.53it/s]Matching pages:  24%|####################7                                                                 | 34/141 [00:00<00:01, 73.50it/s]Matching pages:  30%|#########################6                                                            | 42/141 [00:00<00:01, 51.24it/s]Matching pages:  34%|#############################2                                                        | 48/141 [00:00<00:01, 51.38it/s]Matching pages:  40%|##################################7                                                   | 57/141 [00:00<00:01, 57.98it/s]Matching pages:  52%|#############################################1                                        | 74/141 [00:01<00:00, 80.29it/s]Matching pages:  59%|##################################################6                                   | 83/141 [00:01<00:01, 55.74it/s]2026-11-13 22:20:50.057 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] page-cdd33cf6-76ce-42bb-a99c-342c861afed0_formula0.png: choose=quick_unsplit page_cost=0.0889
+Matching pages:  67%|#########################################################9                            | 95/141 [00:01<00:00, 67.85it/s]2026-11-13 22:20:50.072 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] notes_1ba14cb325bc448f7201b20502ecf2b5_16_formula0.png: choose=quick_unsplit page_cost=1.0000
+2026-11-13 22:20:50.076 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] notes_1ba14cb325bc448f7201b20502ecf2b5_16_formula1.png: choose=quick_unsplit page_cost=1.0000
+2026-11-13 22:20:50.115 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] yanbaopptmerge_9081a70ff98b3e7d640660a9412c447d.pdf_1287_formula45.png: choose=quick_unsplit page_cost=0.0667
+2026-11-13 22:20:50.132 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] yanbaopptmerge_9081a70ff98b3e7d640660a9412c447d.pdf_1287_formula19.png: choose=quick_unsplit page_cost=1.0000
+2026-11-13 22:20:50.149 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] page-b21c7247-a843-4316-a44d-c3365077f077_formula0.png: choose=logic_norm_quick_unsplit page_cost=0.0192
+2026-11-13 22:20:50.153 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] jiaocaineedrop_jiaocai_needrop_en_541_formula3.png: choose=quick_unsplit page_cost=1.0000
+2026-11-13 22:20:50.169 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] page-4b8f8a9d-e061-4207-a42e-ebf9b7090099_formula0.png: choose=quick_unsplit page_cost=0.3000
+Matching pages:  86%|########################################################################            | 121/141 [00:01<00:00, 105.24it/s]2026-11-13 22:20:50.184 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] jiaocaineedrop_jiaocai_needrop_en_2518_formula3.png: choose=quick_unsplit page_cost=0.2308
+2026-11-13 22:20:50.256 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] jiaocaineedrop_jiaocai_needrop_en_2518_formula24.png: choose=quick_unsplit page_cost=0.2143
+2026-11-13 22:20:50.280 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] yanbaopptmerge_yanbaoPPT_1465_formula0.png: choose=quick_unsplit page_cost=2.1000
+2026-11-13 22:20:50.297 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] page-74c7629d-b064-4b8f-8667-bf943f5ba367_formula14.png: choose=quick_unsplit page_cost=1.0000
+2026-11-13 22:20:50.312 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] page-74c7629d-b064-4b8f-8667-bf943f5ba367_formula7.png: choose=split_hungarian page_cost=0.3254
+2026-11-13 22:20:50.345 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] page-b4b6b1d1-5fa6-42ce-8a62-8a6ddd4608f6_formula4.png: choose=quick_unsplit page_cost=0.1548
+Matching pages:  95%|################################################################################7    | 134/141 [00:01<00:00, 95.23it/s]2026-11-13 22:20:50.365 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] jiaocaineedrop_jiaocai_needrop_en_2211_formula0.png: choose=quick_unsplit page_cost=0.6334
+2026-11-13 22:20:50.372 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] book_zh_CNASGL0262018_extracted_page_82_formula1.png: choose=quick_unsplit page_cost=0.0282
+2026-11-13 22:20:50.490 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] page-b4b6b1d1-5fa6-42ce-8a62-8a6ddd4608f6_formula0.png: choose=hungarian_unsplit page_cost=5.9765
+Matching pages: 100%|#####################################################################################| 141/141 [00:01<00:00, 72.07it/s]
+###### Process:  m4m5-crop-1024_quick_match
+【text_block】
+Edit_dist:
+------------  ---
+ALL_page_avg  nan
+------------  ---
+====================================================================================================
+----Anno Attribute---------------
+sample_count:
+
+====================================================================================================
+[CDM] texlive_root=/usr/local/texlive/2025
+[CDM] texlive_bin=/usr/local/texlive/2025/bin/x86_64-linux
+[CDM] pdflatex=/usr/local/texlive/2025/bin/x86_64-linux/pdflatex
+[CDM] pdflatex_version=pdfTeX 3.141592653-2.6-1.40.28 (TeX Live 2025)
+[CDM] kpsewhich=/usr/local/texlive/2025/bin/x86_64-linux/kpsewhich
+[CDM] kpsewhich_texmfroot=/usr/local/texlive/2025
+[CDM] texmfcnf=/usr/local/texlive/2025:/usr/local/texlive/2025/texmf-dist/web2c
+[CDM] cjk_font=gkai
+[CDM] cjk_sty=/usr/local/texlive/2025/texmf-dist/tex/latex/cjk/texinput/CJK.sty
+[CDM] cjk_font_fd=/usr/local/texlive/2025/texmf-dist/tex/latex/cjk/texinput/UTF8/c70gkai.fd
+[CDM] workers=8 samples=50
+CDM:   0%|                                                                                                           | 0/50 [00:00<?, ?it/s]magick: profile 'icc': 'RGB ': RGB color space not permitted on grayscale PNG `result/m4m5-crop-1024_quick_match_display_formula/CDM/cdm_calc_8bf6y9f9/pred/vis/sample_0_base.tmp.330.1794608453605944551.png' @ warning/png.c/MagickPNGWarningHandler/1531.
+CDM:   2%|#9                                                                                                 | 1/50 [00:02<02:21,  2.90s/it]CDM:   4%|###9                                                                                               | 2/50 [00:03<01:05,  1.37s/it]CDM:   8%|#######9                                                                                           | 4/50 [00:03<00:26,  1.71it/s]CDM:  14%|#############8                                                                                     | 7/50 [00:03<00:14,  3.02it/s]magick: profile 'icc': 'RGB ': RGB color space not permitted on grayscale PNG `result/m4m5-crop-1024_quick_match_display_formula/CDM/cdm_calc_f67wugv8/pred/vis/sample_0_base.tmp.330.1794608456166542376.png' @ warning/png.c/MagickPNGWarningHandler/1531.
+CDM:  16%|###############8                                                                                   | 8/50 [00:05<00:25,  1.67it/s]CDM:  18%|#################8                                                                                 | 9/50 [00:06<00:25,  1.64it/s]CDM:  20%|###################6                                                                              | 10/50 [00:06<00:19,  2.06it/s]/opt/miniconda310/envs/omnidocbench_v16_smoke_20260408_py310/lib/python3.10/site-packages/PIL/Image.py:1056: UserWarning: Palette images with Transparency expressed in bytes should be converted to RGBA images
+  warnings.warn(
+CDM:  26%|#########################4                                                                        | 13/50 [00:06<00:09,  3.94it/s]CDM:  30%|#############################4                                                                    | 15/50 [00:06<00:08,  4.23it/s]/opt/miniconda310/envs/omnidocbench_v16_smoke_20260408_py310/lib/python3.10/site-packages/PIL/Image.py:1056: UserWarning: Palette images with Transparency expressed in bytes should be converted to RGBA images
+  warnings.warn(
+CDM:  32%|###############################3                                                                  | 16/50 [00:07<00:14,  2.30it/s]CDM:  34%|#################################3                                                                | 17/50 [00:08<00:16,  2.05it/s]CDM:  36%|###################################2                                                              | 18/50 [00:08<00:13,  2.31it/s]CDM:  38%|#####################################2                                                            | 19/50 [00:09<00:11,  2.74it/s]CDM:  40%|#######################################2                                                          | 20/50 [00:09<00:09,  3.20it/s]CDM:  44%|###########################################1                                                      | 22/50 [00:10<00:09,  2.88it/s]magick: profile 'icc': 'RGB ': RGB color space not permitted on grayscale PNG `result/m4m5-crop-1024_quick_match_display_formula/CDM/cdm_calc_qnbtnf85/pred/vis/sample_0_base.tmp.327.1794608461938178873.png' @ warning/png.c/MagickPNGWarningHandler/1531.
+/opt/miniconda310/envs/omnidocbench_v16_smoke_20260408_py310/lib/python3.10/site-packages/PIL/Image.py:1056: UserWarning: Palette images with Transparency expressed in bytes should be converted to RGBA images
+  warnings.warn(
+/opt/miniconda310/envs/omnidocbench_v16_smoke_20260408_py310/lib/python3.10/site-packages/PIL/Image.py:1056: UserWarning: Palette images with Transparency expressed in bytes should be converted to RGBA images
+  warnings.warn(
+CDM:  48%|###############################################                                                   | 24/50 [00:11<00:13,  1.88it/s]CDM:  50%|#################################################                                                 | 25/50 [00:11<00:11,  2.20it/s]/opt/miniconda310/envs/omnidocbench_v16_smoke_20260408_py310/lib/python3.10/site-packages/PIL/Image.py:1056: UserWarning: Palette images with Transparency expressed in bytes should be converted to RGBA images
+  warnings.warn(
+magick: profile 'icc': 'RGB ': RGB color space not permitted on grayscale PNG `result/m4m5-crop-1024_quick_match_display_formula/CDM/cdm_calc_figqluvy/pred/vis/sample_0_base.tmp.328.1794608463662417933.png' @ warning/png.c/MagickPNGWarningHandler/1531.
+CDM:  52%|##################################################9                                               | 26/50 [00:13<00:14,  1.60it/s]CDM:  54%|####################################################9                                             | 27/50 [00:13<00:11,  1.94it/s]CDM:  58%|########################################################8                                         | 29/50 [00:13<00:06,  3.10it/s]CDM:  62%|############################################################7                                     | 31/50 [00:13<00:04,  4.23it/s]/opt/miniconda310/envs/omnidocbench_v16_smoke_20260408_py310/lib/python3.10/site-packages/PIL/Image.py:1056: UserWarning: Palette images with Transparency expressed in bytes should be converted to RGBA images
+  warnings.warn(
+/opt/miniconda310/envs/omnidocbench_v16_smoke_20260408_py310/lib/python3.10/site-packages/PIL/Image.py:1056: UserWarning: Palette images with Transparency expressed in bytes should be converted to RGBA images
+  warnings.warn(
+/opt/miniconda310/envs/omnidocbench_v16_smoke_20260408_py310/lib/python3.10/site-packages/PIL/Image.py:1056: UserWarning: Palette images with Transparency expressed in bytes should be converted to RGBA images
+  warnings.warn(
+CDM:  64%|##############################################################7                                   | 32/50 [00:15<00:09,  1.89it/s]magick: profile 'icc': 'RGB ': RGB color space not permitted on grayscale PNG `result/m4m5-crop-1024_quick_match_display_formula/CDM/cdm_calc_86du8u3p/pred/vis/sample_0_base.tmp.326.1794608466654853508.png' @ warning/png.c/MagickPNGWarningHandler/1531.
+CDM:  66%|################################################################6                                 | 33/50 [00:15<00:07,  2.25it/s]CDM:  68%|##################################################################6                               | 34/50 [00:15<00:07,  2.01it/s]CDM:  72%|######################################################################5                           | 36/50 [00:16<00:04,  3.06it/s]CDM:  76%|##########################################################################4                       | 38/50 [00:16<00:03,  3.07it/s]magick: profile 'icc': 'RGB ': RGB color space not permitted on grayscale PNG `result/m4m5-crop-1024_quick_match_display_formula/CDM/cdm_calc_yrobwf64/pred/vis/sample_0_base.tmp.329.1794608469398725759.png' @ warning/png.c/MagickPNGWarningHandler/1531.
+CDM:  78%|############################################################################4                     | 39/50 [00:18<00:05,  1.86it/s]CDM:  82%|################################################################################3                 | 41/50 [00:18<00:04,  2.25it/s]CDM:  84%|##################################################################################3               | 42/50 [00:19<00:04,  1.82it/s]CDM:  86%|####################################################################################2             | 43/50 [00:20<00:03,  1.86it/s]CDM:  88%|######################################################################################2           | 44/50 [00:20<00:03,  1.64it/s]CDM:  92%|##########################################################################################1       | 46/50 [00:21<00:01,  2.12it/s]CDM:  94%|############################################################################################1     | 47/50 [00:21<00:01,  2.24it/s]CDM:  98%|################################################################################################  | 49/50 [00:22<00:00,  3.35it/s]CDM: 100%|##################################################################################################| 50/50 [00:22<00:00,  3.90it/s]CDM: 100%|##################################################################################################| 50/50 [00:22<00:00,  2.26it/s]
+【display_formula】
+Edit_dist:
+---------------  --------
+ALL_page_avg     0.234121
+edit_whole       0.233053
+edit_sample_avg  0.22331
+---------------  --------
+====================================================================================================
+CDM:
+---  ------
+all  0.8414
+---  ------
+====================================================================================================
+----Anno Attribute---------------
+sample_count:
+
+====================================================================================================
+CDM:
+--------------------------------  --------
+ALL                               0.831884
+None                              0.8175
+colorful_backgroud                0.8
+data_source: PPT2PDF              1
+data_source: academic_literature  0.943632
+data_source: book                 0.745429
+data_source: colorful_textbook    0.666667
+data_source: exam_paper           0.985952
+data_source: note                 0
+fuzzy_content                     0.884
+fuzzy_scan                        0.901667
+geometric_deformation             0.955
+language: english                 0.919148
+language: simplified_chinese      0.707877
+layout: 1andmore_column           0.99925
+layout: double_column             0.780333
+layout: other_layout              0.987333
+layout: single_column             0.827281
+layout: three_column              0.4665
+subset: equation_hard             0.877931
+subset: v1.5                      0.753333
+watermark                         0.975417
+with_watermark                    0.884
+--------------------------------  --------
+====================================================================================================
+Edit_dist:
+--------------------------------  ---------
+ALL                               0.234121
+None                              0.195139
+colorful_backgroud                0.309011
+data_source: PPT2PDF              0.1
+data_source: academic_literature  0.154985
+data_source: book                 0.288735
+data_source: colorful_textbook    0.333333
+data_source: exam_paper           0.0975078
+data_source: note                 1
+fuzzy_content                     0.3
+fuzzy_scan                        0.2375
+geometric_deformation             0.435294
+language: english                 0.156957
+language: simplified_chinese      0.343775
+layout: 1andmore_column           0.0705378
+layout: double_column             0.2475
+layout: other_layout              0.178001
+layout: single_column             0.239039
+layout: three_column              0.533333
+subset: equation_hard             0.199587
+subset: v1.5                      0.293033
+watermark                         0.170639
+with_watermark                    0.3
+--------------------------------  ---------
+====================================================================================================
+[TEDS] workers=8 samples=95 timeout=120.0
+TEDS:   0%|                                                                                                          | 0/95 [00:00<?, ?it/s]TEDS:   4%|####1                                                                                             | 4/95 [00:00<00:05, 17.15it/s]TEDS:   9%|#########2                                                                                        | 9/95 [00:00<00:03, 26.01it/s]TEDS:  13%|############2                                                                                    | 12/95 [00:00<00:04, 20.19it/s]TEDS:  18%|#################3                                                                               | 17/95 [00:00<00:02, 26.22it/s]TEDS:  21%|####################4                                                                            | 20/95 [00:00<00:03, 21.93it/s]TEDS:  26%|#########################5                                                                       | 25/95 [00:01<00:02, 27.64it/s]TEDS:  31%|#############################6                                                                   | 29/95 [00:01<00:02, 29.19it/s]TEDS:  35%|#################################6                                                               | 33/95 [00:01<00:02, 25.68it/s]TEDS:  38%|####################################7                                                            | 36/95 [00:01<00:02, 24.02it/s]TEDS:  43%|#########################################8                                                       | 41/95 [00:01<00:01, 28.41it/s]TEDS:  47%|#############################################9                                                   | 45/95 [00:01<00:02, 19.30it/s]TEDS:  51%|#################################################                                                | 48/95 [00:02<00:03, 15.16it/s]TEDS:  57%|#######################################################1                                         | 54/95 [00:02<00:01, 21.27it/s]TEDS:  64%|##############################################################2                                  | 61/95 [00:02<00:01, 29.12it/s]TEDS:  68%|##################################################################3                              | 65/95 [00:03<00:01, 16.37it/s]TEDS:  75%|########################################################################4                        | 71/95 [00:03<00:01, 20.97it/s]TEDS:  79%|############################################################################5                    | 75/95 [00:04<00:02,  7.97it/s]TEDS:  87%|####################################################################################7            | 83/95 [00:04<00:00, 12.69it/s]TEDS:  95%|###########################################################################################8     | 90/95 [00:04<00:00, 17.05it/s]TEDS: 100%|#################################################################################################| 95/95 [00:10<00:00,  3.01it/s]TEDS: 100%|#################################################################################################| 95/95 [00:10<00:00,  9.06it/s]
+【table】
+TEDS:
+---  --------
+all  0.739663
+---  --------
+====================================================================================================
+TEDS_structure_only:
+---  --------
+all  0.763424
+---  --------
+====================================================================================================
+Edit_dist:
+---------------  --------
+ALL_page_avg     0.229772
+edit_whole       0.308317
+edit_sample_avg  0.229772
+---------------  --------
+====================================================================================================
+----Anno Attribute---------------
+sample_count:
+
+====================================================================================================
+Edit_dist:
+--------------------------------  ---------
+ALL                               0.229772
+colorful_backgroud                0.0542076
+data_source: PPT2PDF              0.0643341
+data_source: academic_literature  0.217704
+data_source: book                 0.471018
+data_source: colorful_textbook    0.0026455
+data_source: exam_paper           0.398213
+data_source: magazine             0.0691306
+data_source: newspaper            0.154521
+data_source: note                 0.168788
+data_source: research_report      0.172175
+fuzzy_scan                        0.376875
+language: en_ch_mixed             0.627346
+language: english                 0.213633
+language: simplified_chinese      0.241403
+language: traditional_chinese     0.207274
+layout: 1andmore_column           0.121964
+layout: double_column             0.433293
+layout: other_layout              0.129993
+layout: single_column             0.252961
+subset: equation_hard             0.249275
+subset: table_hard                0.227825
+subset: v1.5                      0.230161
+watermark                         0.376596
+--------------------------------  ---------
+====================================================================================================
+TEDS:
+--------------------------------  --------
+ALL                               0.739663
+colorful_backgroud                0.913
+data_source: PPT2PDF              0.988155
+data_source: academic_literature  0.743622
+data_source: book                 0.541422
+data_source: colorful_textbook    0.990741
+data_source: exam_paper           0.56238
+data_source: magazine             0.889349
+data_source: newspaper            0.827863
+data_source: note                 0.764461
+data_source: research_report      0.794796
+fuzzy_scan                        0.598043
+language: en_ch_mixed             0.172414
+language: english                 0.758496
+language: simplified_chinese      0.734775
+language: traditional_chinese     0.681663
+layout: 1andmore_column           0.856928
+layout: double_column             0.519316
+layout: other_layout              0.850625
+layout: single_column             0.713039
+subset: equation_hard             0.82955
+subset: table_hard                0.71141
+subset: v1.5                      0.748065
+watermark                         0.624069
+--------------------------------  --------
+====================================================================================================
+TEDS_structure_only:
+--------------------------------  --------
+ALL                               0.763424
+colorful_backgroud                0.923077
+data_source: PPT2PDF              1
+data_source: academic_literature  0.779895
+data_source: book                 0.57063
+data_source: colorful_textbook    1
+data_source: exam_paper           0.576092
+data_source: magazine             0.907692
+data_source: newspaper            0.844156
+data_source: note                 0.81875
+data_source: research_report      0.80773
+fuzzy_scan                        0.6
+language: en_ch_mixed             0.241379
+language: english                 0.790119
+language: simplified_chinese      0.746734
+language: traditional_chinese     0.720613
+layout: 1andmore_column           0.868841
+layout: double_column             0.555088
+layout: other_layout              0.872312
+layout: single_column             0.738216
+subset: equation_hard             1
+subset: table_hard                0.750852
+subset: v1.5                      0.764355
+watermark                         0.628571
+--------------------------------  --------
+====================================================================================================
+【reading_order】
+Edit_dist:
+---------------  --------
+ALL_page_avg     0.683453
+edit_whole       0.664336
+edit_sample_avg  0.683453
+---------------  --------
+====================================================================================================
+----Anno Attribute---------------
+sample_count:
+
+====================================================================================================
+Edit_dist:
+--------------------------------  ---------
+ALL                               0.683453
+None                              0.166667
+colorful_backgroud                0.636364
+data_source: PPT2PDF              0.666667
+data_source: academic_literature  0.595745
+data_source: book                 0.428571
+data_source: colorful_textbook    0.666667
+data_source: exam_paper           0.590909
+data_source: magazine             1
+data_source: newspaper            1
+data_source: note                 1
+data_source: research_report      0.954545
+fuzzy_content                     0
+fuzzy_scan                        0.6
+geometric_deformation             0
+language: en_ch_mixed             1
+language: english                 0.653333
+language: simplified_chinese      0.7
+language: traditional_chinese     1
+layout: 1andmore_column           0.833333
+layout: double_column             0.722222
+layout: other_layout              0.833333
+layout: single_column             0.597403
+layout: three_column              0.5
+subset: equation_hard             0.0689655
+subset: table_hard                0.956522
+subset: v1.5                      0.816092
+watermark                         0.545455
+with_watermark                    0
+--------------------------------  ---------
+====================================================================================================
+========== RUNTIME_ENVIRONMENT m4m5-crop-1024_quick_match ==========
+save_name: m4m5-crop-1024_quick_match
+[system]
+platform: Linux-5.15.167.4-microsoft-standard-WSL2-x86_64-with-glibc2.35
+python_version: 3.10.16 (main, Dec 11 2024, 16:24:50) [GCC 11.2.0]
+python_executable: /opt/miniconda310/envs/omnidocbench_v16_smoke_20260408_py310/bin/python
+python_prefix: /opt/miniconda310/envs/omnidocbench_v16_smoke_20260408_py310
+conda_env: omnidocbench_v16_smoke_20260408_py310
+conda_prefix: /opt/miniconda310/envs/omnidocbench_v16_smoke_20260408_py310
+libc: glibc 2.35
+uname: Linux 91f0f26d2757 5.15.167.4-microsoft-standard-WSL2 #1 SMP Tue Nov 5 00:21:55 UTC 2024 x86_64 x86_64
+os_release: {"BUG_REPORT_URL": "https://bugs.launchpad.net/ubuntu/", "HOME_URL": "https://www.ubuntu.com/", "ID": "ubuntu", "ID_LIKE": "debian", "NAME": "Ubuntu", "PRETTY_NAME": "Ubuntu 22.04.5 LTS", "PRIVACY_POLICY_URL": "https://www.ubuntu.com/legal/terms-and-policies/privacy-policy", "SUPPORT_URL": "https://help.ubuntu.com/", "UBUNTU_CODENAME": "jammy", "VERSION": "22.04.5 LTS (Jammy Jellyfish)", "VERSION_CODENAME": "jammy", "VERSION_ID": "22.04"}
+[system_packages]
+package_manager: dpkg-query
+fontconfig: fontconfig=2.13.1-4.2ubuntu5
+ghostscript: ghostscript=9.55.0~dfsg1-0ubuntu5.11
+imagemagick: unavailable (dpkg-query: no packages found matching imagemagick)
+latexml: latexml=
+python3: python3=3.10.6-1~22.04.1
+python3-pip: python3-pip=22.0.2+dfsg-1ubuntu0.7
+python3-setuptools: python3-setuptools=59.6.0-1.2ubuntu0.22.04.2
+python3-wheel: python3-wheel=0.37.1-2ubuntu0.22.04.1
+texlive-base: unavailable (dpkg-query: no packages found matching texlive-base)
+texlive-binaries: texlive-binaries=
+texlive-fonts-recommended: unavailable (dpkg-query: no packages found matching texlive-fonts-recommended)
+texlive-lang-chinese: unavailable (dpkg-query: no packages found matching texlive-lang-chinese)
+texlive-lang-cjk: unavailable (dpkg-query: no packages found matching texlive-lang-cjk)
+texlive-latex-base: unavailable (dpkg-query: no packages found matching texlive-latex-base)
+texlive-latex-extra: unavailable (dpkg-query: no packages found matching texlive-latex-extra)
+texlive-plain-generic: unavailable (dpkg-query: no packages found matching texlive-plain-generic)
+[python_packages]
+Levenshtein: 0.25.1
+Pillow: 10.4.0
+PyYAML: 6.0.2
+apted: 1.0.3
+beautifulsoup4: 4.11.1
+evaluate: 0.4.3
+func-timeout: 4.3.5
+loguru: 0.7.2
+lxml: 4.9.1
+matplotlib: 3.7.5
+nltk: 3.9.1
+numpy: 1.24.4
+pandas: 2.0.3
+pip: 25.0
+pylatexenc: 2.10
+scipy: 1.10.1
+setuptools: 75.8.0
+tabulate: 0.9.0
+tqdm: 4.67.1
+wheel: 0.45.1
+[external_tools]
+convert: path=/usr/local/bin/convert returncode=0 output=WARNING: The convert command is deprecated in IMv7, use "magick" instead of "convert" or "magick convert" | Version: ImageMagick 7.1.1-47 Q16-HDRI x86_64 c8f4e8cb7:20250329 https://imagemagick.org | Copyright: (C) 1999 ImageMagick Studio LLC | License: https://imagemagick.org/script/license.php | Features: Cipher DPC HDRI OpenMP(4.5)
+ghostscript: path=/usr/bin/gs returncode=0 output=9.55.0
+identify: path=/usr/local/bin/identify returncode=0 output=Version: ImageMagick 7.1.1-47 Q16-HDRI x86_64 c8f4e8cb7:20250329 https://imagemagick.org | Copyright: (C) 1999 ImageMagick Studio LLC | License: https://imagemagick.org/script/license.php | Features: Cipher DPC HDRI OpenMP(4.5) | Delegates (built-in): fontconfig freetype jbig jng jpeg lzma pangocairo png tiff x zlib
+kpsewhich: path=/usr/local/texlive/2025/bin/x86_64-linux/kpsewhich returncode=0 output=kpathsea version 6.4.1 | Copyright 2023 Karl Berry & Olaf Weber. | License LGPLv2.1+: GNU Lesser GPL version 2.1 or later <https://gnu.org/licenses/lgpl.html> | This is free software: you are free to change and redistribute it. | There is NO WARRANTY, to the extent permitted by law.
+latexmlc: path=latexmlc returncode=None output=unavailable (FileNotFoundError: [Errno 2] No such file or directory: 'latexmlc')
+magick: path=/usr/local/bin/magick returncode=0 output=Version: ImageMagick 7.1.1-47 Q16-HDRI x86_64 c8f4e8cb7:20250329 https://imagemagick.org | Copyright: (C) 1999 ImageMagick Studio LLC | License: https://imagemagick.org/script/license.php | Features: Cipher DPC HDRI OpenMP(4.5) | Delegates (built-in): fontconfig freetype jbig jng jpeg lzma pangocairo png tiff x zlib
+pdflatex: path=/usr/local/texlive/2025/bin/x86_64-linux/pdflatex returncode=0 output=pdfTeX 3.141592653-2.6-1.40.28 (TeX Live 2025) | kpathsea version 6.4.1 | Copyright 2025 Han The Thanh (pdfTeX) et al. | There is NO warranty.  Redistribution of this software is | covered by the terms of both the pdfTeX copyright and
+tlmgr: path=/usr/local/texlive/2025/bin/x86_64-linux/tlmgr returncode=0 output=tlmgr revision 76773 (2025-11-06 20:43:29 +0100) | tlmgr using installation: /usr/local/texlive/2025 | TeX Live (https://tug.org/texlive) version 2025
+[texlive]
+cjk_font_family: gkai
+cjk_sty: status=ok path=/usr/local/texlive/2025/texmf-dist/tex/latex/cjk/texinput/CJK.sty version=4.8.5 (16-Oct-2021) date=2021/10/16 header=% This is the file CJK.sty of the CJK package
+cjk_font_fd: status=ok path=/usr/local/texlive/2025/texmf-dist/tex/latex/cjk/texinput/UTF8/c70gkai.fd version=4.8.5 (16-Oct-2021) date=2021/10/16 header=% This is the file c70gkai.fd of the CJK package
+
+========== END_RUNTIME_ENVIRONMENT m4m5-crop-1024_quick_match ==========
+========== STAGE_EXECUTION m4m5-crop-1024_quick_match ==========
+save_name: m4m5-crop-1024_quick_match
+[page_match]
+workers: 8
+page_count: 141
+quick_match_truncated_timeout_sec: 300
+match_timeout_sec: 420
+fallbacks:
+  - page_timeout: count=0
+  - quick_match_timeout: count=0
+[display_formula.CDM]
+workers: 8
+timeout_sec: None
+sample_count: 50
+timeout_case_count: 0
+error_case_count: 0
+exception_case_count: 0
+[table.TEDS]
+workers: 8
+timeout_sec: 120.0
+sample_count: 95
+timeout_case_count: 0
+error_case_count: 0
+exception_case_count: 0
+
+========== END_STAGE_EXECUTION m4m5-crop-1024_quick_match ==========
+========== FINAL_EVAL_RUN_REPORT m4m5-crop-1024_quick_match ==========
+{
+  "notebook_metric_summary": {
+    "metrics": {
+      "display_formula_CDM": {
+        "notebook_value": 83.18840579710145,
+        "page_denominator": 46,
+        "raw": 0.8318840579710145
+      },
+      "reading_order_Edit_dist": {
+        "notebook_value": 0.6834532374100719,
+        "page_denominator": 139,
+        "raw": 0.6834532374100719
+      },
+      "table_TEDS": {
+        "notebook_value": 73.96629118911162,
+        "page_denominator": 95,
+        "raw": 0.7396629118911161
+      },
+      "table_TEDS_structure_only": {
+        "notebook_value": 76.34238694906234,
+        "page_denominator": 95,
+        "raw": 0.7634238694906235
+      },
+      "text_block_Edit_dist": {
+        "notebook_value": null,
+        "page_denominator": 0,
+        "raw": null
+      }
+    },
+    "overall_notebook": null,
+    "source": "tools/generate_result_tables.ipynb#cell-2"
+  },
+  "page_denominators": {
+    "display_formula": {
+      "CDM": {
+        "ALL": 46
+      },
+      "Edit_dist": {
+        "ALL": 46
+      }
+    },
+    "reading_order": {
+      "Edit_dist": {
+        "ALL": 139
+      }
+    },
+    "table": {
+      "Edit_dist": {
+        "ALL": 95
+      },
+      "TEDS": {
+        "ALL": 95
+      },
+      "TEDS_structure_only": {
+        "ALL": 95
+      }
+    },
+    "text_block": {
+      "Edit_dist": {
+        "ALL": 0
+      }
+    }
+  },
+  "runtime_environment": {
+    "external_tools": {
+      "convert": {
+        "output": "WARNING: The convert command is deprecated in IMv7, use \"magick\" instead of \"convert\" or \"magick convert\" | Version: ImageMagick 7.1.1-47 Q16-HDRI x86_64 c8f4e8cb7:20250329 https://imagemagick.org | Copyright: (C) 1999 ImageMagick Studio LLC | License: https://imagemagick.org/script/license.php | Features: Cipher DPC HDRI OpenMP(4.5)",
+        "path": "/usr/local/bin/convert",
+        "returncode": 0
+      },
+      "ghostscript": {
+        "output": "9.55.0",
+        "path": "/usr/bin/gs",
+        "returncode": 0
+      },
+      "identify": {
+        "output": "Version: ImageMagick 7.1.1-47 Q16-HDRI x86_64 c8f4e8cb7:20250329 https://imagemagick.org | Copyright: (C) 1999 ImageMagick Studio LLC | License: https://imagemagick.org/script/license.php | Features: Cipher DPC HDRI OpenMP(4.5) | Delegates (built-in): fontconfig freetype jbig jng jpeg lzma pangocairo png tiff x zlib",
+        "path": "/usr/local/bin/identify",
+        "returncode": 0
+      },
+      "kpsewhich": {
+        "output": "kpathsea version 6.4.1 | Copyright 2023 Karl Berry & Olaf Weber. | License LGPLv2.1+: GNU Lesser GPL version 2.1 or later <https://gnu.org/licenses/lgpl.html> | This is free software: you are free to change and redistribute it. | There is NO WARRANTY, to the extent permitted by law.",
+        "path": "/usr/local/texlive/2025/bin/x86_64-linux/kpsewhich",
+        "returncode": 0
+      },
+      "latexmlc": {
+        "output": "unavailable (FileNotFoundError: [Errno 2] No such file or directory: 'latexmlc')",
+        "path": "latexmlc",
+        "returncode": null
+      },
+      "magick": {
+        "output": "Version: ImageMagick 7.1.1-47 Q16-HDRI x86_64 c8f4e8cb7:20250329 https://imagemagick.org | Copyright: (C) 1999 ImageMagick Studio LLC | License: https://imagemagick.org/script/license.php | Features: Cipher DPC HDRI OpenMP(4.5) | Delegates (built-in): fontconfig freetype jbig jng jpeg lzma pangocairo png tiff x zlib",
+        "path": "/usr/local/bin/magick",
+        "returncode": 0
+      },
+      "pdflatex": {
+        "output": "pdfTeX 3.141592653-2.6-1.40.28 (TeX Live 2025) | kpathsea version 6.4.1 | Copyright 2025 Han The Thanh (pdfTeX) et al. | There is NO warranty.  Redistribution of this software is | covered by the terms of both the pdfTeX copyright and",
+        "path": "/usr/local/texlive/2025/bin/x86_64-linux/pdflatex",
+        "returncode": 0
+      },
+      "tlmgr": {
+        "output": "tlmgr revision 76773 (2025-11-06 20:43:29 +0100) | tlmgr using installation: /usr/local/texlive/2025 | TeX Live (https://tug.org/texlive) version 2025",
+        "path": "/usr/local/texlive/2025/bin/x86_64-linux/tlmgr",
+        "returncode": 0
+      }
+    },
+    "python_packages": {
+      "Levenshtein": "0.25.1",
+      "Pillow": "10.4.0",
+      "PyYAML": "6.0.2",
+      "apted": "1.0.3",
+      "beautifulsoup4": "4.11.1",
+      "evaluate": "0.4.3",
+      "func-timeout": "4.3.5",
+      "loguru": "0.7.2",
+      "lxml": "4.9.1",
+      "matplotlib": "3.7.5",
+      "nltk": "3.9.1",
+      "numpy": "1.24.4",
+      "pandas": "2.0.3",
+      "pip": "25.0",
+      "pylatexenc": "2.10",
+      "scipy": "1.10.1",
+      "setuptools": "75.8.0",
+      "tabulate": "0.9.0",
+      "tqdm": "4.67.1",
+      "wheel": "0.45.1"
+    },
+    "system": {
+      "conda_env": "omnidocbench_v16_smoke_20260408_py310",
+      "conda_prefix": "/opt/miniconda310/envs/omnidocbench_v16_smoke_20260408_py310",
+      "libc": "glibc 2.35",
+      "os_release": {
+        "BUG_REPORT_URL": "https://bugs.launchpad.net/ubuntu/",
+        "HOME_URL": "https://www.ubuntu.com/",
+        "ID": "ubuntu",
+        "ID_LIKE": "debian",
+        "NAME": "Ubuntu",
+        "PRETTY_NAME": "Ubuntu 22.04.5 LTS",
+        "PRIVACY_POLICY_URL": "https://www.ubuntu.com/legal/terms-and-policies/privacy-policy",
+        "SUPPORT_URL": "https://help.ubuntu.com/",
+        "UBUNTU_CODENAME": "jammy",
+        "VERSION": "22.04.5 LTS (Jammy Jellyfish)",
+        "VERSION_CODENAME": "jammy",
+        "VERSION_ID": "22.04"
+      },
+      "platform": "Linux-5.15.167.4-microsoft-standard-WSL2-x86_64-with-glibc2.35",
+      "python_executable": "/opt/miniconda310/envs/omnidocbench_v16_smoke_20260408_py310/bin/python",
+      "python_prefix": "/opt/miniconda310/envs/omnidocbench_v16_smoke_20260408_py310",
+      "python_version": "3.10.16 (main, Dec 11 2024, 16:24:50) [GCC 11.2.0]",
+      "uname": "Linux 91f0f26d2757 5.15.167.4-microsoft-standard-WSL2 #1 SMP Tue Nov 5 00:21:55 UTC 2024 x86_64 x86_64"
+    },
+    "system_packages": {
+      "package_manager": "dpkg-query",
+      "tracked_packages": {
+        "fontconfig": "fontconfig=2.13.1-4.2ubuntu5",
+        "ghostscript": "ghostscript=9.55.0~dfsg1-0ubuntu5.11",
+        "imagemagick": "unavailable (dpkg-query: no packages found matching imagemagick)",
+        "latexml": "latexml=",
+        "python3": "python3=3.10.6-1~22.04.1",
+        "python3-pip": "python3-pip=22.0.2+dfsg-1ubuntu0.7",
+        "python3-setuptools": "python3-setuptools=59.6.0-1.2ubuntu0.22.04.2",
+        "python3-wheel": "python3-wheel=0.37.1-2ubuntu0.22.04.1",
+        "texlive-base": "unavailable (dpkg-query: no packages found matching texlive-base)",
+        "texlive-binaries": "texlive-binaries=",
+        "texlive-fonts-recommended": "unavailable (dpkg-query: no packages found matching texlive-fonts-recommended)",
+        "texlive-lang-chinese": "unavailable (dpkg-query: no packages found matching texlive-lang-chinese)",
+        "texlive-lang-cjk": "unavailable (dpkg-query: no packages found matching texlive-lang-cjk)",
+        "texlive-latex-base": "unavailable (dpkg-query: no packages found matching texlive-latex-base)",
+        "texlive-latex-extra": "unavailable (dpkg-query: no packages found matching texlive-latex-extra)",
+        "texlive-plain-generic": "unavailable (dpkg-query: no packages found matching texlive-plain-generic)"
+      }
+    },
+    "texlive": {
+      "cjk_font_family": "gkai",
+      "cjk_font_fd": {
+        "date": "2021/10/16",
+        "header": "% This is the file c70gkai.fd of the CJK package",
+        "path": "/usr/local/texlive/2025/texmf-dist/tex/latex/cjk/texinput/UTF8/c70gkai.fd",
+        "status": "ok",
+        "version": "4.8.5 (16-Oct-2021)"
+      },
+      "cjk_sty": {
+        "date": "2021/10/16",
+        "header": "% This is the file CJK.sty of the CJK package",
+        "path": "/usr/local/texlive/2025/texmf-dist/tex/latex/cjk/texinput/CJK.sty",
+        "status": "ok",
+        "version": "4.8.5 (16-Oct-2021)"
+      }
+    }
+  },
+  "save_name": "m4m5-crop-1024_quick_match",
+  "stage_execution": {
+    "metrics": {
+      "display_formula": {
+        "CDM": {
+          "error_case_count": 0,
+          "error_cases": [],
+          "exception_case_count": 0,
+          "exception_cases": [],
+          "sample_count": 50,
+          "timeout_case_count": 0,
+          "timeout_cases": [],
+          "timeout_sec": null,
+          "workers": 8
+        }
+      },
+      "table": {
+        "TEDS": {
+          "error_case_count": 0,
+          "error_cases": [],
+          "exception_case_count": 0,
+          "exception_cases": [],
+          "sample_count": 95,
+          "timeout_case_count": 0,
+          "timeout_cases": [],
+          "timeout_sec": 120.0,
+          "workers": 8
+        }
+      }
+    },
+    "page_match": {
+      "fallbacks": {
+        "page_timeout": {
+          "cases": [],
+          "count": 0
+        },
+        "quick_match_timeout": {
+          "cases": [],
+          "count": 0
+        }
+      },
+      "match_timeout_sec": 420,
+      "page_count": 141,
+      "quick_match_truncated_timeout_sec": 300,
+      "workers": 8
+    }
+  }
+}
+========== END_FINAL_EVAL_RUN_REPORT m4m5-crop-1024_quick_match ==========
+[final-eval-run-report] saved to ./result/m4m5-crop-1024_quick_match_run_summary.json
+[runtime-environment-json] saved to ./result/m4m5-crop-1024_quick_match_runtime_environment.json
+[runtime-environment-log] saved to ./result/m4m5-crop-1024_quick_match_runtime_environment.log
+[stage-execution-json] saved to ./result/m4m5-crop-1024_quick_match_stage_execution.json
+[stage-execution-log] saved to ./result/m4m5-crop-1024_quick_match_stage_execution.log

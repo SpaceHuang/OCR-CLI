@@ -1,0 +1,646 @@
+{
+    "PPT_8076_MEYER_Chapter_2_-_Language_Change_page_021.png_[0]": {
+        "TEDS": 1.0,
+        "TEDS_structure_only": 1.0
+    },
+    "PPT_LEP power point presentation-English-FINAL-10-31-07_page_011.png_[0]": {
+        "TEDS": 0.9763090980200405,
+        "TEDS_structure_only": 1.0
+    },
+    "book_zh_CNASGL0262018_extracted_page_82.png_[0]": {
+        "TEDS": 1.0,
+        "TEDS_structure_only": 1.0
+    },
+    "book_zh_GB115041989_extracted_page_9.png_[0]": {
+        "TEDS": 0.9688920454545454,
+        "TEDS_structure_only": 1.0
+    },
+    "docstructbench_dianzishu_zhongwenzaixian-o.O-60368448.pdf_343.jpg_[0]": {
+        "TEDS": 0.9933333333333333,
+        "TEDS_structure_only": 1.0
+    },
+    "docstructbench_dianzishu_zhongwenzaixian-o.O-60368448.pdf_343.jpg_[1]": {
+        "TEDS": 0.9971014492753624,
+        "TEDS_structure_only": 1.0
+    },
+    "docstructbench_dianzishu_zhongwenzaixian-o.O-61518266.pdf_149.jpg_[0]": {
+        "TEDS": 0.0,
+        "TEDS_structure_only": 0.0
+    },
+    "docstructbench_dianzishu_zhongwenzaixian-o.O-61518266.pdf_149.jpg_[1]": {
+        "TEDS": 0.0,
+        "TEDS_structure_only": 0.0
+    },
+    "docstructbench_dianzishu_zhongwenzaixian-o.O-61520814.pdf_185.jpg_[0]": {
+        "TEDS": 0.9489583333333333,
+        "TEDS_structure_only": 1.0
+    },
+    "docstructbench_dianzishu_zhongwenzaixian-o.O-61523162.pdf_276.jpg_[0]": {
+        "TEDS": 0.5088827838827839,
+        "TEDS_structure_only": 0.6153846153846154
+    },
+    "docstructbench_llm-raw-scihub-o.O-bf03175144.pdf_4.jpg_[0]": {
+        "TEDS": 0.5549565128369476,
+        "TEDS_structure_only": 1.0
+    },
+    "docstructbench_llm-raw-scihub-o.O-bf03175144.pdf_4.jpg_[1]": {
+        "TEDS": 0.5549116473029516,
+        "TEDS_structure_only": 1.0
+    },
+    "docstructbench_llm-raw-scihub-o.O-bf03175144.pdf_4.jpg_[2]": {
+        "TEDS": 0.5548418972332017,
+        "TEDS_structure_only": 1.0
+    },
+    "docstructbench_llm-raw-scihub-o.O-hup.908.pdf_5.jpg_[0]": {
+        "TEDS": 0.844849537037037,
+        "TEDS_structure_only": 0.875
+    },
+    "docstructbench_llm-raw-scihub-o.O-s00374-006-0103-8.pdf_11.jpg_[0]": {
+        "TEDS": 0.0,
+        "TEDS_structure_only": 0.0
+    },
+    "docstructbench_llm-raw-scihub-o.O-s00374-006-0103-8.pdf_11.jpg_[1]": {
+        "TEDS": 0.04390486182278808,
+        "TEDS_structure_only": 0.08130081300813008
+    },
+    "docstructbench_llm-raw-scihub-o.O-s003950050126.pdf_6.jpg_[0]": {
+        "TEDS": 0.9996655582310897,
+        "TEDS_structure_only": 1.0
+    },
+    "docstructbench_llm-raw-scihub-o.O-s00396-003-0935-9.pdf_2.jpg_[0]": {
+        "TEDS": 0.9988161181709568,
+        "TEDS_structure_only": 1.0
+    },
+    "docstructbench_llm-raw-scihub-o.O-s0167-8655%2801%2900019-8.pdf_10.jpg_[0]": {
+        "TEDS": 0.9833333333333333,
+        "TEDS_structure_only": 0.9857142857142858
+    },
+    "docstructbench_llm-raw-scihub-o.O-s10555-005-1578-8.pdf_5.jpg_[0]": {
+        "TEDS": 0.0,
+        "TEDS_structure_only": 0.0
+    },
+    "docstructbench_llm-raw-scihub-o.O-s10555-005-1578-8.pdf_5.jpg_[1]": {
+        "TEDS": 0.0,
+        "TEDS_structure_only": 0.0
+    },
+    "docstructbench_llm-raw-the-eye-o.O-Character%20Sheet%20-%20Form%20Fillable.pdf_2.jpg_[0]": {
+        "TEDS": 0.0,
+        "TEDS_structure_only": 0.0
+    },
+    "docstructbench_llm-raw-the-eye-o.O-Character%20Sheet%20-%20Form%20Fillable.pdf_2.jpg_[1]": {
+        "TEDS": 0.6633663366336633,
+        "TEDS_structure_only": 0.6633663366336633
+    },
+    "docstructbench_llm-raw-the-eye-o.O-Character%20Sheet%20-%20Form%20Fillable.pdf_2.jpg_[2]": {
+        "TEDS": 0.0,
+        "TEDS_structure_only": 0.0
+    },
+    "docstructbench_llm-raw-the-eye-o.O-Character%20Sheet%20-%20Form%20Fillable.pdf_2.jpg_[3]": {
+        "TEDS": 0.19999999999999996,
+        "TEDS_structure_only": 0.19999999999999996
+    },
+    "docstructbench_llm-raw-the-eye-o.O-Character%20Sheet%20-%20Form%20Fillable.pdf_2.jpg_[4]": {
+        "TEDS": 0.0,
+        "TEDS_structure_only": 0.0
+    },
+    "docstructbench_llm-raw-the-eye-o.O-Character%20Sheet%20-%20Form%20Fillable.pdf_2.jpg_[5]": {
+        "TEDS": 0.0,
+        "TEDS_structure_only": 0.0
+    },
+    "docstructbench_llm-raw-the-eye-o.O-TFT-Traveller.pdf_6.jpg_[0]": {
+        "TEDS": 0.9722883037276977,
+        "TEDS_structure_only": 1.0
+    },
+    "docstructbench_llm-raw-the-eye-o.O-TFT-Traveller.pdf_6.jpg_[1]": {
+        "TEDS": 1.0,
+        "TEDS_structure_only": 1.0
+    },
+    "docstructbench_llm-raw-the-eye-o.O-TFT-Traveller.pdf_6.jpg_[2]": {
+        "TEDS": 1.0,
+        "TEDS_structure_only": 1.0
+    },
+    "eastmoney_2dea7cdb5a3e018ffec3c80eb4435de524f2a14bd32735b78f563adc355272ab.pdf_6.jpg_[0]": {
+        "TEDS": 0.030303030303030276,
+        "TEDS_structure_only": 0.06666666666666665
+    },
+    "eastmoney_2dea7cdb5a3e018ffec3c80eb4435de524f2a14bd32735b78f563adc355272ab.pdf_6.jpg_[1]": {
+        "TEDS": 0.22843137254901968,
+        "TEDS_structure_only": 0.2647058823529411
+    },
+    "eastmoney_2dea7cdb5a3e018ffec3c80eb4435de524f2a14bd32735b78f563adc355272ab.pdf_6.jpg_[2]": {
+        "TEDS": 0.25,
+        "TEDS_structure_only": 0.2678571428571429
+    },
+    "eastmoney_2dea7cdb5a3e018ffec3c80eb4435de524f2a14bd32735b78f563adc355272ab.pdf_6.jpg_[3]": {
+        "TEDS": -0.11097308488612834,
+        "TEDS_structure_only": 0.3695652173913043
+    },
+    "eastmoney_34d623c64d12b5f02ffe4bff74f464b368270b1d6930192876bfe353d8fd6c30.pdf_0.jpg_[0]": {
+        "TEDS": 1.0,
+        "TEDS_structure_only": 1.0
+    },
+    "eastmoney_6e1cdb75430fe7d7a7757754d163d1a4a8a1c2a3fca38b74a8a2e8df009f2ce0.pdf_2.jpg_[0]": {
+        "TEDS": 0.7597142857142858,
+        "TEDS_structure_only": 0.8333333333333334
+    },
+    "eastmoney_6e1cdb75430fe7d7a7757754d163d1a4a8a1c2a3fca38b74a8a2e8df009f2ce0.pdf_2.jpg_[1]": {
+        "TEDS": 0.7674603174603175,
+        "TEDS_structure_only": 0.8333333333333334
+    },
+    "eastmoney_6e1cdb75430fe7d7a7757754d163d1a4a8a1c2a3fca38b74a8a2e8df009f2ce0.pdf_2.jpg_[2]": {
+        "TEDS": 1.0,
+        "TEDS_structure_only": 1.0
+    },
+    "eastmoney_6e1cdb75430fe7d7a7757754d163d1a4a8a1c2a3fca38b74a8a2e8df009f2ce0.pdf_2.jpg_[3]": {
+        "TEDS": 1.0,
+        "TEDS_structure_only": 1.0
+    },
+    "eastmoney_7f55aa1223310144165074707803522240cf20120b15f5d78fdf61eb4dcefba3.pdf_2.jpg_[0]": {
+        "TEDS": 0.8193817878028404,
+        "TEDS_structure_only": 0.8421052631578947
+    },
+    "eastmoney_7f55aa1223310144165074707803522240cf20120b15f5d78fdf61eb4dcefba3.pdf_2.jpg_[1]": {
+        "TEDS": 0.08006253006253006,
+        "TEDS_structure_only": 0.18181818181818177
+    },
+    "eastmoney_7f55aa1223310144165074707803522240cf20120b15f5d78fdf61eb4dcefba3.pdf_2.jpg_[2]": {
+        "TEDS": 0.0,
+        "TEDS_structure_only": 0.0
+    },
+    "eastmoney_7f55aa1223310144165074707803522240cf20120b15f5d78fdf61eb4dcefba3.pdf_2.jpg_[3]": {
+        "TEDS": 0.09360465116279082,
+        "TEDS_structure_only": 0.41860465116279066
+    },
+    "eastmoney_7f55aa1223310144165074707803522240cf20120b15f5d78fdf61eb4dcefba3.pdf_2.jpg_[4]": {
+        "TEDS": -0.18914728682170523,
+        "TEDS_structure_only": 0.41860465116279066
+    },
+    "eastmoney_8f87670d793f4415afca95380e8e46cc8517d6f97fa65a6680308bfc34fa7b5e.pdf_4.jpg_[0]": {
+        "TEDS": 0.0,
+        "TEDS_structure_only": 0.0
+    },
+    "eastmoney_8f87670d793f4415afca95380e8e46cc8517d6f97fa65a6680308bfc34fa7b5e.pdf_4.jpg_[1]": {
+        "TEDS": 0.9964195526695526,
+        "TEDS_structure_only": 1.0
+    },
+    "eastmoney_bdbfdb8a6ab56be3ab1b40009ee648b6d250013ce653c146f2d2023bd8d14772.pdf_26.jpg_[0]": {
+        "TEDS": 0.8953839869281046,
+        "TEDS_structure_only": 0.9
+    },
+    "eastmoney_d2bb183f5254ede5760932ac3118524aa7eddad551935713b435541f1525c1ee.pdf_7.jpg_[0]": {
+        "TEDS": 1.0,
+        "TEDS_structure_only": 1.0
+    },
+    "jiaocaineedrop_2017.pdf_0.jpg_[0]": {
+        "TEDS": 0.0,
+        "TEDS_structure_only": 0.0
+    },
+    "jiaocaineedrop_33137159.pdf_3.jpg_[0]": {
+        "TEDS": 1.0,
+        "TEDS_structure_only": 1.0
+    },
+    "jiaocaineedrop_Chapter9.pdf_46.jpg_[0]": {
+        "TEDS": 1.0,
+        "TEDS_structure_only": 1.0
+    },
+    "jiaocaineedrop_chem-354334.pdf_20.jpg_[0]": {
+        "TEDS": 0.9722222222222222,
+        "TEDS_structure_only": 1.0
+    },
+    "jiaocaineedrop_chem-354334.pdf_20.jpg_[1]": {
+        "TEDS": 0.9722222222222222,
+        "TEDS_structure_only": 1.0
+    },
+    "jiaocaineedrop_jiaocai_needrop_en_1349.jpg_[0]": {
+        "TEDS": 0.0,
+        "TEDS_structure_only": 0.0
+    },
+    "jiaocaineedrop_jiaocai_needrop_en_1358.jpg_[0]": {
+        "TEDS": 0.10344827586206895,
+        "TEDS_structure_only": 0.13793103448275867
+    },
+    "jiaocaineedrop_jiaocai_needrop_en_1826.jpg_[0]": {
+        "TEDS": 1.0,
+        "TEDS_structure_only": 1.0
+    },
+    "jiaocaineedrop_jiaocai_needrop_en_1826.jpg_[1]": {
+        "TEDS": 1.0,
+        "TEDS_structure_only": 1.0
+    },
+    "jiaocaineedrop_jiaocai_needrop_en_1920.jpg_[0]": {
+        "TEDS": 1.0,
+        "TEDS_structure_only": 1.0
+    },
+    "jiaocaineedrop_jiaocai_needrop_en_2211.jpg_[0]": {
+        "TEDS": 0.0,
+        "TEDS_structure_only": 0.0
+    },
+    "jiaocaineedrop_jiaocai_needrop_en_2839.jpg_[0]": {
+        "TEDS": 0.7,
+        "TEDS_structure_only": 0.7
+    },
+    "jiaocaineedrop_jiaocai_needrop_en_3274.jpg_[0]": {
+        "TEDS": 1.0,
+        "TEDS_structure_only": 1.0
+    },
+    "jiaocaineedrop_jiaocai_needrop_en_3713.jpg_[0]": {
+        "TEDS": 0.0,
+        "TEDS_structure_only": 0.0
+    },
+    "jiaocaineedrop_jiaocai_needrop_en_625.jpg_[0]": {
+        "TEDS": 1.0,
+        "TEDS_structure_only": 1.0
+    },
+    "jiaocaineedrop_jiaocai_needrop_en_625.jpg_[1]": {
+        "TEDS": 1.0,
+        "TEDS_structure_only": 1.0
+    },
+    "jiaocaineedrop_jiaocai_needrop_en_854.jpg_[0]": {
+        "TEDS": 0.9921717171717171,
+        "TEDS_structure_only": 1.0
+    },
+    "jiaocaineedrop_jiaocai_needrop_en_854.jpg_[1]": {
+        "TEDS": 1.0,
+        "TEDS_structure_only": 1.0
+    },
+    "magazine_TheEconomist.2024.02.24_page_076.png_[0]": {
+        "TEDS": 0.6698905526324404,
+        "TEDS_structure_only": 0.7758186397984886
+    },
+    "magazine_TheEconomist.2024.02.24_page_076.png_[1]": {
+        "TEDS": 0.9661885245901639,
+        "TEDS_structure_only": 0.9672131147540983
+    },
+    "magazine_TheEconomist.2024.02.24_page_076.png_[2]": {
+        "TEDS": 0.9423280423280423,
+        "TEDS_structure_only": 0.9487179487179487
+    },
+    "magazine_TheEconomist.2024.02.24_page_076.png_[3]": {
+        "TEDS": 0.6963141025641026,
+        "TEDS_structure_only": 0.75
+    },
+    "magazine_TheEconomist.2024.02.24_page_076.png_[4]": {
+        "TEDS": 0.6785161665676371,
+        "TEDS_structure_only": 0.6875
+    },
+    "newspaper_2a6b4fa088699701a6fa9ccecfb5c25d_18.jpg_[0]": {
+        "TEDS": 0.9499641020503573,
+        "TEDS_structure_only": 1.0
+    },
+    "newspaper_2a6b4fa088699701a6fa9ccecfb5c25d_18.jpg_[1]": {
+        "TEDS": 0.9530322655377941,
+        "TEDS_structure_only": 1.0
+    },
+    "newspaper_2a6b4fa088699701a6fa9ccecfb5c25d_2.jpg_[0]": {
+        "TEDS": 0.72240158925499,
+        "TEDS_structure_only": 0.8529411764705882
+    },
+    "newspaper_Chicago Tribune_0801@magazinesclubnew_page_019.png_[0]": {
+        "TEDS": 0.8742136383580341,
+        "TEDS_structure_only": 0.9477124183006536
+    },
+    "newspaper_Chicago Tribune_0801@magazinesclubnew_page_019.png_[1]": {
+        "TEDS": 0.10588412607463549,
+        "TEDS_structure_only": 0.31188118811881194
+    },
+    "newspaper_Chicago Tribune_0801@magazinesclubnew_page_019.png_[2]": {
+        "TEDS": 0.49469708802108414,
+        "TEDS_structure_only": 0.5555555555555556
+    },
+    "newspaper_Chicago Tribune_0801@magazinesclubnew_page_019.png_[3]": {
+        "TEDS": 0.8537480884473365,
+        "TEDS_structure_only": 1.0
+    },
+    "newspaper_Chicago Tribune_0801@magazinesclubnew_page_019.png_[4]": {
+        "TEDS": 0.0,
+        "TEDS_structure_only": 0.0
+    },
+    "newspaper_Chicago Tribune_0801@magazinesclubnew_page_019.png_[5]": {
+        "TEDS": 0.314291652333448,
+        "TEDS_structure_only": 0.41666666666666663
+    },
+    "newspaper_Chicago Tribune_0801@magazinesclubnew_page_019.png_[6]": {
+        "TEDS": 0.0,
+        "TEDS_structure_only": 0.0
+    },
+    "newspaper_Chicago Tribune_0801@magazinesclubnew_page_019.png_[7]": {
+        "TEDS": 0.0,
+        "TEDS_structure_only": 0.0
+    },
+    "newspaper_Chicago Tribune_0801@magazinesclubnew_page_019.png_[8]": {
+        "TEDS": 0.011507936507936356,
+        "TEDS_structure_only": 0.6666666666666667
+    },
+    "newspaper_Chicago Tribune_0801@magazinesclubnew_page_019.png_[9]": {
+        "TEDS": 0.0,
+        "TEDS_structure_only": 0.0
+    },
+    "newspaper_Chicago Tribune_0801@magazinesclubnew_page_019.png_[10]": {
+        "TEDS": 0.0,
+        "TEDS_structure_only": 0.0
+    },
+    "newspaper_Chicago Tribune_0801@magazinesclubnew_page_019.png_[11]": {
+        "TEDS": 0.0,
+        "TEDS_structure_only": 0.0
+    },
+    "newspaper_Chicago Tribune_0801@magazinesclubnew_page_019.png_[12]": {
+        "TEDS": 0.5471568979373815,
+        "TEDS_structure_only": 0.7803278688524591
+    },
+    "newspaper_The Globe and Mail - 2025-1-8@magazinesclubnew_page_014.png_[0]": {
+        "TEDS": 0.9420886075949367,
+        "TEDS_structure_only": 0.9873417721518988
+    },
+    "newspaper_The Globe and Mail - 2025-1-8@magazinesclubnew_page_014.png_[1]": {
+        "TEDS": 0.0714285714285714,
+        "TEDS_structure_only": 0.40476190476190477
+    },
+    "newspaper_The Globe and Mail - 2025-1-8@magazinesclubnew_page_014.png_[2]": {
+        "TEDS": 0.8535169538835228,
+        "TEDS_structure_only": 0.9912023460410557
+    },
+    "newspaper_The Globe and Mail - 2025-1-8@magazinesclubnew_page_014.png_[3]": {
+        "TEDS": 0.6460674157303371,
+        "TEDS_structure_only": 0.7191011235955056
+    },
+    "newspaper_The Globe and Mail - 2025-1-8@magazinesclubnew_page_014.png_[4]": {
+        "TEDS": 0.0,
+        "TEDS_structure_only": 0.0
+    },
+    "newspaper_The Guardian UK_0801@magazinesclubnew_page_052.png_[0]": {
+        "TEDS": -0.03333333333333344,
+        "TEDS_structure_only": 0.5555555555555556
+    },
+    "newspaper_The Guardian UK_0801@magazinesclubnew_page_052.png_[1]": {
+        "TEDS": 0.7,
+        "TEDS_structure_only": 0.7
+    },
+    "notes_1ba14cb325bc448f7201b20502ecf2b5_13.jpg_[0]": {
+        "TEDS": 0.9776668863572169,
+        "TEDS_structure_only": 1.0
+    },
+    "notes_1ba14cb325bc448f7201b20502ecf2b5_33.jpg_[0]": {
+        "TEDS": 0.8563492063492064,
+        "TEDS_structure_only": 0.8666666666666667
+    },
+    "notes_1ba14cb325bc448f7201b20502ecf2b5_33.jpg_[1]": {
+        "TEDS": 0.92,
+        "TEDS_structure_only": 1.0
+    },
+    "notes_1ba14cb325bc448f7201b20502ecf2b5_33.jpg_[2]": {
+        "TEDS": 0.925,
+        "TEDS_structure_only": 1.0
+    },
+    "notes_1ba14cb325bc448f7201b20502ecf2b5_78.jpg_[0]": {
+        "TEDS": 0.9182900432900433,
+        "TEDS_structure_only": 0.9333333333333333
+    },
+    "notes_1ba14cb325bc448f7201b20502ecf2b5_78.jpg_[1]": {
+        "TEDS": 0.7555282555282555,
+        "TEDS_structure_only": 0.7567567567567568
+    },
+    "notes_1ba14cb325bc448f7201b20502ecf2b5_79.jpg_[0]": {
+        "TEDS": 0.3112198067632851,
+        "TEDS_structure_only": 0.4666666666666667
+    },
+    "notes_1ba14cb325bc448f7201b20502ecf2b5_79.jpg_[1]": {
+        "TEDS": 0.604665071770335,
+        "TEDS_structure_only": 0.6666666666666667
+    },
+    "page-0cbdcfa9-3248-4e54-8704-2bc73e6d29e7.png_[0]": {
+        "TEDS": 0.0,
+        "TEDS_structure_only": 0.0
+    },
+    "page-14a6b411-9097-4eec-86da-92075868d243.png_[0]": {
+        "TEDS": 0.9581109456581155,
+        "TEDS_structure_only": 0.9716981132075472
+    },
+    "page-232d386f-6c9d-4b50-9463-89dedce995e5.png_[0]": {
+        "TEDS": 0.523523447211085,
+        "TEDS_structure_only": 0.7619047619047619
+    },
+    "page-2deb83b3-abe2-442c-a544-0b6a8db464f1.png_[0]": {
+        "TEDS": 0.7988369798381676,
+        "TEDS_structure_only": 0.9166666666666666
+    },
+    "page-2ff22832-e343-46a7-b94f-47ed864ce486.png_[0]": {
+        "TEDS": 1.0,
+        "TEDS_structure_only": 1.0
+    },
+    "page-2ff22832-e343-46a7-b94f-47ed864ce486.png_[1]": {
+        "TEDS": 0.9701492537313433,
+        "TEDS_structure_only": 0.9701492537313433
+    },
+    "page-2ff22832-e343-46a7-b94f-47ed864ce486.png_[2]": {
+        "TEDS": 0.9979166666666667,
+        "TEDS_structure_only": 1.0
+    },
+    "page-349417c3-e5f4-4dae-b018-7323ef36b04e.png_[0]": {
+        "TEDS": 1.0,
+        "TEDS_structure_only": 1.0
+    },
+    "page-349417c3-e5f4-4dae-b018-7323ef36b04e.png_[1]": {
+        "TEDS": 0.6923076923076923,
+        "TEDS_structure_only": 0.6923076923076923
+    },
+    "page-35ecd651-17dd-43e6-8a6f-8f55d6796d96.png_[0]": {
+        "TEDS": 0.0,
+        "TEDS_structure_only": 0.0
+    },
+    "page-3c690b07-30d7-4e77-bf20-012f0080fb1d.png_[0]": {
+        "TEDS": 0.9809502947641922,
+        "TEDS_structure_only": 1.0
+    },
+    "page-3f872a77-3faf-47d6-8574-bd2e5806ff98.png_[0]": {
+        "TEDS": 0.942437343358396,
+        "TEDS_structure_only": 1.0
+    },
+    "page-3f872a77-3faf-47d6-8574-bd2e5806ff98.png_[1]": {
+        "TEDS": 0.9835526315789473,
+        "TEDS_structure_only": 1.0
+    },
+    "page-3f872a77-3faf-47d6-8574-bd2e5806ff98.png_[2]": {
+        "TEDS": 0.5652173913043479,
+        "TEDS_structure_only": 0.5652173913043479
+    },
+    "page-573c437e-c309-4483-a038-ef2f440b104a.png_[0]": {
+        "TEDS": 0.8295501486958401,
+        "TEDS_structure_only": 1.0
+    },
+    "page-5d58cdf7-6d00-4ea5-97b2-358cbc0cab21.png_[0]": {
+        "TEDS": 0.9893344913577329,
+        "TEDS_structure_only": 1.0
+    },
+    "page-632fad6b-6da9-4567-bd2d-a4763a03a314.png_[0]": {
+        "TEDS": 0.9861111111111112,
+        "TEDS_structure_only": 1.0
+    },
+    "page-632fad6b-6da9-4567-bd2d-a4763a03a314.png_[1]": {
+        "TEDS": 0.9722222222222222,
+        "TEDS_structure_only": 1.0
+    },
+    "page-632fad6b-6da9-4567-bd2d-a4763a03a314.png_[2]": {
+        "TEDS": 0.9861111111111112,
+        "TEDS_structure_only": 1.0
+    },
+    "page-632fad6b-6da9-4567-bd2d-a4763a03a314.png_[3]": {
+        "TEDS": 0.9814814814814815,
+        "TEDS_structure_only": 1.0
+    },
+    "page-632fad6b-6da9-4567-bd2d-a4763a03a314.png_[4]": {
+        "TEDS": 0.9841269841269842,
+        "TEDS_structure_only": 1.0
+    },
+    "page-632fad6b-6da9-4567-bd2d-a4763a03a314.png_[5]": {
+        "TEDS": 1.0,
+        "TEDS_structure_only": 1.0
+    },
+    "page-69c15957-4d6d-485c-a244-04a1a8d29d37.png_[0]": {
+        "TEDS": 0.955757068452381,
+        "TEDS_structure_only": 0.95703125
+    },
+    "page-9390721f-e06c-47ea-8b21-0f27c72df7b7.png_[0]": {
+        "TEDS": 0.9831782061290258,
+        "TEDS_structure_only": 0.9953161592505855
+    },
+    "page-b23ec9d4-e4aa-458f-8e65-c2c7f8e9dd46.png_[0]": {
+        "TEDS": 0.09532967032967032,
+        "TEDS_structure_only": 0.21978021978021978
+    },
+    "page-b23ec9d4-e4aa-458f-8e65-c2c7f8e9dd46.png_[1]": {
+        "TEDS": 0.0,
+        "TEDS_structure_only": 0.0
+    },
+    "page-b9d507e7-1239-42de-b70a-d7ca65393dc9.png_[0]": {
+        "TEDS": 0.8611111111111112,
+        "TEDS_structure_only": 0.8611111111111112
+    },
+    "page-b9d507e7-1239-42de-b70a-d7ca65393dc9.png_[1]": {
+        "TEDS": 0.5536723163841808,
+        "TEDS_structure_only": 0.5555555555555556
+    },
+    "page-c7771a62-5b6b-48f0-b591-6b657d26e125.png_[0]": {
+        "TEDS": 0.8425929957286366,
+        "TEDS_structure_only": 0.9433106575963719
+    },
+    "page-c7771a62-5b6b-48f0-b591-6b657d26e125.png_[1]": {
+        "TEDS": 0.9192536388280322,
+        "TEDS_structure_only": 0.9883720930232558
+    },
+    "page-c7792da7-4167-4f5c-a7ca-ec0f8833f83b.png_[0]": {
+        "TEDS": 0.9257010243420847,
+        "TEDS_structure_only": 0.927710843373494
+    },
+    "page-d29fe4d2-832a-4ad6-ac80-dc01cf8b0e16.png_[0]": {
+        "TEDS": 0.0,
+        "TEDS_structure_only": 0.0
+    },
+    "page-d2cdac80-318c-4157-ac6e-bdab333f66bd.png_[0]": {
+        "TEDS": 0.9918749885509673,
+        "TEDS_structure_only": 1.0
+    },
+    "page-dca64e05-1ce6-49ee-857a-9b5d05a87357.png_[0]": {
+        "TEDS": 0.0,
+        "TEDS_structure_only": 0.0
+    },
+    "page-e6c5454d-90ad-495c-85db-a416b7cd6452.png_[0]": {
+        "TEDS": 0.8104633204633205,
+        "TEDS_structure_only": 0.8378378378378378
+    },
+    "page-e6c5454d-90ad-495c-85db-a416b7cd6452.png_[1]": {
+        "TEDS": 0.29885057471264365,
+        "TEDS_structure_only": 0.29885057471264365
+    },
+    "page-e6c5454d-90ad-495c-85db-a416b7cd6452.png_[2]": {
+        "TEDS": 0.16342916342916347,
+        "TEDS_structure_only": 0.3846153846153846
+    },
+    "page-e7681b54-2c4a-40a2-9abe-caebba01cefb.png_[0]": {
+        "TEDS": 0.8220812715549557,
+        "TEDS_structure_only": 0.8653846153846154
+    },
+    "page-e7681b54-2c4a-40a2-9abe-caebba01cefb.png_[1]": {
+        "TEDS": 0.8871085371085371,
+        "TEDS_structure_only": 0.9099099099099099
+    },
+    "page-fd04ea51-677c-4de2-8e8e-adfd791e2957.png_[0]": {
+        "TEDS": 1.0,
+        "TEDS_structure_only": 1.0
+    },
+    "page-fd7003ba-9af2-4b60-8c45-1e2ac1c7f474.png_[0]": {
+        "TEDS": 0.0,
+        "TEDS_structure_only": 0.0
+    },
+    "page-fd7003ba-9af2-4b60-8c45-1e2ac1c7f474.png_[1]": {
+        "TEDS": 0.0,
+        "TEDS_structure_only": 0.0
+    },
+    "scihub_iccwamtip51612.2020.9317329.pdf_4.jpg_[0]": {
+        "TEDS": 1.0,
+        "TEDS_structure_only": 1.0
+    },
+    "scihub_ijcac.2012040101.pdf_5.jpg_[0]": {
+        "TEDS": 1.0,
+        "TEDS_structure_only": 1.0
+    },
+    "scihub_j.ejcts.2011.04.042.pdf_3.jpg_[0]": {
+        "TEDS": 0.9905270655270655,
+        "TEDS_structure_only": 1.0
+    },
+    "scihub_journal.pone.0166577.pdf_5.jpg_[0]": {
+        "TEDS": 0.4467842102198847,
+        "TEDS_structure_only": 0.4503464203233256
+    },
+    "scihub_mol.66.4.921.pdf_1.jpg_[0]": {
+        "TEDS": 0.9144618794542491,
+        "TEDS_structure_only": 0.9270833333333334
+    },
+    "scihub_s00586-010-1656-7.pdf_3.jpg_[0]": {
+        "TEDS": 0.7259615384615385,
+        "TEDS_structure_only": 0.8
+    },
+    "scihub_s00586-010-1656-7.pdf_3.jpg_[1]": {
+        "TEDS": 1.0,
+        "TEDS_structure_only": 1.0
+    },
+    "scihub_s11661-013-1726-7.pdf_2.jpg_[0]": {
+        "TEDS": 0.6494859307359307,
+        "TEDS_structure_only": 0.8181818181818181
+    },
+    "scihub_s12237-014-9873-7.pdf_4.jpg_[0]": {
+        "TEDS": 0.8161052905904164,
+        "TEDS_structure_only": 0.9323308270676691
+    },
+    "yanbaopptmerge_4304d65458262c3161cf5d0440c6a56851222ce1da3d7886cdd2320ce2222c4a.pdf_7.jpg_[0]": {
+        "TEDS": 1.0,
+        "TEDS_structure_only": 1.0
+    },
+    "yanbaopptmerge_4304d65458262c3161cf5d0440c6a56851222ce1da3d7886cdd2320ce2222c4a.pdf_7.jpg_[1]": {
+        "TEDS": 0.9686507936507937,
+        "TEDS_structure_only": 1.0
+    },
+    "yanbaopptmerge_70a45bf10fb90ae0c91d44a11e0a97a8f9515d85626b54eb50a80b6146e5c2bf.pdf_10.jpg_[0]": {
+        "TEDS": 0.7692307692307692,
+        "TEDS_structure_only": 0.7692307692307692
+    },
+    "yanbaopptmerge_70a45bf10fb90ae0c91d44a11e0a97a8f9515d85626b54eb50a80b6146e5c2bf.pdf_10.jpg_[1]": {
+        "TEDS": 0.9978134110787172,
+        "TEDS_structure_only": 1.0
+    },
+    "yanbaopptmerge_bde265c4886a63cc9a96575991522f2abfce961325fcd4884fabd9a79c423ffa.pdf_2.jpg_[0]": {
+        "TEDS": 1.0,
+        "TEDS_structure_only": 1.0
+    },
+    "yanbaopptmerge_bde265c4886a63cc9a96575991522f2abfce961325fcd4884fabd9a79c423ffa.pdf_2.jpg_[1]": {
+        "TEDS": 1.0,
+        "TEDS_structure_only": 1.0
+    },
+    "yanbaor2_3e1be78252e2fdfe1adf12bba38ec2a7b30699e152d61269aa6e5827f5adcc35.pdf_13.jpg_[0]": {
+        "TEDS": 0.9130434782608696,
+        "TEDS_structure_only": 0.9130434782608696
+    },
+    "yanbaor2_yanbaoPPT_569.jpg_[0]": {
+        "TEDS": 0.9832402234636871,
+        "TEDS_structure_only": 0.9832402234636871
+    }
+}

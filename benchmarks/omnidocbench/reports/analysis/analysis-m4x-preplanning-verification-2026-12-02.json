@@ -1,0 +1,126 @@
+{
+ "schema_version": 1,
+ "artifact": "analysis-m4x-preplanning-verification",
+ "date": "2026-12-02",
+ "purpose": "Pre-planning verification of the three open improvement directions (formula GT semantics / text D-17 giveback / table mechanisms) against frozen evidence, to ground the next-phase iteration plan.",
+ "reference_state": {
+  "main_readme": "90.87 Overall (text 93.4 / CDM 97.7 / TEDS 81.5)",
+  "feat_m43_table_rescue": "91.72 Overall (text_edit 0.0650 / CDM 0.9772 / TEDS 0.8396), four gates PASS, pending code review + merge",
+  "overall_formula": "(1-edit + CDM + TEDS)/3 x 100"
+ },
+
+ "v_formula_gt_semantics": {
+  "verdict": "CLOSED-NO-NOISE — the 2,352-vs-2,226 delta is a fair, mechanical augmentation, NOT GT noise; no chronic formula lesion can be reclassified as an eval artifact",
+  "method": "official splitter (split_gt_equation_arrays + closure, 37 defs extracted via AST, executed unmodified) run on dataset/OmniDocBench.json; population cross-checked against r3-ovisocr3 and m23-m2rung-balanced-all per_sample_CDM",
+  "numbers": {
+   "gt_equation_isolated_non_ignored": 2066,
+   "gt_equation_isolated_ignored": 0,
+   "gt_equation_semantic": 160,
+   "after_official_split": 2352,
+   "split_extras_multiline_envs": 286,
+   "official_per_sample_cdm_population": 2352,
+   "exact_match": true
+  },
+  "caliber_note": "B0' detect-gate gt_total 2226 = 2066 isolated + 160 semantic — the DETECTION-gate caliber (stricter than the official CDM, which scores isolated only, post-split). Both sides of every pair (GT and prediction) go through the same splitter, so the augmentation is symmetric and fair.",
+  "consequence": [
+   "The 'GT semantics aligned' branch of the M4/M5 reopen condition is now VERIFIED; the only remaining reopen condition is formula-detection recall >= 90% (current plateau 48-62% across 5 detector candidates).",
+   "Formula lever stays small: fixing all <0.5 CDM samples ~ +0.35 Overall; worst sub-groups = fuzzy_scan 0.572 (34 pages), watermark 0.743 (97 pages), note 0.753."
+  ]
+ },
+
+ "v_text_d17_and_attribution": {
+  "verdict": "D-17 CHAIN RESTORED (2026-11-15 round 2, bm23 record) — the earlier 'cold case' framing is obsolete; remaining text lever = rung giveback tuning, ceiling ~ +0.16 Overall, o3-side A/B baseline MISSING",
+  "chain": "spike protocol = retry-wide oversampled raster x walk-wide 2048 decode grid; 68-page validation 37/31 vs spike 38/30 aligned; full-corpus text +1.87pt matches spike per-page arithmetic (37x0.0617).",
+  "spike_postmortem": {
+   "projected": "+2.0 Overall (assumed zero CDM/TEDS side effects)",
+   "delivered": "+0.60 (text +1.87pt, CDM -0.12pt, TEDS -0.35pt)",
+   "giveback_mechanism": "walk-wide 2048 changes decode pixels for ALL attempt>=2 pages (~80), not only the overbudget population",
+   "recoverable_ceiling_overall": "+0.16 = (0.12+0.35)/3",
+   "record_erratum": "bm23 record's 'theoretical 88.92' adds the 0.47pt native-unit sum directly into Overall — 3x overstatement; true ceiling 88.61 on the o2 line"
+  },
+  "o3_side_gap": "the shipped OvisOCR3 default (r3 eval binary = C:/t/m23/tgt/release/ocrx.exe) INCLUDES the rung; no rung-free o3 run exists, so the o3-side recoverable value is unquantified (one A/B run would settle it)",
+  "o3_component_attribution_newly_available": {
+   "source": "reports/r3-ovisocr3_quick_match_metric_result.json (the true landing run; r3v2-target is a broken run — ALL text edit 0.78 — unusable for attribution, previously mis-flagged)",
+   "text_edit_worst": {"handwriting": 0.384, "newspaper": 0.231, "other_layout": 0.136, "watermark": 0.109, "equation_hard": 0.098, "fuzzy_scan": 0.087},
+   "population_check_gt": {"handwriting_pages": 2, "fuzzy_pages": 34, "watermark_pages": 97},
+   "handwriting_disposition": "n=2 pages — even driving edit to 0 is ~+0.02 Overall; NOT a lever, stop citing it",
+   "fuzzy_scan": "cross-component weakest sub-population (text 0.087 / CDM 0.572 / TEDS 0.660 on 34 pages) — but lesion best-of-two oracle shows near-zero gain; model-capability-bound",
+   "text_verdict": "no text lever above ~ +0.16 (rung giveback) exists in the current architecture; text is NOT where the next points are"
+  }
+ },
+
+ "v_table_mechanisms": {
+  "compare_keep_code_fact": {
+   "impl": "feat/m43-table-rescue src/ocrx-scan/src/reread.rs keep_original()",
+   "four_tuple": "(parses, structure_attrs, cell_fill_ratio, rows_x_cols) lexicographic, strictly-better-to-replace, tie keeps original",
+   "confirmed_gap": "all four dimensions are SHAPE proxies; zero content-correctness / ordering / TEDS signal. P3's failure attribution ('structurally-plausible rereads replace acceptable tables with wrongly-ordered content') is code-level true.",
+   "d47_gate": "content_identity_pass = directional bigram coverage floors (0.40 / 0.25) — a content-presence check, not an ordering check"
+  },
+  "o3_new_dual_model_arbitration": {
+   "verdict": "STRONGEST UNTRIED LEVER — oracle ceiling +0.92 Overall, mechanism NOT in the falsified set",
+   "population": "25 tables on 16 pages (o3 < 0.5 AND o2 >= 0.5, both runs' official per_table_TEDS, recomputed independently of the lesion attribution)",
+   "means": {"o2": 0.844, "o3": 0.107},
+   "potential": "sum(o2-o3) = 18.44 TEDS pts = +2.77 TEDS = +0.92 Overall (oracle; realized value depends on selector)",
+   "b0b_bands": {"bad-low": 9, "mid": 5, "good-zh": 8, "good-en": 1, "good-other": 1, "worst": 1},
+   "selection_signal_quality": "8 of 25 sit in good-band pages (single-table o3 collapse); 12 of 25 have o3 = 0.00 (page-level o3 failure) — a cheap trigger (P1/D-69-style: detected region without acceptable output table) has low false-positive exposure",
+   "mechanism_note": "page/region-level SECOND-ENGINE (ovisocr2) reread is NOT the falsified family. Falsified: ovisocr3-crop-weak (P3 armB -0.19), slanet-crop-weak (P3 armA -0.27), ovisocr2-crop-weak (B2 v2 ~0), ovisocr3-crop-missing (F6 0/24). Shipped winner: slanet-crop-missing (P1). The o2 engine as the second arm on o3-missing/zero pages is untried.",
+   "interaction_constraint": "MUST NOT co-enable with P1 rescue on the same pages (P3 armB regressed eastmoney_7f55 tables that P1 rescued)"
+  },
+  "zero_pool": {
+   "n": 12,
+   "all_band": "bad-low",
+   "o2_rescuable": 3,
+   "both_engine_dead": 9,
+   "character": "scanned academic PDFs (scihub/dianzishu) and textbook/research-report mega-tables — structural failures no reread arm reaches; belongs to the M1 base-model conversation"
+  },
+  "chronic_73": {"o3_mean": 0.125, "o2_mean": 0.093, "disposition": "both engines ~0.1 — arbitration pointless here, confirmed"}
+ },
+
+ "leverage_board_after_verification": {
+  "o3_new_second_engine_arbitration": "SUPERSEDED — see product_constraint_decision; +0.92 oracle stands as measurement but the mechanism is shelved",
+  "table_compare_keep_v2_ordering_gate": "enabler for all future reread/swap arms — cheap, prerequisite, product-correctness",
+  "rung_giveback_tuning_o3_ab": "+0.10-0.16 — small, one GPU run to quantify",
+  "formula": "+0.35 hard ceiling, detector-recall-gated — keep closed, opportunistic only",
+  "text_other": "no lever above noise (handwriting n=2, fuzzy model-bound)",
+  "m1_base_model": "the only path to the both-engine-dead tables — WEIGHT UP after product constraint"
+ },
+
+ "product_constraint_decision_2026_12_02": {
+  "directive": "user ruling: mechanisms must live inside the DEFAULT install; the default is ONE VLM (OvisOCR3) + detector + SLANet. A second co-installed engine is teach-to-the-test — the score would no longer represent what users get.",
+  "disposition": "o3-new dual-VLM arbitration SHELVED as a benchmark play",
+  "post_p1_recomputation": {
+   "source": "m43-t4-on (91.72 run, P1 enabled) vs r3-official-refresh o2 per_table_TEDS",
+   "pre_p1_lesion_pool": 25,
+   "rescued_by_p1_default_config": 8,
+   "remaining_default_config_failures": 17,
+   "remaining_oracle_potential": "+0.59 Overall (sum(o2-t4on)=11.80 TEDS pts / 665 / 3)",
+   "note": "9 of the 17 have t4on <= 0.16 — near-zero originals bound the downside of any future in-default rescue attempt (different risk class from the P3 weak pool)"
+  },
+  "replacement_direction": "P-A-prime: (1) root-cause WHY o3 emits no/garbage table on the 16 pages (routing / decode degeneration / emission gating) — an engine-side fix helps every user document of the same class; (2) bounded in-default trial of SLANet + compare-keep v2 on the near-zero-original subpopulation with frozen criteria. Whatever neither reaches belongs to M1."
+ },
+
+ "pa_prime_step1_forensics_2026_12_03": {
+  "method": "per-page artifacts of the 13 docs / 17 keys (t4-on run): routing.json, page json blocks, page md, result.json pages counters, checkpoint v6 fields (attempts/degenerated), raw sidecars, table_structure_reread state",
+  "headline": "the residual pool is DOMINATED by decode-degeneration escape failure, not table capability: 10/17 keys (59%) sit on pages with degenerated=true after a FULL retry ladder (attempts=4) that never escaped",
+  "class_A_decode_degeneration": {
+   "docs": 6, "keys": 10, "oracle": "+0.38 Overall (sum(o2-t4on)=7.53 TEDS pts)",
+   "pages": [
+    "jiaocaineedrop_en_1417 (3 tables, o2 1.00/0.99/1.00, output EMPTY, attempts=4)",
+    "page-c99421f9 (2 tables, o2 0.93x2, attempts=4)",
+    "newspaper Guardian_052 (2 tables, o2 1.00x2, attempts=4, md contains byte-identical duplicated table pairs 645/645 — repetition signature survives into output)",
+    "newspaper BostonGlobe_025 (o2 0.74, attempts=4, 20 fragmented tables)",
+    "docstructbench Character Sheet (o2 0.66, attempts=4, 1-3 cell fragments)",
+    "yanbaopptmerge_e3b4 (o2 0.51, attempts=4)"
+   ],
+   "signature": "attempts=4 (perturbation retries + rung all fired), termination=eos everywhere, degenerated=true, raw sidecars show pre-strip repetition or (jiaocai) completely empty generation",
+   "diagnosis": "the 2026-10-31 perturbation-retry design was calibrated on the OVISOCR2 degeneration surface; o3 enters degeneration modes the perturbation cannot escape (4/4 attempts). Engine-level, default-config, fixable-in-principle; feasibility must be proven by spike.",
+   "fix_shape": "o3-calibrated retry perturbation (decode-distribution-changing: sampling / raster / grid / prompt variant) + duplicate-table repetition signature as a detector enhancement; regression harness already exists (degeneration-v0.1 corpus + 1651-page gate + gold-set determinism)"
+  },
+  "class_B_emitted_but_bad": {
+   "docs": 7, "keys": 7, "oracle": "+0.21 Overall (4.26 TEDS pts)",
+   "pages": "eastmoney 0.11 (4 fragmented tables), notes 0.00, page-49746735 0.22, page-9a25d716 0.27, page-d5a3ea83 0.00 (18x99 financial statement), scihub 0.45 (dense), yanbaor2 0.40 (4x12 small table misread)",
+   "note": "capability/segmentation failures; near-zero originals bound the downside of the SLANet+v2-referee trial (P-A-prime-2); three of them failed on attempt=1 single-shot"
+  },
+  "priority_verdict": "P-A-prime-1 (o3 degeneration-escape fix) becomes the TOP candidate: biggest honest pool (+0.38 oracle), engine-internal, real-user-facing failure class, regression harness in place. P-B stays as cheap prerequisite infra. P-A-prime-2 (SLANet trial) second. M1 selection criteria should add degeneration resistance."
+ }
+}
