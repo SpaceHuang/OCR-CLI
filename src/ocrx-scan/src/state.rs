@@ -116,6 +116,40 @@ pub const ATTEMPTS_MAX: u32 = 1 + DEGENERATION_RETRY_LADDER.len() as u32;
 /// (upsampled low-res sources: textbook/newspaper/financial-disclosure
 /// classes), so the no-op grid rung is replaced by the 1:2 perturbed-ratio
 /// rung — same 3-rung ladder, same effective attempts cap (1 + 3 = 4).
+/// The pre-spike OvisOCR3 ladder (sampling / no-op 2048 grid / column
+/// split), kept for the CUDA backend: the o3-degeneration-escape spike's
+/// CUDA full-corpus measurement (spike-assets/o3-escape-spike-s4cuda-*,
+/// 2026-12-09) showed the ratio rung net-NEGATIVE on CUDA (Overall
+/// -0.1469 vs the o3-cuda-tr baseline, CDM -0.94pt giveback), so the CUDA
+/// product face keeps this frozen ladder until a CUDA-side enablement gate
+/// passes (plan review BLOCK-4 fix option b: backend-restricted enablement).
+pub const OVISOCR3_CUDA_DEGENERATION_RETRY_LADDER: &[DegenerationRetryStep] = &[
+    DegenerationRetryStep {
+        perturbed: None,
+        image_tokens: None,
+        sampling: Some(RetrySampling {
+            repeat_penalty_milli: 1_200,
+            penalty_window: 64,
+        }),
+        column_split: false,
+        render_budget: None,
+    },
+    DegenerationRetryStep {
+        perturbed: None,
+        image_tokens: Some(2048),
+        sampling: None,
+        column_split: false,
+        render_budget: None,
+    },
+    DegenerationRetryStep {
+        perturbed: None,
+        image_tokens: None,
+        sampling: None,
+        column_split: true,
+        render_budget: None,
+    },
+];
+
 pub const OVISOCR3_DEGENERATION_RETRY_LADDER: &[DegenerationRetryStep] = &[
     DegenerationRetryStep {
         perturbed: None,
@@ -148,6 +182,21 @@ pub fn ladder_for_adapter(adapter: &AdapterId) -> &'static [DegenerationRetrySte
         "ovisocr3" => OVISOCR3_DEGENERATION_RETRY_LADDER,
         _ => DEGENERATION_RETRY_LADDER,
     }
+}
+
+/// Backend-restricted enablement (plan review BLOCK-4 fix option b): the
+/// ratio rung ships on vulkan/metal/cpu; CUDA keeps the pre-spike ladder
+/// until its own enablement gates pass. Non-CUDA backends keep the
+/// adapter-keyed selection unchanged.
+#[must_use]
+pub fn ladder_for_adapter_on_device(
+    adapter: &AdapterId,
+    backend: &str,
+) -> &'static [DegenerationRetryStep] {
+    if adapter.as_str() == "ovisocr3" && backend.eq_ignore_ascii_case("cuda") {
+        return OVISOCR3_CUDA_DEGENERATION_RETRY_LADDER;
+    }
+    ladder_for_adapter(adapter)
 }
 
 #[cfg(test)]
@@ -194,6 +243,29 @@ mod ovisocr3_ladder_tests {
         assert_eq!(ovisocr2.len(), 4);
         let unknown = crate::ladder_for_adapter(&AdapterId::new("qwen3-vl").unwrap());
         assert_eq!(unknown.as_ptr(), ovisocr2.as_ptr());
+    }
+
+    #[test]
+    fn cuda_backend_keeps_the_pre_spike_ladder() {
+        // BLOCK-4 fix option b (backend-restricted enablement): the CUDA
+        // product face keeps the pre-spike rung set — the spike measured
+        // the ratio rung net-negative on CUDA (Overall -0.1469, CDM
+        // -0.94pt) — while vulkan/metal/cpu keep the new ladder. Attempt
+        // counts stay equal (both are 3-rung ladders).
+        let adapter = AdapterId::new("ovisocr3").unwrap();
+        // Const tables inline per use site, so identity is asserted by
+        // CONTENT (and that the cuda/vulkan tables are distinct storage),
+        // never by pointer.
+        let cuda = crate::ladder_for_adapter_on_device(&adapter, "cuda");
+        let vulkan = crate::ladder_for_adapter_on_device(&adapter, "vulkan");
+        let cpu = crate::ladder_for_adapter_on_device(&adapter, "cpu");
+        assert_eq!(cuda, OVISOCR3_CUDA_DEGENERATION_RETRY_LADDER);
+        assert_eq!(vulkan, OVISOCR3_DEGENERATION_RETRY_LADDER);
+        assert_eq!(cpu, OVISOCR3_DEGENERATION_RETRY_LADDER);
+        assert_ne!(cuda.as_ptr(), vulkan.as_ptr());
+        // Same rung count on both faces: cross-backend attempt semantics
+        // stay comparable (4 effective attempts either way).
+        assert_eq!(cuda.len(), vulkan.len());
     }
 
     #[test]
