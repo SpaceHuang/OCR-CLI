@@ -293,6 +293,15 @@ enum CliCommand {
     },
 }
 
+/// `--table-routing off|on|auto` (default auto): adapter-keyed arming —
+/// `auto` arms the route-B layout arm only for the paddleocr-vl adapter.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum TableRoutingSelector {
+    Off,
+    On,
+    Auto,
+}
+
 #[derive(Debug, PartialEq, Eq)]
 #[allow(clippy::struct_excessive_bools)]
 struct ScanOptions {
@@ -331,6 +340,11 @@ struct ScanOptions {
     /// R2.5: the table-reread pipeline switch (`--table-reread on`, off
     /// default). Requires `--layout-model pp-doclayout-v2` + `--layout-regions`.
     table_reread: bool,
+    /// Table-routing selector (`--table-routing off|on|auto`, default
+    /// auto): adapter-keyed — `auto` arms the route-B layout arm ONLY for
+    /// the paddleocr-vl adapter (ovis models route tables through their own
+    /// bbox/reread machinery, and never pay the layout cost).
+    table_routing: TableRoutingSelector,
     /// M4.2/D-64 + M4.3/D-71: the table-structure reread mode.
     /// `--table-structure-reread on` = strict (engine failures are hard
     /// errors, D-63 (2)); `off` = off; ABSENT = best-effort ON (P2b default
@@ -427,6 +441,7 @@ fn parse_scan_args(args: &[&str]) -> Result<ScanOptions, String> {
         column_split_retry: true,
         model_explicit: false,
         table_reread: false,
+        table_routing: TableRoutingSelector::Auto,
         structure_reread: StructureRereadMode::DefaultBestEffort,
         layout_model: None,
         layout_regions: None,
@@ -550,6 +565,18 @@ fn parse_scan_args(args: &[&str]) -> Result<ScanOptions, String> {
                 index += 1;
                 let value = enum_value(args, index, "--table-reread", &["on", "off"])?.to_owned();
                 options.table_reread = value == "on";
+            }
+            // Table-routing selector (route-B layout arm; default auto
+            // = adapter-keyed, on for paddleocr-vl only).
+            "--table-routing" => {
+                index += 1;
+                let value =
+                    enum_value(args, index, "--table-routing", &["off", "on", "auto"])?.to_owned();
+                options.table_routing = match value.as_str() {
+                    "off" => TableRoutingSelector::Off,
+                    "on" => TableRoutingSelector::On,
+                    _ => TableRoutingSelector::Auto,
+                };
             }
             // M4.2/D-64 + M4.3/D-71: the F6 SLANet arm mode (absent =
             // best-effort ON — the P2b default flip).
@@ -1004,6 +1031,62 @@ fn layout_reread_options(
         layout_model_id: manifest.model.as_str().to_owned(),
         layout_assets_sha256: ocrx_output::sha256(canonical.as_bytes()),
         regions_path: PathBuf::from(options.layout_regions.as_deref().unwrap_or_default()),
+    }))
+}
+
+/// Table-routing resolution (`--table-routing off|on|auto`, default auto):
+/// `auto` is adapter-keyed — the route-B layout arm arms ONLY for the
+/// paddleocr-vl adapter. Resolves the first-party PP-DocLayoutV4_onnx
+/// manifest, verifies (or downloads) the pinned asset in the cache, and
+/// returns the identity + model path + threshold for the scan gate.
+fn table_routing_setup(
+    options: &ScanOptions,
+    adapter: &str,
+    cache_root: &Path,
+) -> Result<Option<ocrx_scan::app::TableRoutingSetup>, String> {
+    let armed = match options.table_routing {
+        TableRoutingSelector::Off => false,
+        TableRoutingSelector::On => true,
+        TableRoutingSelector::Auto => adapter == "paddleocr-vl",
+    };
+    if !armed {
+        return Ok(None);
+    }
+    let manifest = ocrx_models::layout::onnx_layout_manifest(
+        ocrx_models::layout::ONNX_LAYOUT_MODEL_ID,
+        None,
+    )
+    .map_err(|error| {
+        format!(
+            "layout model {} is not resolvable: {error}",
+            ocrx_models::layout::ONNX_LAYOUT_MODEL_ID
+        )
+    })?;
+    let path = manifest
+        .asset_cache_path(cache_root, &ocrx_inference_api::AssetRole::new("layout-onnx").expect("frozen role"))
+        .map_err(|error| format!("layout cache path: {error}"))?;
+    if options.offline && !path.exists() {
+        return Err(format!(
+            "--table-routing is armed but the layout asset is missing and offline mode forbids download: {}",
+            path.display()
+        ));
+    }
+    let transport = ocrx_models::transport::CurlTransport;
+    ocrx_models::layout::ensure_layout_assets(cache_root, &manifest, &transport)
+        .map_err(|error| format!("layout asset acquisition failed: {error}"))?;
+    let mut canonical = String::new();
+    for asset in &manifest.assets {
+        canonical.push_str(&format!("{}:{}
+", asset.role, asset.sha256));
+    }
+    Ok(Some(ocrx_scan::app::TableRoutingSetup {
+        identity: ocrx_scan::compatibility::RereadOptions {
+            layout_model_id: manifest.model.as_str().to_owned(),
+            layout_assets_sha256: ocrx_output::sha256(canonical.as_bytes()),
+            regions_path: PathBuf::new(),
+        },
+        model_path: path,
+        conf: manifest.runtime.conf,
     }))
 }
 
@@ -2871,6 +2954,17 @@ fn run_scan_via_application(options: ScanOptions) -> ! {
             }
         }
     }
+    let table_routing_setup = match table_routing_setup(
+        &options,
+        &resolved_adapter,
+        &cache_root,
+    ) {
+        Ok(setup) => setup,
+        Err(error) => {
+            eprintln!("error: {error}");
+            std::process::exit(2);
+        }
+    };
     let app_options = ocrx_scan::DocumentOptions {
         pdf_mode: options.pdf_mode.clone(),
         quality_tier: options.quality_tier.clone(),
@@ -2899,6 +2993,7 @@ fn run_scan_via_application(options: ScanOptions) -> ! {
         reread: reread.clone(),
         structure_reread: structure_reread.clone(),
         structure_strict: options.structure_reread == StructureRereadMode::On,
+        table_routing: table_routing_setup,
     };
     // One owner for the whole invocation (X1): the first input spawns it,
     // later documents SwitchDocument inside the port.
@@ -4482,6 +4577,7 @@ mod tests {
                 column_split_retry: true,
                 model_explicit: false,
                 table_reread: false,
+            table_routing: super::TableRoutingSelector::Auto,
                 structure_reread: StructureRereadMode::DefaultBestEffort,
                 layout_model: None,
                 layout_regions: None,
@@ -6559,6 +6655,7 @@ model=ok-ft
             password: None,
             column_split_retry: true,
             table_reread: false,
+            table_routing: super::TableRoutingSelector::Auto,
             structure_reread: StructureRereadMode::DefaultBestEffort,
             layout_model: None,
             layout_regions: None,
@@ -7301,6 +7398,7 @@ model=ok-ft
                 column_split_retry: true,
                 model_explicit: false,
                 table_reread: false,
+            table_routing: super::TableRoutingSelector::Auto,
                 structure_reread: StructureRereadMode::DefaultBestEffort,
                 layout_model: None,
                 layout_regions: None,
