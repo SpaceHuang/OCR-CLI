@@ -2812,6 +2812,7 @@ mod tests {
             reread_detail_json: String::new(),
         };
         let mut arms = crate::app::RereadArms {
+            table_routing: None,
             provider: Some(&mut provider as &mut dyn RegionProvider),
             vlm_armed: false,
             structure: Some(&mut engine as &mut dyn crate::structure_engine::StructureTableEngine),
@@ -2879,6 +2880,7 @@ mod tests {
             reread_detail_json: String::new(),
         };
         let mut arms = crate::app::RereadArms {
+            table_routing: None,
             provider: Some(&mut provider as &mut dyn RegionProvider),
             vlm_armed: false,
             structure: Some(&mut engine as &mut dyn crate::structure_engine::StructureTableEngine),
@@ -3079,6 +3081,7 @@ mod tests {
             &mut artifact,
             1,
             &mut crate::app::RereadArms {
+            table_routing: None,
                 provider: Some(&mut provider),
                 vlm_armed: false,
                 structure: Some(&mut engine),

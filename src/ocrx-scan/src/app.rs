@@ -148,6 +148,24 @@ pub struct DocumentOptions {
     /// D-63 (2)); best-effort (default flip) degrades the document to off
     /// with a warning instead.
     pub structure_strict: bool,
+    /// Table-routing arm (paddleocr-vl route-B layout -> region -> tag
+    /// routing). `Some` = armed: the CLI resolved the ONNX layout manifest,
+    /// verified the cached asset, and carried the detector path. `None` =
+    /// disarmed (the byte-identical no-routing path).
+    pub table_routing: Option<TableRoutingSetup>,
+}
+
+/// The resolved table-routing setup carried from the CLI into the scan
+/// (`DocumentOptions.table_routing`).
+#[derive(Debug, Clone)]
+pub struct TableRoutingSetup {
+    /// Route-B layout identity (model id + asset sha) for the
+    /// compatibility record and resume pre-compare.
+    pub identity: crate::compatibility::RereadOptions,
+    /// The verified cached `layout.onnx` path.
+    pub model_path: std::path::PathBuf,
+    /// Detection confidence threshold (manifest runtime `conf`).
+    pub conf: f64,
 }
 
 impl Default for DocumentOptions {
@@ -171,6 +189,7 @@ impl Default for DocumentOptions {
             reread: None,
             structure_reread: None,
             structure_strict: false,
+            table_routing: None,
         }
     }
 }
@@ -185,6 +204,9 @@ pub struct RereadArms<'a> {
     pub vlm_armed: bool,
     /// NEW flag (`--table-structure-reread on`): the F6 SLANet arm.
     pub structure: Option<&'a mut dyn crate::structure_engine::StructureTableEngine>,
+    /// Table-routing arm (paddleocr-vl route-B layout). `None` = disarmed;
+    /// armed state runs per page inside the post-decode gate.
+    pub table_routing: Option<&'a mut dyn crate::ocr::table_routing::TableRegionSource>,
 }
 
 /// Progress events the CLI maps onto its Reporter contract.
@@ -1073,6 +1095,9 @@ impl ScanApplication {
                     ..crate::compatibility::ScanOcrConfig::default()
                 }
                 .with_reread(options.reread.as_ref())
+                .with_table_routing(
+                    options.table_routing.as_ref().map(|setup| &setup.identity),
+                )
                 .with_structure_reread(
                     options.structure_reread.as_ref(),
                     structure_identity.as_ref(),
@@ -1152,6 +1177,34 @@ impl ScanApplication {
             let mut reread_provider = reread_provider.map(|provider| {
                 Box::new(provider) as Box<dyn crate::region_provider::RegionProvider>
             });
+            // Table-routing arm: the route-B layout detector loads here
+            // (one session per document); an explicit-arm load failure is a
+            // startup-class error (exit 3), mirroring the strict regions
+            // provenance face.
+            let mut table_routing_state: Option<
+                Box<dyn crate::ocr::table_routing::TableRegionSource>,
+            > = match options.table_routing.as_ref() {
+                Some(setup) => {
+                    match ocrx_layout::detector::LayoutDetector::load(&setup.model_path) {
+                        Ok(detector) => {
+                            Some(Box::new(crate::ocr::table_routing::TableRoutingState {
+                                detector,
+                                conf: setup.conf,
+                            })
+                                as Box<dyn crate::ocr::table_routing::TableRegionSource>)
+                        }
+                        Err(error) => {
+                            return Ok(failure(
+                                3,
+                                "layout",
+                                "route-B layout model failed to load",
+                                Some(format!("{}: {error}", setup.model_path.display())),
+                            ));
+                        }
+                    }
+                }
+                None => None,
+            };
             let mut arms = crate::app::RereadArms {
                 provider: reread_provider.as_mut().map(|provider| {
                     &mut **provider as &mut dyn crate::region_provider::RegionProvider
@@ -1160,6 +1213,9 @@ impl ScanApplication {
                 structure: structure_engine_handle
                     .as_mut()
                     .map(|engine| engine as &mut dyn crate::structure_engine::StructureTableEngine),
+                table_routing: table_routing_state
+                    .as_mut()
+                    .map(|state| &mut **state as &mut dyn crate::ocr::table_routing::TableRegionSource),
             };
             ocr_summary = run_pages_with_session(
                 executing,

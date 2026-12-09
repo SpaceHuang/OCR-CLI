@@ -335,7 +335,7 @@ pub fn run_pages_with_session(
                     }
                     SerialOutcome::Terminal(outcome) => match outcome {
                         Ok((image, mut artifact, attempts)) => {
-                            let structure_identity = apply_reread_gate(
+                            let structure_identity = apply_post_decode_gates(
                                 page,
                                 &image,
                                 &mut artifact,
@@ -504,7 +504,7 @@ pub fn run_pages_with_session(
                                     }
                                     SerialOutcome::Terminal(outcome) => match outcome {
                                         Ok((image, mut artifact, attempts)) => {
-                                            let structure_identity = apply_reread_gate(
+                                            let structure_identity = apply_post_decode_gates(
                                                 pending,
                                                 &image,
                                                 &mut artifact,
@@ -564,7 +564,7 @@ pub fn run_pages_with_session(
                     }
                     SerialOutcome::Terminal(outcome) => match outcome {
                         Ok((image, mut retried, attempts)) => {
-                            let structure_identity = apply_reread_gate(
+                            let structure_identity = apply_post_decode_gates(
                                 page,
                                 &image,
                                 &mut retried,
@@ -594,7 +594,7 @@ pub fn run_pages_with_session(
             } else if let Some((_, image)) = images.iter().find(|(entry, _)| *entry == page) {
                 let image = image.clone();
                 let mut artifact = artifact;
-                let structure_identity = apply_reread_gate(
+                let structure_identity = apply_post_decode_gates(
                     page,
                     &image,
                     &mut artifact,
@@ -670,7 +670,7 @@ pub fn run_pages_with_session(
 /// construction). The decode rides the same session through the frozen
 /// production decoder (TABLE_REREAD_V1 prompt, 1024 grid).
 #[allow(clippy::too_many_arguments)]
-fn apply_reread_gate(
+fn apply_post_decode_gates(
     page: u32,
     image: &RenderedPage,
     artifact: &mut PageArtifactResult,
@@ -682,6 +682,24 @@ fn apply_reread_gate(
     degraded_runtime: &mut Option<ocrx_output::StructureRereadIdentity>,
     warnings: &mut std::collections::BTreeSet<String>,
 ) -> std::io::Result<Option<ocrx_output::StructureRereadIdentity>> {
+    // Table-routing gate (paddleocr-vl route-B layout): detect -> crop ->
+    // "Table Recognition:" decode -> HTML append. Runs BEFORE the reread
+    // early-return so it arms independently of the regions provider.
+    if let Some(state) = arms.table_routing.as_mut() {
+        let mut decoder = crate::ocr::table_routing::SessionTableTagDecoder {
+            session,
+            max_output_tokens,
+            image_id: format!("page-{page}-table-routing"),
+        };
+        crate::ocr::table_routing::apply_table_routing(
+            page,
+            image,
+            artifact,
+            &mut **state,
+            &mut decoder,
+            warnings,
+        )?;
+    }
     if arms.provider.is_none() {
         return Ok(degraded_runtime.clone().or_else(|| {
             config
