@@ -52,6 +52,6 @@
   "config": "sidecar OFF — byte-identical configuration to the o3-cuda-tr reference",
   "gold30": "30/30 pages, 0 byte-diffs vs o3-cuda-tr -> PASS",
   "corpus_213": "213/213 pages, 0 byte-diffs vs o3-cuda-tr -> PASS",
-  "verdict": "the gated CUDA face is byte-indistinguishable from main@51079499 behavior on both the normal-page gold set and the full 213-page degeneration corpus — CUDA enablement gates are trivially satisfied because nothing changes on CUDA; the ratio rung remains vulkan/metal/cpu-only until a CUDA candidate passes its own gates (o3-escape-spike-s4cuda-record.json documents the ungated CUDA measurement that motivated the restriction)"
+  "verdict": "the gated CUDA face is byte-indistinguishable from main@51079499 behavior on both the normal-page gold set and the full 213-page degeneration corpus — CUDA enablement gates are trivially satisfied because nothing changes on CUDA; the ratio rung remains vulkan/metal/cpu-only until a CUDA candidate passes its own gates (o3-escape-spike-s4cuda-record.json v2 documents the ungated CUDA measurement — net-POSITIVE +0.6204 — and the restriction now rests on CUDA gate incompleteness, not regression)"
  }
 }

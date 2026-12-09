@@ -117,12 +117,15 @@ pub const ATTEMPTS_MAX: u32 = 1 + DEGENERATION_RETRY_LADDER.len() as u32;
 /// classes), so the no-op grid rung is replaced by the 1:2 perturbed-ratio
 /// rung — same 3-rung ladder, same effective attempts cap (1 + 3 = 4).
 /// The pre-spike OvisOCR3 ladder (sampling / no-op 2048 grid / column
-/// split), kept for the CUDA backend: the o3-degeneration-escape spike's
-/// CUDA full-corpus measurement (spike-assets/o3-escape-spike-s4cuda-*,
-/// 2026-12-09) showed the ratio rung net-NEGATIVE on CUDA (Overall
-/// -0.1469 vs the o3-cuda-tr baseline, CDM -0.94pt giveback), so the CUDA
-/// product face keeps this frozen ladder until a CUDA-side enablement gate
-/// passes (plan review BLOCK-4 fix option b: backend-restricted enablement).
+/// split), still serving the CUDA backend: the o3-degeneration-escape
+/// spike's CUDA full-corpus measurement (spike-assets/
+/// o3-escape-spike-s4cuda-record.json, corrected 2026-12-10) is
+/// net-POSITIVE on CUDA (Overall +0.6204 vs the o3-cuda-tr same-backend
+/// baseline, TEDS +1.89pt, zero CDM giveback), but the CUDA enablement
+/// gate set (plan §4: G0'/G1/G2/G3/G4 on CUDA itself) has not been
+/// executed — the restriction rests on gate incompleteness (plan review
+/// BLOCK-4 fix option b), NOT on any quality regression. Flip this face
+/// to OVISOCR3_DEGENERATION_RETRY_LADDER once the CUDA gates pass.
 pub const OVISOCR3_CUDA_DEGENERATION_RETRY_LADDER: &[DegenerationRetryStep] = &[
     DegenerationRetryStep {
         perturbed: None,
@@ -248,10 +251,12 @@ mod ovisocr3_ladder_tests {
     #[test]
     fn cuda_backend_keeps_the_pre_spike_ladder() {
         // BLOCK-4 fix option b (backend-restricted enablement): the CUDA
-        // product face keeps the pre-spike rung set — the spike measured
-        // the ratio rung net-negative on CUDA (Overall -0.1469, CDM
-        // -0.94pt) — while vulkan/metal/cpu keep the new ladder. Attempt
-        // counts stay equal (both are 3-rung ladders).
+        // product face keeps the pre-spike rung set — its enablement gate
+        // set (plan §4) has not been executed on CUDA yet (the ungated
+        // measurement is net-POSITIVE +0.6204; restriction is on gate
+        // incompleteness, not regression) — while vulkan/metal/cpu keep
+        // the new ladder. Attempt counts stay equal (both are 3-rung
+        // ladders).
         let adapter = AdapterId::new("ovisocr3").unwrap();
         // Const tables inline per use site, so identity is asserted by
         // CONTENT (and that the cuda/vulkan tables are distinct storage),
