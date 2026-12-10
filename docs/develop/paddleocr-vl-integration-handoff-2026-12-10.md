@@ -1,0 +1,127 @@
+# PaddleOCR-VL 集成交接文档（工作流② + 完整路径表格路由）
+
+日期：2026-12-10 ｜ 分支：`feat/paddleocr-vl`（19 commits，基于 origin/main `d3c1d2bf`，未推送）
+状态：**实现完成 + 正式数字入库（Overall 84.24）**；四项分数补齐待实施（见 §5），完成后不急于合并（用户明确要求补齐后再走 PR）。
+
+---
+
+## 1. 背景与决策记录
+
+**目标**：接入 PaddleOCR-VL-1.8（官方 GGUF）作为第三内置模型，并用「route-B 布局 → 表格区域裁剪 → 任务标签路由」修复整页裸转录的表格 TEDS 归零问题。
+
+**关键决策（均已实测背书）**：
+- **选型 V4 官方 ONNX 而非社区转 V3**：PaddlePaddle 自营 [`PP-DocLayoutV4_onnx`](https://huggingface.co/PaddlePaddle/PP-DocLayoutV4_onnx)（revision `70eac53301e3c064b848e7c9ec89b30a6f8d65ff`）——第一方转换消除第三方风险，白得四点框/阅读顺序/形变，官方宣称比 V3 快 52%。
+- **零 Python 承诺**：布局走 Rust ort（route "B"），表格结构用 paddleocr-vl 自己的 `"Table Recognition:"` 标签（cell-token→HTML），不引入任何 Python 依赖。sidecar（table-engine）的替代分析见对话结论：布局半严格更优可替代；SLANeXt F6 臂对 ovis 文档暂留。
+- **触发力**：`--table-routing off|on|auto`，默认 **auto = adapter 键控**（paddleocr-vl 开、ovisocr2/3 关零成本）。用户确认的设计。
+- **prompt 实证**：裸 `"OCR:"` 会丢双栏页整列——pack 冻结字节带 `User:/Assistant:` 脚手架（`"User: OCR:\nAssistant:\n"`）是功能必需；且模型是严格任务标签驱动，自然语言指令无法改变输出格式（实验 NO-GO，见 `49fd289b`）。
+
+## 2. 正式数字（OmniDocBench v1.6 全集 1,651 页，官方 quick_match）
+
+| | 裸转录（off） | **路由（auto）** | ovisocr3 参考 |
+|---|---|---|---|
+| **Overall all** | 58.19 | **84.24（+26.05）** | 90.87 |
+| Overall en / zh | — | 87.05 / 77.80 | — |
+| 文本块 | 0.852 | 0.848 | 0.928 |
+| 公式 CDM | 0.892 | 0.892 | 0.940 |
+| **表格 TEDS** | **0.0021** | **0.7876** | 0.848 |
+| 阅读顺序 | 0.759 | 0.768 | 0.842 |
+
+**速度账本**：路由全集 135.2 min（中位 2.67 s/页，12.2 页/分）；裸转录 94.1 min（1.38 s，17.5 页/分）。`--table-routing off` 精确复现快速路径。
+
+**方法论（重要，勿重蹈）**：
+- **子集直接跑 quick_match 无效**——1651-GT 模糊配对在部分预测集下失真（对照实验实锤：裸/路由子集分数同为崩溃值且互相一致）。正式数字只用全量预测集评测，或用**混合替换法**（全集预测中仅替换目标页）做控制变量。
+- 两次独立测量（混合法 66.19@30.8% 覆盖 → 全量 84.24@~97%）线性吻合，方法互证闭环。
+
+分析档案：`benchmarks/omnidocbench/reports/analysis/analysis-paddleocr-vl-{integration-baseline,table-prompt-experiment,table-routing,full-routed}-2026-12-*.json`
+
+## 3. 已完成（19 commits 分层）
+
+| 层 | 内容 | 关键文件 |
+|---|---|---|
+| 探针 | inline MTMD marker 支持 | `src/ocrx-runtime/src/bin/mtmd-generate-probe.rs` |
+| 协议 | `ocrx-paddleocrvl` crate：adapter + **cell-token→HTML 转换器** | `src/ocrx-paddleocrvl/src/{adapter,html}.rs` |
+| 模型 | builtin manifest（BF16 单 profile，钉 `160d75ae`）+ catalog/白名单 | `src/ocrx-models/src/builtin/paddleocr_vl.rs`、`catalog.rs`、`custom/{mod,manifest}.rs`、`lib.rs` |
+| 布局 | **route-B 资产链**（V4 官方 ONNX 钉版）+ route 校验 A→A\|B | `assets/manifests/pp-doclayout-v4-onnx/<rev>/layout-onnx.json`、`src/ocrx-models/src/layout.rs`（`onnx_layout_manifest`） |
+| 布局 | **`ocrx-layout` crate**（ort 检测器：预处理/推理/解码） | `src/ocrx-layout/src/{lib,detector}.rs` |
+| 路由 | **表格路由门控**（检测→裁剪→标签解码→HTML 拼装） | `src/ocrx-scan/src/ocr/table_routing.rs`、`window.rs`（`apply_post_decode_gates`，原 `apply_reread_gate`）、`app.rs`（`RereadArms.table_routing`、`TableRoutingSetup`）、`compatibility.rs`（`with_table_routing`） |
+| CLI | `--table-routing` 旗标 + 解析器 + DocumentOptions 组装 | `src/ocrx-cli/src/main.rs` |
+| 文档 | 模型契约（README 中英 + THIRD_PARTY_NOTICES 中英） | 同名文件 |
+
+测试：874+ 全绿（含 12 个转换器测试、5 个检测器测试、7 个路由门测试、真模型集成门 `real_model_finds_the_gt_table_on_a_subset_page`——env 门控 `OCRX_LAYOUT_MODEL`/`OCRX_LAYOUT_TEST_IMAGE`）。clippy 清零。
+
+## 4. 关键技术事实（避免重新踩坑）
+
+1. **I/O 契约**：ONNX 输入 `im_shape/image[1,3,800,800]/scale_factor`；输出 `fetch_name_0` [300,10] = `[cls_id, score, 四点×8]`。**传 `scale_factor=[1,1]` 得 800 空间坐标**（绕开 paddle graph 内部 rescale 顺序坑），Rust 侧自行 ×W/800、×H/800 映射。23 类标签表在 `ocrx-layout/src/lib.rs::LABELS`（table=21）。
+2. **预处理**：官方 inference.yml = 800×800 INTER_CUBIC **拉伸**（非 letterbox）、/255、NCHW；Rust 用 image crate CatmullRom，真模型门 IoU≥0.9 已验证。
+3. **chat template**：`<|begin_of_sentence|>User: <图>OCR:\nAssistant:\n`，运行时 marker 前置组合与官方顺序实测等价；`chat_template.jinja` 在 GGUF 仓库可作权威参考。
+4. **100 个退化页是存量问题非路由回归**（两臂都是 100/6.1%——表格密集页整页转录重复循环，ladder 救不回）。注意 bash 管道里 `$?` 取的是 tail 的退出码，`cmd | tail; echo $?` 会撒谎。
+5. ** GGUF/ONNX 快速下载走 ModelScope**（11MB/s；hf-mirror ~100KB/s；HF 直连不通）。仓库资产链 URL 仍钉 hf-mirror（与 V2 链一致）。
+6. **o3 分支半成品在 stash**：切回 `feat/o3-degeneration-escape` 后 `git stash list` 找 `o3-wip: image dep in ocrx-runtime`（Cargo.lock 一行）pop 回来。
+
+## 5. 待办：四项分数补齐（预计 +6~7 → Overall ≈ 91）
+
+分量差（vs ovisocr3 90.87 的 6.63）：text -8.0 / reading -7.4 / table -6.0 / formula -4.8，各 ≈ ¼ 权重。按性价比顺序：
+
+### ① 表格任务退化重试（~+2.2）
+- **现状**：55/665 表样本 TEDS≈0，部分是表格任务自身重复循环（成功表均分 0.890 已超 SLANeXt 0.848）。注意：100 个退化页是**主解码**存量，与本项正交。
+- **实施**：`table_routing.rs::SessionTableTagDecoder::decode_table` 检查 `finish_reason == RepetitionLoop`（或 HTML 转空）→ 带 `TaskRequest.retry_sampling`（机制现成，ovis ladder 同款）重试一次；仍败则跳过（现有 skipped 计数通道）。
+- **验收**：全集重扫后 `TEDS<0.01` 表样本占比从 8.3% 显著下降；逐表报告见 `reports/paddleocr-vl-full-routed-all_quick_match_table_per_table_TEDS.json`。
+
+### ② markdown 标题拼装（~+2.0）
+- **现状**：text 0.848 vs 0.928 的主因——裸转录无标题层级（GT 要 `#`）。
+- **实施**：title 裁剪→转写→文本匹配→包 `#`：检测 `paragraph_title`/`doc_title` 区域（类别已在 LABELS）→ 每个区域小裁剪 → `"OCR:"` 短解码（几 token）→ 归一化后在整页 markdown 中匹配该行 → 前缀 `#`（doc_title 一级、paragraph_title 二级）。匹配失败静默跳过。
+- **注意**：title 解码是逐区域 VLM 调用——title 很短，单页成本可控；放同一个 post-decode 门内、复用 gate 的 session 借用模式。
+
+### ③ 表格原位拼装（~+1.9）
+- **现状**：表格 HTML 追加页尾（`apply_table_routing` 尾部拼接段），reading order 受位置错位影响。
+- **实施**：复用 reread 的 splice 先例（`splice_m4m5` 模式）或 white-out 方案——路由页在**整页编码前**把表格 bbox 涂白（`RenderedPage.rgb8` 就地涂白），模型不再转录表格正文（消 text 重复），HTML 按阅读顺序拼回。**涂白要在整页 decode 前做** → 路由门需从 post-decode 移到 post-render/pre-decode（`window.rs` 渲染循环内、`recognize_window` 之前；serial 路径在 `serial_attempt_outcome` 的渲染后段）。这是四项里唯一的管线位置手术。
+- **验收**：reading_order 与 text 同时抬升；对照协议用混合法。
+
+### ④ 公式标签路由（~+1.2）
+- **现状**：formula CDM 0.892 vs 0.940，display formula 未隔离。
+- **实施**：检测 `display_formula` 区域 → 裁剪 → `"User: Formula Recognition:\nAssistant:\n"` → 输出 LaTeX → `$$...$$` 拼装（或 ③ 的涂白+原位拼装一并处理）。转换器无需新写（公式输出就是 LaTeX 文本，直接透传）。
+
+### 收尾（全部完成后）
+- 全量路由重扫 + 三切分评测（SOP 见 §6）→ 预期 Overall ≈ 91；
+- 更新 `analysis-paddleocr-vl-full-routed` 的 residuals 段；
+- README/zh 的 `--model` 行已是三模型（`0b022868`）。
+
+## 6. 评测 SOP（逐字命令）
+
+```bash
+# 全量路由扫描（~135 min, GPU；速度账本自动落 scan-summary.json）
+cd benchmarks/omnidocbench
+OCRX_MODEL_CACHE=/d/Develop/OCR-CLI/spike/vl18-load/model-cache \
+  /d/Develop/OCR-CLI/target/release/ocrx.exe scan pdfs -o scans/<ARM> \
+  --model paddleocr-vl --dpi 300 --non-interactive --progress off --log-level warn
+
+# 导出（--stems 仅子集扫描时需要）
+./.venv/Scripts/python.exe ../../scripts/export-omnidocbench-predictions.py \
+  --scans scans/<ARM> --mapping pdfs/mapping.json --out predictions/<ARM> \
+  [--stems pdfs-table-e1e2-stems.txt]
+
+# 评测（三切分；**不要在部分预测集上跑**——见 §1 方法论）
+PY=./.venv/Scripts/python.exe
+for split in all en zh; do
+  case $split in all) filt="";; en) filt="--filter language=english";; zh) filt="--filter language=simplified_chinese";; esac
+  "$PY" ../../scripts/run-omnidocbench-eval.py --benchmark-root . \
+    --gt dataset/OmniDocBench.json --predictions predictions/<ARM> \
+    --name "<ARM>-$split" --workers 8 $filt
+done
+```
+
+Docker 镜像已在（`ghcr.io/zeng-weijun/omnidocbench-eval:repro-ubuntu2204`，Docker Desktop 需在运行）。报告落在 `reports/<name>_*`（git 提交目录）。
+
+## 7. 构建环境备注
+
+- **release+cuda**：`cargo build --release -p ocrx --features cuda`。CUDA 编译需 `CMAKE_GENERATOR=Ninja` + ninja 在 PATH（`"/d/Program Files/Microsoft Visual Studio/2022/Community/Common7/IDE/CommonExtensions/Microsoft/CMake/Ninja"`；CUDA 12.4 的 VS toolset 集成缺失时 VS 生成器会报 "No CUDA toolset found"）。增量构建 ~30s-5min（llama.cpp 产物有缓存）。
+- **模型缓存**：`OCRX_MODEL_CACHE=/d/Develop/OCR-CLI/spike/vl18-load/model-cache`（已装配 VL-1.8 GGUF+mmproj、V4 layout.onnx；均可由资产链自动下载替代）。
+- 单测：`cargo test --workspace`（874+）；真模型布局门：`OCRX_LAYOUT_MODEL=<onnx> OCRX_LAYOUT_TEST_IMAGE=<png> cargo test -p ocrx-layout -- --ignored`。
+- **python heredoc 陷阱（本会话反复踩）**：工具链会把 heredoc 里的 `\\n` 折叠成真换行——写含字面反斜杠的替换用 `chr(92)` 构造，或写成脚本文件执行。
+
+## 8. 素材与产物位置
+
+- spike 工作区（gitignore）：`spike/vl18-load/`——模型缓存 `model-cache/`、V4 ONNX `v4-onnx/`、实验脚本 `scripts/`、报告 `out/`（spike 报告 `out/spike-report.md`）
+- 跑分产物：`benchmarks/omnidocbench/{scans,predictions}/paddleocr-vl-*`（扫描/预测 git 忽略）、`reports/paddleocr-vl-*`（已提交）
+- 表格子集：`benchmarks/omnidocbench/pdfs-table-e1e2/`（150 页）+ `pdfs-table-e1e2-stems.txt`
+- 两臂全量扫描：`scans/paddleocr-vl`（裸）/ `scans/paddleocr-vl-full-routed`（路由）
