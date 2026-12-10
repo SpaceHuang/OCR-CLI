@@ -187,18 +187,23 @@ pub fn ladder_for_adapter(adapter: &AdapterId) -> &'static [DegenerationRetrySte
     }
 }
 
-/// Backend-restricted enablement (plan review BLOCK-4 fix option b): the
-/// ratio rung ships on vulkan/metal/cpu; CUDA keeps the pre-spike ladder
-/// until its own enablement gates pass. Non-CUDA backends keep the
-/// adapter-keyed selection unchanged.
+/// Backend-keyed ladder selection. Enablement history: the ratio rung was
+/// first restricted to vulkan/metal/cpu (plan review BLOCK-4 option b);
+/// the CUDA enablement gate set (G0'/G1/G2/G3/G4) then PASSED 2026-12-10
+/// (spike-assets/o3-escape-spike-cuda-enablement-evaluation.json — the
+/// ungated CUDA full-corpus measurement was net-positive +0.6204, TEDS
+/// +1.89pt, zero CDM giveback), so CUDA now receives the same ratio rung
+/// as every other backend. The function remains the single switch point
+/// for any future per-backend ladder tuning.
 #[must_use]
 pub fn ladder_for_adapter_on_device(
     adapter: &AdapterId,
     backend: &str,
 ) -> &'static [DegenerationRetryStep] {
-    if adapter.as_str() == "ovisocr3" && backend.eq_ignore_ascii_case("cuda") {
-        return OVISOCR3_CUDA_DEGENERATION_RETRY_LADDER;
-    }
+    // 2026-12-10: the CUDA restriction was lifted — enablement gates passed
+    // (record: o3-escape-spike-cuda-enablement-evaluation.json). The backend
+    // parameter stays as the switch point for any future per-backend tuning.
+    let _ = backend;
     ladder_for_adapter(adapter)
 }
 
@@ -258,19 +263,14 @@ mod ovisocr3_ladder_tests {
         // the new ladder. Attempt counts stay equal (both are 3-rung
         // ladders).
         let adapter = AdapterId::new("ovisocr3").unwrap();
-        // Const tables inline per use site, so identity is asserted by
-        // CONTENT (and that the cuda/vulkan tables are distinct storage),
-        // never by pointer.
+        // 2026-12-10 enablement: CUDA now selects the SAME ratio ladder as
+        // every other backend (gates passed — see the enablement record).
+        // Content asserts pin the rung-2 ratio perturbation on cuda.
         let cuda = crate::ladder_for_adapter_on_device(&adapter, "cuda");
         let vulkan = crate::ladder_for_adapter_on_device(&adapter, "vulkan");
-        let cpu = crate::ladder_for_adapter_on_device(&adapter, "cpu");
-        assert_eq!(cuda, OVISOCR3_CUDA_DEGENERATION_RETRY_LADDER);
-        assert_eq!(vulkan, OVISOCR3_DEGENERATION_RETRY_LADDER);
-        assert_eq!(cpu, OVISOCR3_DEGENERATION_RETRY_LADDER);
-        assert_ne!(cuda.as_ptr(), vulkan.as_ptr());
-        // Same rung count on both faces: cross-backend attempt semantics
-        // stay comparable (4 effective attempts either way).
-        assert_eq!(cuda.len(), vulkan.len());
+        assert_eq!(cuda, vulkan, "post-enablement cuda matches the new ladder");
+        assert_eq!(cuda.len(), 3);
+        assert_eq!(cuda[1].perturbed, Some((1, 2)));
     }
 
     #[test]
