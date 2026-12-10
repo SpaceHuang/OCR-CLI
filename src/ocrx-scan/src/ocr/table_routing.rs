@@ -6,20 +6,21 @@
 //! **Pre-decode** ([`plan_page_routing`], post-render): the route-B layout
 //! detector finds `table` / `display_formula` / `doc_title` /
 //! `paragraph_title` regions; each region is cropped from the ORIGINAL
-//! pixels into the [`PageRoutingPlan`]; table boxes are white-outed in the
-//! page bitmap so the full-page decode stops transcribing table bodies as
-//! garbled prose (that prose was the routed pages' text/reading-order
-//! pollution).
+//! pixels into the [`PageRoutingPlan`]; table AND display-formula boxes are
+//! white-outed in the page bitmap so the full-page decode stops
+//! transcribing them as garbled inline prose (that prose was the routed
+//! pages' text/reading-order pollution; the model emits `\(...\)` for
+//! everything, so its own output has no `$$` display blocks to fix up).
 //!
 //! **Post-decode** ([`apply_routing_plan`]): planned tables decode through
 //! the frozen `Table Recognition:` task tag (cell-token→HTML), formulas
 //! through `Formula Recognition:` (LaTeX), titles through the plain `OCR:`
 //! tag (a few tokens each) — and the outputs are assembled IN PLACE:
-//! tables splice at their bbox-derived reading position between markdown
-//! blocks, formulas replace same-ordinal `$$…$$` blocks (count mismatch →
-//! page untouched), titles gain a `#`/`##` prefix on their normalized
-//! match. Tables retry once through the frozen sampling chain when the
-//! decode degenerated (repetition loop or HTML-empty).
+//! tables and `$$…$$` formula blocks splice at their bbox-derived reading
+//! positions between markdown blocks, titles gain a `#`/`##` prefix on
+//! their normalized match. Tables and formulas retry once through the
+//! frozen sampling chain when the decode degenerated (repetition loop or
+//! empty/structure-less output).
 //!
 //! Pages without detected regions produce an empty plan: no white-out, no
 //! extra VLM calls, byte-identical markdown (the v1 off-path contract).
@@ -152,13 +153,16 @@ impl PageRoutingPlan {
         self.tables.is_empty() && self.formulas.is_empty() && self.titles.is_empty()
     }
 
-    /// The boxes white-outed before the full-page decode: tables only —
-    /// formulas stay in the page (their routed LaTeX replaces the model's
-    /// own `$$…$$` blocks by ordinal), titles stay too (only a `#` prefix
-    /// is added to the existing line).
+    /// The boxes white-outed before the full-page decode: tables AND
+    /// display formulas (both come back as spliced fragments). Titles stay
+    /// — only a `#` prefix is added to the existing line.
     #[must_use]
     pub fn white_out_boxes(&self) -> Vec<[u32; 4]> {
-        self.tables.iter().map(|region| region.bbox).collect()
+        self.tables
+            .iter()
+            .chain(self.formulas.iter())
+            .map(|region| region.bbox)
+            .collect()
     }
 }
 
@@ -452,153 +456,137 @@ where
     if plan.is_empty() {
         return Ok(());
     }
-    apply_table_fragments(page, plan, artifact, decoder, warnings)?;
-    apply_formula_replacements(plan, artifact, decoder, warnings)?;
+    // Tables and formulas both decode into spliced fragments (HTML /
+    // `$$…$$` LaTeX); one splice pass places both classes by reading
+    // position. Titles apply after the splice (content-based line match is
+    // splice-order independent).
+    let mut tables = decode_table_fragments(page, plan, decoder)?;
+    let mut formulas = decode_formula_fragments(page, plan, decoder)?;
+    let mut fragments = std::mem::take(&mut tables.fragments);
+    fragments.append(&mut formulas.fragments);
+    if !fragments.is_empty() {
+        artifact.markdown =
+            splice_tables_at_reading_positions(&artifact.markdown, plan.page_height, &fragments);
+    }
+    emit_fragment_warnings("table_routed", &tables, warnings);
+    emit_fragment_warnings("formula_routed", &formulas, warnings);
     apply_title_headings(plan, artifact, decoder, warnings)?;
     Ok(())
 }
 
-/// v2 table assembly: decode planned tables and splice the HTML at each
-/// table's bbox-derived reading position (v1 appended at page end).
-fn apply_table_fragments<D>(
+/// One task's decoded splice fragments plus its skip/retry counts. `routed`
+/// stays authoritative after `fragments` is moved out for the splice.
+struct FragmentBatch {
+    fragments: Vec<([u32; 4], String)>,
+    routed: usize,
+    skipped: usize,
+    retried: usize,
+}
+
+impl FragmentBatch {
+    fn routed_count(&self) -> usize {
+        self.routed
+    }
+}
+
+fn emit_fragment_warnings(prefix: &str, batch: &FragmentBatch, warnings: &mut BTreeSet<String>) {
+    if batch.routed_count() > 0 {
+        warnings.insert(format!("{}:{}", prefix, batch.routed_count()));
+    }
+    if batch.skipped > 0 {
+        warnings.insert(format!("{}_skipped:{}", prefix, batch.skipped));
+    }
+    if batch.retried > 0 {
+        warnings.insert(format!("{}_retried:{}", prefix, batch.retried));
+    }
+}
+
+/// v2 table assembly: decode planned tables into HTML splice fragments
+/// (v1 appended them at page end).
+fn decode_table_fragments<D>(
     page: u32,
     plan: &PageRoutingPlan,
-    artifact: &mut PageArtifactResult,
     decoder: &mut D,
-    warnings: &mut BTreeSet<String>,
-) -> std::io::Result<()>
+) -> std::io::Result<FragmentBatch>
 where
     D: RoutedRegionDecoder + ?Sized,
 {
-    if plan.tables.is_empty() {
-        return Ok(());
-    }
-    let mut routed = Vec::new();
-    let mut skipped = 0usize;
-    let mut retried = 0usize;
+    let mut batch = FragmentBatch {
+        fragments: Vec::new(),
+        routed: 0,
+        skipped: 0,
+        retried: 0,
+    };
     for (ordinal, region) in plan.tables.iter().enumerate() {
         let output = decoder.decode_table(ordinal, &region.crop)?;
         if output.retried {
-            retried += 1;
+            batch.retried += 1;
         }
         let html = ocrx_paddleocrvl::html::cell_tokens_to_html(&output.raw);
         if html.is_empty() {
-            skipped += 1;
+            batch.skipped += 1;
             continue;
         }
-        routed.push((
+        batch.routed += 1;
+        batch.fragments.push((
             region.bbox,
-            format_table_fragment(page, ordinal, region.bbox, &html),
+            format_fragment_marker("ocrx:table-routing", page, ordinal, region.bbox, &html),
         ));
     }
-    if routed.is_empty() {
-        warnings.insert(format!("table_routed_skipped:{skipped}"));
-        return Ok(());
-    }
-    artifact.markdown =
-        splice_tables_at_reading_positions(&artifact.markdown, plan.page_height, &routed);
-    warnings.insert(format!("table_routed:{}", routed.len()));
-    if skipped > 0 {
-        warnings.insert(format!("table_routed_skipped:{skipped}"));
-    }
-    if retried > 0 {
-        warnings.insert(format!("table_routed_retried:{retried}"));
-    }
-    Ok(())
+    Ok(batch)
 }
 
-fn format_table_fragment(page: u32, ordinal: usize, bbox: [u32; 4], html: &str) -> String {
+/// v2 formula assembly: decode planned display formulas into `$$…$$`
+/// splice fragments (the white-out removed the model's inline `\(...\)`
+/// rendering of them; the evaluator's display-formula channel is `$$`).
+fn decode_formula_fragments<D>(
+    page: u32,
+    plan: &PageRoutingPlan,
+    decoder: &mut D,
+) -> std::io::Result<FragmentBatch>
+where
+    D: RoutedRegionDecoder + ?Sized,
+{
+    let mut batch = FragmentBatch {
+        fragments: Vec::new(),
+        routed: 0,
+        skipped: 0,
+        retried: 0,
+    };
+    for (ordinal, region) in plan.formulas.iter().enumerate() {
+        let output = decoder.decode_formula(ordinal, &region.crop)?;
+        if output.retried {
+            batch.retried += 1;
+        }
+        let latex = output.raw.trim();
+        if latex.is_empty() {
+            batch.skipped += 1;
+            continue;
+        }
+        batch.routed += 1;
+        let block = format!("$$\n{latex}\n$$");
+        batch.fragments.push((
+            region.bbox,
+            format_fragment_marker("ocrx:formula-routing", page, ordinal, region.bbox, &block),
+        ));
+    }
+    Ok(batch)
+}
+
+fn format_fragment_marker(
+    marker: &str,
+    page: u32,
+    ordinal: usize,
+    bbox: [u32; 4],
+    body: &str,
+) -> String {
     format!(
-        "<!-- ocrx:table-routing page={page} ordinal={ordinal} bbox={x0},{y0},{x1},{y1} -->\n{html}",
+        "<!-- {marker} page={page} ordinal={ordinal} bbox={x0},{y0},{x1},{y1} -->\n{body}",
         x0 = bbox[0],
         y0 = bbox[1],
         x1 = bbox[2],
         y1 = bbox[3],
     )
-}
-
-/// v2 formula assembly: decode planned display formulas and replace the
-/// page markdown's `$$…$$` blocks BY ORDINAL (the k-th detected region ↔
-/// the k-th emitted block, the `pair_class` precedent). The page is
-/// touched only when the counts line up — a mismatch (or unbalanced
-/// delimiters) leaves the model's own output untouched, so the arm is
-/// upside-only.
-fn apply_formula_replacements<D>(
-    plan: &PageRoutingPlan,
-    artifact: &mut PageArtifactResult,
-    decoder: &mut D,
-    warnings: &mut BTreeSet<String>,
-) -> std::io::Result<()>
-where
-    D: RoutedRegionDecoder + ?Sized,
-{
-    if plan.formulas.is_empty() {
-        return Ok(());
-    }
-    let mut latexs = Vec::with_capacity(plan.formulas.len());
-    let mut skipped = 0usize;
-    for (ordinal, region) in plan.formulas.iter().enumerate() {
-        let output = decoder.decode_formula(ordinal, &region.crop)?;
-        let latex = output.raw.trim().to_owned();
-        if latex.is_empty() {
-            skipped += 1;
-            continue;
-        }
-        latexs.push(latex);
-    }
-    if latexs.is_empty() {
-        warnings.insert(format!("formula_routed_skipped:{skipped}"));
-        return Ok(());
-    }
-    match replace_display_formula_blocks(&artifact.markdown, &latexs) {
-        Some(replaced) => {
-            artifact.markdown = replaced;
-            warnings.insert(format!("formula_routed:{}", latexs.len()));
-            if skipped > 0 {
-                warnings.insert(format!("formula_routed_skipped:{skipped}"));
-            }
-        }
-        None => {
-            // Count mismatch: the model emitted a different number of
-            // `$$…$$` blocks than the detector found regions — replacing by
-            // ordinal would be a guess. Leave the page untouched.
-            warnings.insert(format!("formula_routed_skipped:{}", plan.formulas.len()));
-        }
-    }
-    Ok(())
-}
-
-/// Replaces the content of the markdown's `$$…$$` blocks in order with the
-/// given LaTeX bodies. `None` = unbalanced delimiters or a block count
-/// mismatch (caller leaves the page untouched).
-#[must_use]
-pub fn replace_display_formula_blocks(markdown: &str, latexs: &[String]) -> Option<String> {
-    let delimiters: Vec<usize> = markdown
-        .match_indices("$$")
-        .map(|(position, _)| position)
-        .collect();
-    if delimiters.len() % 2 != 0 {
-        return None;
-    }
-    let block_count = delimiters.len() / 2;
-    if block_count != latexs.len() {
-        return None;
-    }
-    if block_count == 0 {
-        return None;
-    }
-    let mut out = String::with_capacity(markdown.len());
-    let mut cursor = 0usize;
-    for (block_index, pair) in delimiters.chunks(2).enumerate() {
-        let (open, close) = (pair[0], pair[1]);
-        out.push_str(&markdown[cursor..open]);
-        out.push_str("$$\n");
-        out.push_str(latexs[block_index].trim());
-        out.push_str("\n$$");
-        cursor = close + 2;
-    }
-    out.push_str(&markdown[cursor..]);
-    Some(out)
 }
 
 /// v2 title assembly: decode planned title crops (a few tokens each) and
@@ -900,7 +888,7 @@ mod tests {
         );
         assert!(artifact.markdown.contains("ordinal=0"));
         assert!(artifact.markdown.contains("ordinal=1"));
-        assert!(warnings.contains("table_routed:2"));
+        assert!(warnings.contains("table_routed:2"), "warnings={warnings:?}");
         assert!(artifact.markdown.contains("<td>a</td>"));
         assert!(
             artifact.markdown.ends_with("body text\n"),
@@ -948,36 +936,59 @@ mod tests {
     }
 
     #[test]
-    fn formula_blocks_replace_by_ordinal() {
-        let markdown = "head\n\n$$\nold-one\n$$\n\nmid\n\n$$old-two$$\n\ntail\n";
-        let replaced = replace_display_formula_blocks(
-            markdown,
-            &["E = mc^2".to_owned(), "\\int_0^1 x\\,dx".to_owned()],
-        )
-        .expect("counts match");
-        assert!(replaced.contains("$$\nE = mc^2\n$$"), "{}", replaced);
+    fn formula_fragments_splice_as_display_blocks() {
+        let mut source = FakeSource {
+            boxes: vec![RegionBox {
+                class_id: ocrx_layout::DISPLAY_FORMULA_CLASS_ID,
+                bbox: [10, 100, 200, 130],
+            }],
+        };
+        let image = page(400, 600);
+        let plan = plan_page_routing(&mut source, &image).expect("plan succeeds");
+        assert_eq!(plan.white_out_boxes(), vec![[10, 100, 200, 130]]);
+        struct FormulaDecoder;
+        impl RoutedRegionDecoder for FormulaDecoder {
+            fn decode_table(
+                &mut self,
+                _ordinal: usize,
+                _crop: &RenderedPage,
+            ) -> std::io::Result<TaskDecodeOutput> {
+                unreachable!("no tables planned")
+            }
+            fn decode_formula(
+                &mut self,
+                _ordinal: usize,
+                _crop: &RenderedPage,
+            ) -> std::io::Result<TaskDecodeOutput> {
+                Ok(TaskDecodeOutput {
+                    raw: "E = mc^2".to_owned(),
+                    retried: false,
+                })
+            }
+            fn decode_title(
+                &mut self,
+                _ordinal: usize,
+                _crop: &RenderedPage,
+            ) -> std::io::Result<String> {
+                Ok(String::new())
+            }
+        }
+        let mut artifact = artifact();
+        artifact.markdown = "head text\n\nmid text\n\ntail text\n".to_owned();
+        let mut warnings = BTreeSet::new();
+        apply_routing_plan(2, &plan, &mut artifact, &mut FormulaDecoder, &mut warnings)
+            .expect("routing succeeds");
         assert!(
-            replaced.contains("$$\n\\int_0^1 x\\,dx\n$$"),
+            artifact.markdown.contains("$$\nE = mc^2\n$$"),
             "{}",
-            replaced
+            artifact.markdown
         );
-        assert!(replaced.starts_with("head\n\n") && replaced.ends_with("\n\ntail\n"));
-        assert!(!replaced.contains("old-one") && !replaced.contains("old-two"));
-    }
-
-    #[test]
-    fn formula_replace_rejects_count_mismatch_and_unbalanced() {
-        let markdown = "$$\na\n$$\n\n$$\nb\n$$\n";
-        assert!(replace_display_formula_blocks(markdown, &["x".to_owned()]).is_none());
         assert!(
-            replace_display_formula_blocks(
-                markdown,
-                &["x".to_owned(), "y".to_owned(), "z".to_owned()]
-            )
-            .is_none()
+            artifact
+                .markdown
+                .contains("<!-- ocrx:formula-routing page=2")
         );
-        let unbalanced = "$$\na\n$$\n\n$$\n";
-        assert!(replace_display_formula_blocks(unbalanced, &["x".to_owned()]).is_none());
+        assert!(warnings.contains("formula_routed:1"));
     }
 
     #[test]
@@ -1205,7 +1216,11 @@ mod tests {
         assert_eq!(plan.titles.len(), 2);
         assert_eq!(plan.titles[0].level, 1, "doc title sorts first by y");
         assert_eq!(plan.titles[1].level, 2);
-        assert_eq!(plan.white_out_boxes().len(), 2, "only tables white-out");
+        assert_eq!(
+            plan.white_out_boxes().len(),
+            3,
+            "tables and formulas white-out, titles do not"
+        );
     }
 
     #[test]
