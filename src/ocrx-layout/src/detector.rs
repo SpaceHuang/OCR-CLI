@@ -5,9 +5,9 @@
 use std::path::Path;
 use std::sync::OnceLock;
 
-use image::{imageops::FilterType, ImageBuffer};
+use image::{ImageBuffer, imageops::FilterType};
 
-use crate::{LayoutError, LABELS, TARGET_SIZE};
+use crate::{LABELS, LayoutError, TARGET_SIZE};
 
 /// The process-wide ONNX Runtime environment (one per process, by ORT
 /// contract); created on first detector load and reused afterwards.
@@ -134,10 +134,10 @@ impl LayoutDetector {
 
 /// Preprocess: RGB8 → 800×800 cubic stretch → /255 → CHW f32.
 fn preprocess(width: u32, height: u32, rgb8: &[u8]) -> Result<Vec<f32>, LayoutError> {
-    let buffer: ImageBuffer<image::Rgb<u8>, &[u8]> =
-        ImageBuffer::from_raw(width, height, rgb8)
-            .ok_or_else(|| LayoutError::InvalidInput("pixel buffer does not match dims".into()))?;
-    let resized = image::imageops::resize(&buffer, TARGET_SIZE, TARGET_SIZE, FilterType::CatmullRom);
+    let buffer: ImageBuffer<image::Rgb<u8>, &[u8]> = ImageBuffer::from_raw(width, height, rgb8)
+        .ok_or_else(|| LayoutError::InvalidInput("pixel buffer does not match dims".into()))?;
+    let resized =
+        image::imageops::resize(&buffer, TARGET_SIZE, TARGET_SIZE, FilterType::CatmullRom);
     let mut chw = vec![0.0_f32; 3 * TARGET_SIZE as usize * TARGET_SIZE as usize];
     let plane = TARGET_SIZE as usize * TARGET_SIZE as usize;
     for (i, px) in resized.pixels().enumerate() {
@@ -278,7 +278,9 @@ mod tests {
         let image_path = std::path::PathBuf::from(
             std::env::var("OCRX_LAYOUT_TEST_IMAGE").expect("OCRX_LAYOUT_TEST_IMAGE not set"),
         );
-        let img = image::open(&image_path).expect("test image decodes").to_rgb8();
+        let img = image::open(&image_path)
+            .expect("test image decodes")
+            .to_rgb8();
         let (width, height) = (img.width(), img.height());
         let mut detector = LayoutDetector::load(&model).expect("model loads");
         let regions = detector
@@ -302,7 +304,15 @@ mod tests {
         let best = tables
             .iter()
             .map(|r| {
-                let (a, b) = (gt, [f64::from(r.bbox[0]), f64::from(r.bbox[1]), f64::from(r.bbox[2]), f64::from(r.bbox[3])]);
+                let (a, b) = (
+                    gt,
+                    [
+                        f64::from(r.bbox[0]),
+                        f64::from(r.bbox[1]),
+                        f64::from(r.bbox[2]),
+                        f64::from(r.bbox[3]),
+                    ],
+                );
                 let x1 = a[0].max(b[0]);
                 let y1 = a[1].max(b[1]);
                 let x2 = a[2].min(b[2]);

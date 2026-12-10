@@ -147,7 +147,13 @@ mod tests {
             PROFILE_VOCABULARY,
             ["compact", "balanced", "quality", "reference"]
         );
-        assert_eq!(REGISTERED_ADAPTERS, ["ovisocr2", "ovisocr3", "paddleocr-vl"]);
-        assert_eq!(RESERVED_MODEL_IDS, ["ovisocr2", "ovisocr3", "paddleocr-vl", "auto"]);
+        assert_eq!(
+            REGISTERED_ADAPTERS,
+            ["ovisocr2", "ovisocr3", "paddleocr-vl"]
+        );
+        assert_eq!(
+            RESERVED_MODEL_IDS,
+            ["ovisocr2", "ovisocr3", "paddleocr-vl", "auto"]
+        );
     }
 }

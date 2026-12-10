@@ -331,9 +331,12 @@ pub fn onnx_layout_manifest(
             )));
         }
     }
-    let disk: LayoutDiskManifest = serde_json::from_str(ONNX_DISK_MANIFEST_JSON).map_err(|error| {
-        InferenceError::InvalidManifest(format!("bundled layout manifest is malformed: {error}"))
-    })?;
+    let disk: LayoutDiskManifest =
+        serde_json::from_str(ONNX_DISK_MANIFEST_JSON).map_err(|error| {
+            InferenceError::InvalidManifest(format!(
+                "bundled layout manifest is malformed: {error}"
+            ))
+        })?;
     if disk.schema_version != 1 || disk.model != ONNX_LAYOUT_MODEL_ID {
         return Err(InferenceError::InvalidManifest(
             "bundled layout manifest identity mismatch".into(),

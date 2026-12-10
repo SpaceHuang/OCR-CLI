@@ -75,7 +75,9 @@ pub const PADDLEOCRVL_MODEL_ASSETS: [PaddleProfileAsset; 1] = [PaddleProfileAsse
 /// The pinned official URL base (model files resolve under it).
 #[must_use]
 pub fn paddleocrvl_url_base() -> String {
-    format!("https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.8-GGUF/resolve/{PADDLEOCRVL_REVISION}")
+    format!(
+        "https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.8-GGUF/resolve/{PADDLEOCRVL_REVISION}"
+    )
 }
 
 /// Builds the v2 manifest for one concrete PaddleOCR-VL profile.

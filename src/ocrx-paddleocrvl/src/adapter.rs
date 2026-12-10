@@ -45,8 +45,7 @@ impl PaddleVLProtocolAdapter {
     pub fn new() -> Self {
         Self {
             identity: AdapterIdentity {
-                adapter: AdapterId::new(PADDLE_VL_ADAPTER_ID)
-                    .expect("frozen adapter id is valid"),
+                adapter: AdapterId::new(PADDLE_VL_ADAPTER_ID).expect("frozen adapter id is valid"),
                 version: PADDLE_VL_ADAPTER_VERSION.to_owned(),
             },
         }

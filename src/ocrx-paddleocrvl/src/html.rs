@@ -214,7 +214,10 @@ mod tests {
     fn trailing_rows_without_nl_are_flushed() {
         let raw = "<fcel>a<nl><fcel>b<fcel>c";
         let html = cell_tokens_to_html(raw);
-        assert_eq!(html, "<table><tr><td>a</td></tr><tr><td>b</td><td>c</td></tr></table>");
+        assert_eq!(
+            html,
+            "<table><tr><td>a</td></tr><tr><td>b</td><td>c</td></tr></table>"
+        );
     }
 
     #[test]

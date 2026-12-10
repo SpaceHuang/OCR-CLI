@@ -308,10 +308,7 @@ mod tests {
         ));
         // Auto lands on the only declared rung above the memory floor.
         assert_eq!(
-            catalog
-                .resolve_profile(&model, "auto", 8)
-                .unwrap()
-                .as_str(),
+            catalog.resolve_profile(&model, "auto", 8).unwrap().as_str(),
             "quality"
         );
     }
