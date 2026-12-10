@@ -558,7 +558,7 @@ where
         if output.retried {
             batch.retried += 1;
         }
-        let latex = output.raw.trim();
+        let latex = strip_math_delimiters(output.raw.trim());
         if latex.is_empty() {
             batch.skipped += 1;
             continue;
@@ -571,6 +571,31 @@ where
         ));
     }
     Ok(batch)
+}
+
+/// Strips one enclosing math-delimiter pair from a decoded formula body
+/// (the model still emits `\(…\)` / `\[…\]` / `$…$` wrappers inside an
+/// isolated crop's answer; nested inside the spliced `$$…$$` they are
+/// redundant and pollute the evaluator's LaTeX comparison).
+#[must_use]
+pub fn strip_math_delimiters(latex: &str) -> &str {
+    let trimmed = latex.trim();
+    for (open, close) in [("\\[", "\\]"), ("\\(", "\\)"), ("$$", "$$")] {
+        if let Some(rest) = trimmed.strip_prefix(open)
+            && let Some(body) = rest.strip_suffix(close)
+        {
+            return body.trim();
+        }
+    }
+    // Single-dollar wrapper only when no inner dollars remain (otherwise a
+    // multi-formula answer would be mangled).
+    if let Some(rest) = trimmed.strip_prefix('$')
+        && let Some(body) = rest.strip_suffix('$')
+        && !body.contains('$')
+    {
+        return body.trim();
+    }
+    trimmed
 }
 
 fn format_fragment_marker(
@@ -1001,6 +1026,17 @@ mod tests {
         assert!(out.contains("## The Introduction"), "{}", out);
         assert!(out.contains("plain line\n"), "{}", out);
         assert!(out.contains("## already heading"), "{}", out);
+    }
+
+    #[test]
+    fn strip_math_delimiters_removes_one_wrapping_pair() {
+        assert_eq!(strip_math_delimiters("\\[f:x\\]"), "f:x");
+        assert_eq!(strip_math_delimiters("\\(E=mc^2\\)"), "E=mc^2");
+        assert_eq!(strip_math_delimiters("$$x$$"), "x");
+        assert_eq!(strip_math_delimiters("$x$"), "x");
+        assert_eq!(strip_math_delimiters("bare"), "bare");
+        // Multi-formula answers never get mangled.
+        assert_eq!(strip_math_delimiters("$a$ + $b$"), "$a$ + $b$");
     }
 
     #[test]
