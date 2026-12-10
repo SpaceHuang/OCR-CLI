@@ -51,10 +51,25 @@ pub const TABLE_ROUTING_PROMPT_ID: &str = "table-recognition";
 pub const TABLE_ROUTING_PROMPT_VERSION: &str = "table-recognition-v1";
 
 /// The routing-pipeline behavior version entering the checkpoint
-/// compatibility record. v2 = white-out + in-place assembly + degeneration
-/// retry (decode inputs change on routed pages, so a v1 checkpoint must
-/// reprocess instead of silently reusing v1 markdown).
-pub const TABLE_ROUTING_PIPELINE_VERSION: &str = "table-routing-v2";
+/// compatibility record. v3 = the v2 surgery (white-out + in-place
+/// assembly + degeneration retry) with the FORMULA ARM DISABLED (see
+/// [`FORMULA_ROUTING_ENABLED`]).
+pub const TABLE_ROUTING_PIPELINE_VERSION: &str = "table-routing-v3";
+
+/// Formula-arm gate. NO-GO on full-set evidence (OmniDocBench v1.6, 1,651
+/// pages, official quick_match, 2026-12-11): white-outing display-formula
+/// regions collapsed formula CDM 0.8915 -> 0.7528 and dragged reading
+/// order −0.051 / text −0.021 (formula-routed pages average reading-edit
+/// +0.216 vs the baseline; table-only pages −0.006). Root causes, both
+/// structural: (a) the detector under-detects on workbook/inline-dense
+/// pages — the whole-page decode's inline rendering carries far more
+/// formulas than the found regions, so white-out deletes content the
+/// fragments never restore; (b) the whole-page output has NO `$$` blocks
+/// at all, so there is no safe pairing anchor and per-page count mismatches
+/// break sample pairing. Re-enable only with a fix for both. The decode
+/// machinery ([`RoutedRegionDecoder::decode_formula`],
+/// `decode_formula_fragments`) stays for that flip.
+pub const FORMULA_ROUTING_ENABLED: bool = false;
 
 /// The frozen sampling chain for routed-region degeneration retries (the
 /// ovisocr3 ladder's leading sampling rung).
@@ -210,11 +225,13 @@ where
             crop: crop_at(&region.bbox)?,
         });
     }
-    for region in by_class(ocrx_layout::DISPLAY_FORMULA_CLASS_ID) {
-        plan.formulas.push(PlannedRegion {
-            bbox: region.bbox,
-            crop: crop_at(&region.bbox)?,
-        });
+    if FORMULA_ROUTING_ENABLED {
+        for region in by_class(ocrx_layout::DISPLAY_FORMULA_CLASS_ID) {
+            plan.formulas.push(PlannedRegion {
+                bbox: region.bbox,
+                crop: crop_at(&region.bbox)?,
+            });
+        }
     }
     for region in by_class(ocrx_layout::DOC_TITLE_CLASS_ID) {
         plan.titles.push(PlannedTitle {
@@ -989,14 +1006,18 @@ mod tests {
 
     #[test]
     fn formula_fragments_splice_as_display_blocks() {
-        let mut source = FakeSource {
-            boxes: vec![RegionBox {
-                class_id: ocrx_layout::DISPLAY_FORMULA_CLASS_ID,
+        // The formula ARM is disabled at plan time (FORMULA_ROUTING_ENABLED
+        // NO-GO); this test keeps the fragment machinery honest for the day
+        // it is re-enabled — the plan is built directly.
+        let plan = PageRoutingPlan {
+            page_width: 400,
+            page_height: 600,
+            formulas: vec![PlannedRegion {
                 bbox: [10, 100, 200, 130],
+                crop: page(90, 30),
             }],
+            ..PageRoutingPlan::default()
         };
-        let image = page(400, 600);
-        let plan = plan_page_routing(&mut source, &image).expect("plan succeeds");
         assert_eq!(plan.white_out_boxes(), vec![[10, 100, 200, 130]]);
         struct FormulaDecoder;
         impl RoutedRegionDecoder for FormulaDecoder {
@@ -1041,6 +1062,22 @@ mod tests {
                 .contains("<!-- ocrx:formula-routing page=2")
         );
         assert!(warnings.contains("formula_routed:1"));
+    }
+
+    #[test]
+    fn formula_regions_are_not_planned_while_the_arm_is_disabled() {
+        let mut source = FakeSource {
+            boxes: vec![RegionBox {
+                class_id: ocrx_layout::DISPLAY_FORMULA_CLASS_ID,
+                bbox: [10, 100, 200, 130],
+            }],
+        };
+        let image = page(400, 600);
+        let plan = plan_page_routing(&mut source, &image).expect("plan succeeds");
+        assert!(
+            plan.formulas.is_empty() && plan.is_empty(),
+            "disabled arm plans nothing (byte-identical path)"
+        );
     }
 
     #[test]
@@ -1275,14 +1312,17 @@ mod tests {
             "tables sorted top first"
         );
         assert_eq!(plan.tables[1].bbox, [10, 300, 200, 400]);
-        assert_eq!(plan.formulas.len(), 1);
+        assert!(
+            plan.formulas.is_empty(),
+            "formula arm disabled — regions ignored"
+        );
         assert_eq!(plan.titles.len(), 2);
         assert_eq!(plan.titles[0].level, 1, "doc title sorts first by y");
         assert_eq!(plan.titles[1].level, 2);
         assert_eq!(
             plan.white_out_boxes().len(),
-            3,
-            "tables and formulas white-out, titles do not"
+            2,
+            "tables white-out, titles do not"
         );
     }
 
