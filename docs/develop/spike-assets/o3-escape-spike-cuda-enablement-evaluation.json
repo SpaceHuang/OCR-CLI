@@ -17,7 +17,8 @@
   "mechanics": "one line: ladder_for_adapter_on_device's cuda branch returns OVISOCR3_DEGENERATION_RETRY_LADDER instead of OVISOCR3_CUDA_DEGENERATION_RETRY_LADDER",
   "evidence_coverage": "the ungated s4cuda full-corpus run IS the flipped behavior's measurement — no new full run needed post-flip",
   "expected": "~+0.62 Overall on the NVIDIA default face",
-  "requires_user_confirmation": true
+  "requires_user_confirmation": false,
+  "status": "EXECUTED (user-confirmed) — commit 0c111194; behavioral smoke on the flipped cuda binary: jiaocai keys +1.000/+0.908/+1.000"
  },
  "sinks": "D:/t/o3esc/runs/cuda-eval (4 sinks: baseline r1/r2, ratio r1/r2)"
 }
