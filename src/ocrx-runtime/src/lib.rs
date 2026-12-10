@@ -162,6 +162,11 @@ pub struct InferenceRequest {
     /// compatibility parameters are unaffected (the override is a retry
     /// ladder rung, not a scan configuration change).
     pub image_tokens_override: Option<u32>,
+    /// o3-degeneration-escape spike carrier (C4; manifest
+    /// `prompt_construction_rule`): appended to the frozen base prompt after
+    /// a single `0x0A`. `None` keeps the byte-identical frozen prompt —
+    /// normal decode paths never set this (retry-arm-only by contract).
+    pub prompt_suffix: Option<String>,
 }
 
 impl InferenceRequest {
@@ -192,6 +197,7 @@ impl InferenceRequest {
             max_output_tokens,
             retry_sampling: None,
             image_tokens_override: None,
+            prompt_suffix: None,
         })
     }
 
@@ -207,6 +213,14 @@ impl InferenceRequest {
     #[must_use]
     pub fn with_retry_sampling(mut self, retry_sampling: RetrySampling) -> Self {
         self.retry_sampling = Some(retry_sampling);
+        self
+    }
+
+    /// Attaches the spike prompt suffix (C4 carrier); the final prompt is
+    /// the frozen base prompt, one `0x0A`, then the suffix bytes.
+    #[must_use]
+    pub fn with_prompt_suffix(mut self, suffix: impl Into<String>) -> Self {
+        self.prompt_suffix = Some(suffix.into());
         self
     }
 }
@@ -505,6 +519,7 @@ mod tests {
                     max_output_tokens: 128,
                     retry_sampling: None,
                     image_tokens_override: None,
+                    prompt_suffix: None,
                 })
                 .is_err()
         );
