@@ -1,0 +1,224 @@
+{
+ "schema_version": 1,
+ "artifact": "o3-escape-spike-probe-manifest (jiaocai stabilization probe, decision 3 follow-up; probe-local extension of the frozen manifest)",
+ "frozen_at": "2026-12-05",
+ "baseline": {
+  "source": "m43 t4-on evidence chain (main @ 51079499 default path)",
+  "backend": "vulkan binary + paddlepaddle-gpu 3.3.1 SLANet engine",
+  "overall": 91.72,
+  "teds": 0.8396,
+  "model_pin": "--model ovisocr3 --device vulkan (D-50 pin precedent)"
+ },
+ "frozen_pages": [
+  {
+   "page_id": "docstructbench_llm-raw-the-eye-o.O-Character%20Sheet%20-%20Form%",
+   "scan_doc_dir": "D:/t/m43-p0/t4-on/docstructbench_llm-raw-the-eye-o.O-Character%20Sheet%20-%20Form%20Fillable.pdf_2-ffe18bd0",
+   "official_image_key_stem": "docstructbench_llm-raw-the-eye-o.O-Character%20Sheet%20-%20Form%20Fillable.pdf_2.jpg",
+   "source_pdf": "pdfs\\docstructbench_llm-raw-the-eye-o.O-Character%20Sheet%20-%20Form%20Fillable.pdf_2.pdf",
+   "render_audit_t4on": "original 408x573 -> rendered 1701x2386 (jiaocai; others per render-audit)"
+  },
+  {
+   "page_id": "jiaocaineedrop_jiaocai_needrop_en_1417",
+   "scan_doc_dir": "D:/t/m43-p0/t4-on/jiaocaineedrop_jiaocai_needrop_en_1417-077e7593",
+   "official_image_key_stem": "jiaocaineedrop_jiaocai_needrop_en_1417.jpg",
+   "source_pdf": "pdfs\\jiaocaineedrop_jiaocai_needrop_en_1417.pdf",
+   "render_audit_t4on": "original 408x573 -> rendered 1701x2386 (jiaocai; others per render-audit)"
+  },
+  {
+   "page_id": "newspaper_The Guardian UK_0801@magazinesclubnew_page_052",
+   "scan_doc_dir": "D:/t/m43-p0/t4-on/newspaper_The Guardian UK_0801@magazinesclubnew_page_052-5e97d010",
+   "official_image_key_stem": "newspaper_The Guardian UK_0801@magazinesclubnew_page_052.png",
+   "source_pdf": "pdfs\\newspaper_The Guardian UK_0801@magazinesclubnew_page_052.pdf",
+   "render_audit_t4on": "original 408x573 -> rendered 1701x2386 (jiaocai; others per render-audit)"
+  },
+  {
+   "page_id": "newspaper_TheBostonGlobe-2025-1-8@magazinesclubnew_page_025",
+   "scan_doc_dir": "D:/t/m43-p0/t4-on/newspaper_TheBostonGlobe-2025-1-8@magazinesclubnew_page_025-ffea87de",
+   "official_image_key_stem": "newspaper_TheBostonGlobe-2025-1-8@magazinesclubnew_page_025.png",
+   "source_pdf": "pdfs\\newspaper_TheBostonGlobe-2025-1-8@magazinesclubnew_page_025.pdf",
+   "render_audit_t4on": "original 408x573 -> rendered 1701x2386 (jiaocai; others per render-audit)"
+  },
+  {
+   "page_id": "page-c99421f9-4435-44a9-82f8-7b044bb0ee1d",
+   "scan_doc_dir": "D:/t/m43-p0/t4-on/page-c99421f9-4435-44a9-82f8-7b044bb0ee1d-c7c3e6f1",
+   "official_image_key_stem": "page-c99421f9-4435-44a9-82f8-7b044bb0ee1d.png",
+   "source_pdf": "pdfs\\page-c99421f9-4435-44a9-82f8-7b044bb0ee1d.pdf",
+   "render_audit_t4on": "original 408x573 -> rendered 1701x2386 (jiaocai; others per render-audit)"
+  },
+  {
+   "page_id": "yanbaopptmerge_e3b48594d5a2a6dc86b51244737f24867a0c1781e9f0e4fb5",
+   "scan_doc_dir": "D:/t/m43-p0/t4-on/yanbaopptmerge_e3b48594d5a2a6dc86b51244737f24867a0c1781e9f0e4fb52d96bbc6f9d95c7.pdf_3-0d79bf58",
+   "official_image_key_stem": "yanbaopptmerge_e3b48594d5a2a6dc86b51244737f24867a0c1781e9f0e4fb52d96bbc6f9d95c7.pdf_3.jpg",
+   "source_pdf": "pdfs\\yanbaopptmerge_e3b48594d5a2a6dc86b51244737f24867a0c1781e9f0e4fb52d96bbc6f9d95c7.pdf_3.pdf",
+   "render_audit_t4on": "original 408x573 -> rendered 1701x2386 (jiaocai; others per render-audit)"
+  }
+ ],
+ "frozen_table_keys": [
+  {
+   "official_key": "docstructbench_llm-raw-the-eye-o.O-Character%20Sheet%20-%20Form%20Fillable.pdf_2.jpg_[1]",
+   "page_id": "docstructbench_llm-raw-the-eye-o.O-Character%20Sheet%20-%20Form%",
+   "teds_t4on_baseline": 0.0,
+   "teds_o2_reference": 0.6634
+  },
+  {
+   "official_key": "jiaocaineedrop_jiaocai_needrop_en_1417.jpg_[0]",
+   "page_id": "jiaocaineedrop_jiaocai_needrop_en_1417",
+   "teds_t4on_baseline": 0.0,
+   "teds_o2_reference": 1.0
+  },
+  {
+   "official_key": "jiaocaineedrop_jiaocai_needrop_en_1417.jpg_[1]",
+   "page_id": "jiaocaineedrop_jiaocai_needrop_en_1417",
+   "teds_t4on_baseline": 0.0,
+   "teds_o2_reference": 0.9948
+  },
+  {
+   "official_key": "jiaocaineedrop_jiaocai_needrop_en_1417.jpg_[2]",
+   "page_id": "jiaocaineedrop_jiaocai_needrop_en_1417",
+   "teds_t4on_baseline": 0.0,
+   "teds_o2_reference": 1.0
+  },
+  {
+   "official_key": "newspaper_The Guardian UK_0801@magazinesclubnew_page_052.png_[0]",
+   "page_id": "newspaper_The Guardian UK_0801@magazinesclubnew_page_052",
+   "teds_t4on_baseline": 0.1556,
+   "teds_o2_reference": 1.0
+  },
+  {
+   "official_key": "newspaper_The Guardian UK_0801@magazinesclubnew_page_052.png_[1]",
+   "page_id": "newspaper_The Guardian UK_0801@magazinesclubnew_page_052",
+   "teds_t4on_baseline": 0.1556,
+   "teds_o2_reference": 1.0
+  },
+  {
+   "official_key": "newspaper_TheBostonGlobe-2025-1-8@magazinesclubnew_page_025.png_[0]",
+   "page_id": "newspaper_TheBostonGlobe-2025-1-8@magazinesclubnew_page_025",
+   "teds_t4on_baseline": 0.4543,
+   "teds_o2_reference": 0.7368
+  },
+  {
+   "official_key": "page-c99421f9-4435-44a9-82f8-7b044bb0ee1d.png_[0]",
+   "page_id": "page-c99421f9-4435-44a9-82f8-7b044bb0ee1d",
+   "teds_t4on_baseline": 0.0,
+   "teds_o2_reference": 0.9323
+  },
+  {
+   "official_key": "page-c99421f9-4435-44a9-82f8-7b044bb0ee1d.png_[1]",
+   "page_id": "page-c99421f9-4435-44a9-82f8-7b044bb0ee1d",
+   "teds_t4on_baseline": 0.0,
+   "teds_o2_reference": 0.9302
+  },
+  {
+   "official_key": "yanbaopptmerge_e3b48594d5a2a6dc86b51244737f24867a0c1781e9f0e4fb52d96bbc6f9d95c7.pdf_3.jpg_[0]",
+   "page_id": "yanbaopptmerge_e3b48594d5a2a6dc86b51244737f24867a0c1781e9f0e4fb5",
+   "teds_t4on_baseline": 0.4594,
+   "teds_o2_reference": 0.5107
+  }
+ ],
+ "pairing_rule": {
+  "delta": "d = candidate_TEDS - teds_t4on_baseline (official per-table TEDS, official toolkit run)",
+  "denominator": "all 10 keys retained; a missing key or HTML parse failure marks the POINT invalid and FAILS the config's G2 (loud, never shrinks the denominator)",
+  "accounting": "not_run (infra failure / backend rejection) and invalid points are reported per arm; the S2 zero-escape NO-GO counts executable points only"
+ },
+ "frozen_configs": [
+  {
+   "arm": "C3a",
+   "carrier": "DegenerationRetryStep.perturbed ratio resample (pdfium_owner render_perturbed, wired)",
+   "param_id": "ratio_1_2",
+   "perturbed": [
+    1,
+    2
+   ]
+  },
+  {
+   "arm": "C3b",
+   "carrier": "DPI re-rasterization from source PDF (distinct input change; harness re-renders, not resamples)",
+   "param_id": "dpi200",
+   "dpi": 200
+  },
+  {
+   "arm": "C3a",
+   "param_id": "ratio_2_3",
+   "perturbed": [
+    2,
+    3
+   ]
+  },
+  {
+   "arm": "C3a",
+   "param_id": "ratio_1_3",
+   "perturbed": [
+    1,
+    3
+   ]
+  }
+ ],
+ "excluded_arms": [
+  {
+   "arm": "C2",
+   "reason": "backend.rs rejects generation.thinking=true at the task boundary (InvalidTask, 'frozen greedy/no-thinking contract only'); InferenceRequest/WorkerTask carry no thinking field. Deferred: requires a GenerationParams.thinking protocol extension project; reconsider only if think-attractor hypothesis survives this spike with partial signal."
+  },
+  {
+   "arm": "C5",
+   "reason": "column split is already o3 rung3; attribution check moved to S1, not a candidate."
+  }
+ ],
+ "promotion_rule": {
+  "s2_observation": "each of the 14 frozen configs is ONE fixed configuration applied to all 6 pages; per-page best-of across configs is FORBIDDEN",
+  "advance_to_s3": "configs with >=1 executable escape qualify; rank by (escape_page_count desc, mean dTEDS on the 10 keys desc, carrier simplicity asc); the highest-ranked S3-passing config — exactly one — enters S4; C6 combos re-pass gates as independent configs, never merged post-hoc",
+  "no_post_hoc_points": "the 14 configs above are the complete set; no parameter point may be added after any result is observed"
+ },
+ "g4_cost_protocol": {
+  "baseline_statistic": "per-attempt wall-times of the CURRENT product ladder re-run on the 6 pages (same machine RTX 4090 D, same build hash, batch depth 1, first warm-up run discarded; run_id/replicate recorded per run); p99 over all baseline attempt samples",
+  "candidate_statistic": "same-page paired retry wall-time ratio (candidate attempt vs baseline attempt at equal index); gate = paired MEDIAN ratio <= 1.5; candidate p99 reported ungated",
+  "carrier": "wall-clock recorded per point in escape-scan.jsonl (boundary jsonl lacks timing; spike schema adds it)"
+ },
+ "determinism_gate": {
+  "requirement": "every config advancing past S3 observation double-runs all 6 pages on the same build and inputs; per-attempt effective parameters, raw outputs, page.json and page md must be byte-identical; any mismatch = FAIL (G0)"
+ },
+ "record_schema_escape_scan_jsonl": {
+  "join_key": [
+   "run_id",
+   "replicate",
+   "candidate_arm",
+   "param_id",
+   "page_id",
+   "attempt"
+  ],
+  "fields": [
+   "schema_version",
+   "candidate_arm",
+   "param_id",
+   "page_id",
+   "official_image_key_stem",
+   "attempt",
+   "input_sha256",
+   "rgb8_len",
+   "rgb8_sha256",
+   "render_audit",
+   "dpi",
+   "perturbed_ratio",
+   "image_tokens_override",
+   "retry_sampling",
+   "thinking_effective",
+   "replicate",
+   "run_id",
+   "base_prompt_sha256",
+   "final_prompt_sha256",
+   "prompt_sha256",
+   "termination",
+   "degenerated",
+   "raw_ref",
+   "wall_time_ms",
+   "escape",
+   "per_key_teds",
+   "status(run|not_run|invalid)"
+  ],
+  "note": "run_id per invocation; replicate in {1,2} for G0 double-runs; runs isolated per (run_id) file set: escape-scan-<run_id>.jsonl"
+ },
+ "prompt_construction_rule": {
+  "c4_and_retry_suffix": "final prompt bytes = base o3 instruction prompt bytes + 0x0A + frozen suffix bytes (manifest suffix verbatim); no other edits",
+  "base_prompt_identity": "base prompt sha256 pinned at S2-0 from the harness attempt-1 capture (plain decode, no suffix); recorded as base_prompt_sha256 in every record",
+  "verification": "final_prompt_sha256 recorded per point; any byte drift = invalid point"
+ }
+}
