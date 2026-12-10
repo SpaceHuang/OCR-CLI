@@ -593,6 +593,9 @@ mod tests {
                 reread_rules_generation: 0,
                 table_structure_reread: None,
                 regions_sha256: String::new(),
+                table_routing_model_id: String::new(),
+                table_routing_assets_sha256: String::new(),
+                table_routing_pipeline: String::new(),
             },
         )
     }

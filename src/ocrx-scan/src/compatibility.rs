@@ -43,11 +43,13 @@ pub struct ScanOcrConfig {
     /// invalidates reread products on resume.
     pub regions_sha256: String,
     /// Table-routing arm (paddleocr-vl layout->region->tag routing):
-    /// armed flag + the route-B layout model identity. Defaults = off/empty
-    /// (no routing; checkpoints written without it stay byte-compatible).
+    /// armed flag + the route-B layout model identity + the pipeline
+    /// behavior version. Defaults = off/empty (no routing; checkpoints
+    /// written without it stay byte-compatible).
     pub table_routing: bool,
     pub table_routing_model_id: String,
     pub table_routing_assets_sha256: String,
+    pub table_routing_pipeline: String,
 }
 
 impl Default for ScanOcrConfig {
@@ -78,6 +80,7 @@ impl Default for ScanOcrConfig {
             table_routing: false,
             table_routing_model_id: String::new(),
             table_routing_assets_sha256: String::new(),
+            table_routing_pipeline: String::new(),
         }
     }
 }
@@ -161,6 +164,8 @@ impl ScanOcrConfig {
                 .clone_from(&routing.layout_model_id);
             self.table_routing_assets_sha256
                 .clone_from(&routing.layout_assets_sha256);
+            crate::ocr::table_routing::TABLE_ROUTING_PIPELINE_VERSION
+                .clone_into(&mut self.table_routing_pipeline);
         }
         self
     }
@@ -238,6 +243,9 @@ pub fn ocr_compatibility(
             reread_rules_generation: config.reread_rules_generation,
             table_structure_reread: config.table_structure_reread.clone(),
             regions_sha256: config.regions_sha256.clone(),
+            table_routing_model_id: config.table_routing_model_id.clone(),
+            table_routing_assets_sha256: config.table_routing_assets_sha256.clone(),
+            table_routing_pipeline: config.table_routing_pipeline.clone(),
         },
     )
 }

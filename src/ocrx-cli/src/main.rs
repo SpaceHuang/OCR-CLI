@@ -1052,18 +1052,19 @@ fn table_routing_setup(
     if !armed {
         return Ok(None);
     }
-    let manifest = ocrx_models::layout::onnx_layout_manifest(
-        ocrx_models::layout::ONNX_LAYOUT_MODEL_ID,
-        None,
-    )
-    .map_err(|error| {
-        format!(
-            "layout model {} is not resolvable: {error}",
-            ocrx_models::layout::ONNX_LAYOUT_MODEL_ID
-        )
-    })?;
+    let manifest =
+        ocrx_models::layout::onnx_layout_manifest(ocrx_models::layout::ONNX_LAYOUT_MODEL_ID, None)
+            .map_err(|error| {
+                format!(
+                    "layout model {} is not resolvable: {error}",
+                    ocrx_models::layout::ONNX_LAYOUT_MODEL_ID
+                )
+            })?;
     let path = manifest
-        .asset_cache_path(cache_root, &ocrx_inference_api::AssetRole::new("layout-onnx").expect("frozen role"))
+        .asset_cache_path(
+            cache_root,
+            &ocrx_inference_api::AssetRole::new("layout-onnx").expect("frozen role"),
+        )
         .map_err(|error| format!("layout cache path: {error}"))?;
     if options.offline && !path.exists() {
         return Err(format!(
@@ -1076,8 +1077,11 @@ fn table_routing_setup(
         .map_err(|error| format!("layout asset acquisition failed: {error}"))?;
     let mut canonical = String::new();
     for asset in &manifest.assets {
-        canonical.push_str(&format!("{}:{}
-", asset.role, asset.sha256));
+        canonical.push_str(&format!(
+            "{}:{}
+",
+            asset.role, asset.sha256
+        ));
     }
     Ok(Some(ocrx_scan::app::TableRoutingSetup {
         identity: ocrx_scan::compatibility::RereadOptions {
@@ -2954,11 +2958,7 @@ fn run_scan_via_application(options: ScanOptions) -> ! {
             }
         }
     }
-    let table_routing_setup = match table_routing_setup(
-        &options,
-        &resolved_adapter,
-        &cache_root,
-    ) {
+    let table_routing_setup = match table_routing_setup(&options, &resolved_adapter, &cache_root) {
         Ok(setup) => setup,
         Err(error) => {
             eprintln!("error: {error}");
@@ -4577,7 +4577,7 @@ mod tests {
                 column_split_retry: true,
                 model_explicit: false,
                 table_reread: false,
-            table_routing: super::TableRoutingSelector::Auto,
+                table_routing: super::TableRoutingSelector::Auto,
                 structure_reread: StructureRereadMode::DefaultBestEffort,
                 layout_model: None,
                 layout_regions: None,
@@ -5093,6 +5093,9 @@ mod tests {
                 reread_prompt_version: String::new(),
                 reread_rules_generation: 0,
                 table_structure_reread: None,
+                table_routing_model_id: String::new(),
+                table_routing_assets_sha256: String::new(),
+                table_routing_pipeline: String::new(),
             },
         );
         // Artifacts must be intact for reuse: the md the checkpoint hashes.
@@ -7398,7 +7401,7 @@ model=ok-ft
                 column_split_retry: true,
                 model_explicit: false,
                 table_reread: false,
-            table_routing: super::TableRoutingSelector::Auto,
+                table_routing: super::TableRoutingSelector::Auto,
                 structure_reread: StructureRereadMode::DefaultBestEffort,
                 layout_model: None,
                 layout_regions: None,
