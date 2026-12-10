@@ -3,6 +3,10 @@
 日期：2026-12-10 ｜ 分支：`feat/paddleocr-vl`（19 commits，基于 origin/main `d3c1d2bf`，未推送）
 状态：**实现完成 + 正式数字入库（Overall 84.24）**；四项分数补齐待实施（见 §5），完成后不急于合并（用户明确要求补齐后再走 PR）。
 
+> **2026-12-11 结局更新**：§5 四项已实施并全量评测收官——v3 管线（表格退化重试 + 标题层级 + 表格涂白原位拼装；**公式臂 NO-GO**，证据与根因见
+> `benchmarks/omnidocbench/reports/analysis/analysis-paddleocr-vl-routing-v2-2026-12-11.json`）。
+> 正式数字：**Overall 86.73（+2.50）**，table TEDS 0.8588（反超 SLANeXt 0.848），TEDS<0.01 样本 8.3%→1.5%，en 切分 90.40（距 ovisocr3 参考 90.87 差 0.47），速度持平（121 min）。§5-①②③验收达标，④留档待重开。
+
 ---
 
 ## 1. 背景与决策记录
