@@ -206,7 +206,7 @@ pub struct RereadArms<'a> {
     pub structure: Option<&'a mut dyn crate::structure_engine::StructureTableEngine>,
     /// Table-routing arm (paddleocr-vl route-B layout). `None` = disarmed;
     /// armed state runs per page inside the post-decode gate.
-    pub table_routing: Option<&'a mut dyn crate::ocr::table_routing::TableRegionSource>,
+    pub table_routing: Option<&'a mut dyn crate::ocr::table_routing::RegionSource>,
 }
 
 /// Progress events the CLI maps onto its Reporter contract.
@@ -666,6 +666,21 @@ impl ScanApplication {
             },
             table_structure_reread: structure_identity.clone(),
             regions_sha256: regions_identity.clone(),
+            table_routing_model_id: options
+                .table_routing
+                .as_ref()
+                .map(|setup| setup.identity.layout_model_id.clone())
+                .unwrap_or_default(),
+            table_routing_assets_sha256: options
+                .table_routing
+                .as_ref()
+                .map(|setup| setup.identity.layout_assets_sha256.clone())
+                .unwrap_or_default(),
+            table_routing_pipeline: if options.table_routing.is_some() {
+                crate::ocr::table_routing::TABLE_ROUTING_PIPELINE_VERSION.to_owned()
+            } else {
+                String::new()
+            },
         };
         let statik: Option<StaticInferenceIdentity> = if shared_prepared.is_none() {
             service
@@ -1095,9 +1110,7 @@ impl ScanApplication {
                     ..crate::compatibility::ScanOcrConfig::default()
                 }
                 .with_reread(options.reread.as_ref())
-                .with_table_routing(
-                    options.table_routing.as_ref().map(|setup| &setup.identity),
-                )
+                .with_table_routing(options.table_routing.as_ref().map(|setup| &setup.identity))
                 .with_structure_reread(
                     options.structure_reread.as_ref(),
                     structure_identity.as_ref(),
@@ -1181,30 +1194,29 @@ impl ScanApplication {
             // (one session per document); an explicit-arm load failure is a
             // startup-class error (exit 3), mirroring the strict regions
             // provenance face.
-            let mut table_routing_state: Option<
-                Box<dyn crate::ocr::table_routing::TableRegionSource>,
-            > = match options.table_routing.as_ref() {
-                Some(setup) => {
-                    match ocrx_layout::detector::LayoutDetector::load(&setup.model_path) {
-                        Ok(detector) => {
-                            Some(Box::new(crate::ocr::table_routing::TableRoutingState {
-                                detector,
-                                conf: setup.conf,
-                            })
-                                as Box<dyn crate::ocr::table_routing::TableRegionSource>)
-                        }
-                        Err(error) => {
-                            return Ok(failure(
-                                3,
-                                "layout",
-                                "route-B layout model failed to load",
-                                Some(format!("{}: {error}", setup.model_path.display())),
-                            ));
+            let mut table_routing_state: Option<Box<dyn crate::ocr::table_routing::RegionSource>> =
+                match options.table_routing.as_ref() {
+                    Some(setup) => {
+                        match ocrx_layout::detector::LayoutDetector::load(&setup.model_path) {
+                            Ok(detector) => {
+                                Some(Box::new(crate::ocr::table_routing::TableRoutingState {
+                                    detector,
+                                    conf: setup.conf,
+                                })
+                                    as Box<dyn crate::ocr::table_routing::RegionSource>)
+                            }
+                            Err(error) => {
+                                return Ok(failure(
+                                    3,
+                                    "layout",
+                                    "route-B layout model failed to load",
+                                    Some(format!("{}: {error}", setup.model_path.display())),
+                                ));
+                            }
                         }
                     }
-                }
-                None => None,
-            };
+                    None => None,
+                };
             let mut arms = crate::app::RereadArms {
                 provider: reread_provider.as_mut().map(|provider| {
                     &mut **provider as &mut dyn crate::region_provider::RegionProvider
@@ -1215,7 +1227,7 @@ impl ScanApplication {
                     .map(|engine| engine as &mut dyn crate::structure_engine::StructureTableEngine),
                 table_routing: table_routing_state
                     .as_mut()
-                    .map(|state| &mut **state as &mut dyn crate::ocr::table_routing::TableRegionSource),
+                    .map(|state| &mut **state as &mut dyn crate::ocr::table_routing::RegionSource),
             };
             ocr_summary = run_pages_with_session(
                 executing,

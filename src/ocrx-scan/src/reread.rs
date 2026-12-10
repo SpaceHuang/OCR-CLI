@@ -3081,7 +3081,7 @@ mod tests {
             &mut artifact,
             1,
             &mut crate::app::RereadArms {
-            table_routing: None,
+                table_routing: None,
                 provider: Some(&mut provider),
                 vlm_armed: false,
                 structure: Some(&mut engine),

@@ -538,7 +538,7 @@ fn r2_7_armed_but_not_triggered_is_byte_identical() {
             &CancellationToken::new(),
             &mut |_, _| {},
             &mut crate::app::RereadArms {
-            table_routing: None,
+                table_routing: None,
                 provider: if armed {
                     Some(&mut provider as &mut dyn crate::region_provider::RegionProvider)
                 } else {
@@ -606,7 +606,7 @@ fn r2_7_replacement_diff_is_exactly_the_target_table() {
             &CancellationToken::new(),
             &mut |_, _| {},
             &mut crate::app::RereadArms {
-            table_routing: None,
+                table_routing: None,
                 provider: if armed {
                     Some(&mut provider as &mut dyn crate::region_provider::RegionProvider)
                 } else {

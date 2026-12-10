@@ -48,6 +48,16 @@ pub const LABELS: [&str; 23] = [
 /// The class id of `table` in [`LABELS`] (the routing target).
 pub const TABLE_CLASS_ID: usize = 21;
 
+/// The class id of `display_formula` in [`LABELS`] (formula-task routing).
+pub const DISPLAY_FORMULA_CLASS_ID: usize = 5;
+
+/// The class id of `doc_title` in [`LABELS`] (level-1 heading markdown).
+pub const DOC_TITLE_CLASS_ID: usize = 6;
+
+/// The class id of `paragraph_title` in [`LABELS`] (level-2 heading
+/// markdown).
+pub const PARAGRAPH_TITLE_CLASS_ID: usize = 17;
+
 /// The fixed network input side (official `inference.yml` `target_size`).
 pub const TARGET_SIZE: u32 = 800;
 
