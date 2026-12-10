@@ -742,7 +742,20 @@ pub fn splice_tables_at_reading_positions(
     let block_starts: std::collections::BTreeSet<usize> = (0..total)
         .filter(|&index| index == 0 || lines[index - 1].trim().is_empty())
         .collect();
-    let mut insertions: std::collections::BTreeMap<usize, Vec<(bool, &str)>> =
+    // Clamp: fragments never land BEFORE the first content block. The
+    // dominant page structure puts a heading/title above a page-top table;
+    // inserting ahead of it inverts the GT reading order (title after
+    // table) for a fraction-of-a-page guess.
+    let first_content = lines
+        .iter()
+        .position(|line| !line.trim().is_empty())
+        .unwrap_or(0);
+    let min_slot = block_starts
+        .range(first_content + 1..)
+        .next()
+        .map(|start| start.saturating_sub(1))
+        .unwrap_or(total);
+    let mut insertions: std::collections::BTreeMap<usize, Vec<&str>> =
         std::collections::BTreeMap::new();
     for &(bbox, ref fragment) in sorted {
         let fraction = if page_height == 0 {
@@ -753,26 +766,19 @@ pub fn splice_tables_at_reading_positions(
         let target_line =
             usize::try_from((fraction * total as f64).round() as i64).unwrap_or(total);
         let block_start = nearest_block_start_at_or_after(&block_starts, target_line);
-        // Insert on the blank-line slot preceding the block start (index 0
-        // on a page-top block, where the fragment carries its own trailing
-        // blank line instead).
-        let at = block_start.saturating_sub(1);
-        insertions
-            .entry(at)
-            .or_default()
-            .push((block_start == 0, fragment.as_str()));
+        // Insert on the blank-line slot preceding the block start; the slot
+        // keeps blank-line separation on both sides of the fragment.
+        let at = block_start.saturating_sub(1).max(min_slot);
+        insertions.entry(at).or_default().push(fragment.as_str());
     }
     let mut out = String::with_capacity(markdown.len());
     // One past the end carries page-bottom insertions.
     #[allow(clippy::needless_range_loop)]
     for index in 0..=total {
         if let Some(fragments) = insertions.get(&index) {
-            for &(page_top, fragment) in fragments {
+            for fragment in fragments {
                 out.push_str(fragment);
                 out.push('\n');
-                if page_top {
-                    out.push('\n');
-                }
             }
         }
         if index < total {
@@ -915,8 +921,12 @@ mod tests {
         assert!(artifact.markdown.contains("ordinal=1"));
         assert!(warnings.contains("table_routed:2"), "warnings={warnings:?}");
         assert!(artifact.markdown.contains("<td>a</td>"));
+        // The clamp: the single content block outranks the fraction anchor,
+        // so both fragments splice after "body text".
         assert!(
-            artifact.markdown.ends_with("body text\n"),
+            artifact
+                .markdown
+                .starts_with("body text\n<!-- ocrx:table-routing page=7 ordinal=0"),
             "{}",
             artifact.markdown
         );
@@ -957,6 +967,23 @@ mod tests {
         assert_eq!(
             splice_tables_at_reading_positions(markdown, 600, &[]),
             markdown
+        );
+    }
+
+    #[test]
+    fn splice_never_lands_before_the_first_content_block() {
+        // A page-top table must not invert the GT reading order against the
+        // heading above it — it clamps to the slot after the first block.
+        let markdown = "# Title\n\nb1\n\nb2\n";
+        let spliced = splice_tables_at_reading_positions(
+            markdown,
+            1000,
+            &[([0, 30, 400, 300], "<!-- t -->\n<table></table>".to_owned())],
+        );
+        assert!(
+            spliced.starts_with("# Title\n<!-- t -->\n<table></table>\n\nb1"),
+            "{}",
+            spliced
         );
     }
 
