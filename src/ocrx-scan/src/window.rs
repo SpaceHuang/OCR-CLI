@@ -742,6 +742,12 @@ fn apply_post_decode_gates(
             page,
         };
         let mut replaced = false;
+        if plan.oversized_tables_skipped > 0 {
+            warnings.insert(format!(
+                "table_oversize_skipped:{}",
+                plan.oversized_tables_skipped
+            ));
+        }
         let thin =
             crate::ocr::table_routing::is_suspiciously_thin(&artifact.markdown);
         let mode = if !artifact.degenerated && !artifact.truncated && thin {

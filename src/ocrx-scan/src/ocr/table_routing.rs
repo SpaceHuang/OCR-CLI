@@ -56,13 +56,12 @@ pub const TABLE_ROUTING_PROMPT_VERSION: &str = "table-recognition-v1";
 pub const REGION_OCR_V1: &str = "User: OCR:\nAssistant:\n";
 
 /// The routing-pipeline behavior version entering the checkpoint
-/// compatibility record. v5 = v4 plus the thin-output rescue (see
-/// [`is_suspiciously_thin`]): a page whose whole-page decode finished
-/// CLEAN but carries almost no text (early-EOS under-generation on
-/// sparse/illustrated pages — no repetition loop, no truncation, nothing
-/// the ladder or the v4 degeneration trigger can see) is re-decoded
-/// region-by-region and replaced only when the assembly carries MORE text.
-pub const TABLE_ROUTING_PIPELINE_VERSION: &str = "table-routing-v5";
+/// compatibility record. v6 = v5 plus the oversized-table guard (see
+/// [`OVERSIZED_TABLE_AREA_FRACTION`]): a table box covering ≥40% of the
+/// page is left unrouted — white-outing it deletes the body text inside
+/// the box and the table decode never restores prose (the exact root
+/// cause that NO-GO'd the v2 formula arm).
+pub const TABLE_ROUTING_PIPELINE_VERSION: &str = "table-routing-v6";
 
 /// Formula-arm gate. NO-GO on full-set evidence (OmniDocBench v1.6, 1,651
 /// pages, official quick_match, 2026-12-11): white-outing display-formula
@@ -111,6 +110,27 @@ pub const FALLBACK_TEXT_CLASS_IDS: &[usize] = &[0, 1, 2, 4, 7, 10, 18, 19, 22];
 /// false positives are absorbed by the fallback's own detection pass
 /// (no text regions -> no-op) and the thin-mode acceptance guard.
 pub const THIN_OUTPUT_CHAR_THRESHOLD: usize = 250;
+
+/// Oversized-table guard: a detected table box covering this fraction of
+/// the page area is NOT routed (no white-out, no splice) — at that size the
+/// box likely swallowed body text (evidence 2026-12-12: an academic page
+/// whose ~58%-area table box deleted the surrounding analysis paragraphs;
+/// white-out + table decode restored the table but never the prose). The
+/// whole-page decode keeps the text for such pages at v1 behavior.
+pub const OVERSIZED_TABLE_AREA_FRACTION: f64 = 0.40;
+
+/// `true` when `bbox` covers at least [`OVERSIZED_TABLE_AREA_FRACTION`] of
+/// a `width` × `height` page.
+#[must_use]
+pub fn is_oversized_table(bbox: &[u32; 4], width: u32, height: u32) -> bool {
+    if width == 0 || height == 0 {
+        return false;
+    }
+    let box_area =
+        f64::from(bbox[2].saturating_sub(bbox[0])) * f64::from(bbox[3].saturating_sub(bbox[1]));
+    let page_area = f64::from(width) * f64::from(height);
+    box_area / page_area >= OVERSIZED_TABLE_AREA_FRACTION
+}
 
 /// `true` when the whole-page markdown carries fewer than
 /// [`THIN_OUTPUT_CHAR_THRESHOLD`] non-whitespace characters.
@@ -220,6 +240,8 @@ pub struct PageRoutingPlan {
     pub tables: Vec<PlannedRegion>,
     pub formulas: Vec<PlannedRegion>,
     pub titles: Vec<PlannedTitle>,
+    /// Oversized table boxes skipped by the guard (visibility channel).
+    pub oversized_tables_skipped: usize,
 }
 
 impl PageRoutingPlan {
@@ -280,6 +302,13 @@ where
         matched
     };
     for region in by_class(ocrx_layout::TABLE_CLASS_ID) {
+        // Oversized-table guard: a ≥40%-area box likely swallowed body
+        // text; white-outing it deletes prose the table decode never
+        // restores. Leave it unrouted (v1 whole-page behavior for the box).
+        if is_oversized_table(&region.bbox, page_image.width, page_image.height) {
+            plan.oversized_tables_skipped += 1;
+            continue;
+        }
         plan.tables.push(PlannedRegion {
             bbox: region.bbox,
             crop: crop_at(&region.bbox)?,
@@ -2139,6 +2168,32 @@ mod tests {
         assert!(replaced);
         assert_eq!(artifact.markdown, "only text\n");
         assert!(warnings.contains("degeneration_fallback:1"));
+    }
+
+    #[test]
+    fn oversized_table_boxes_are_left_unrouted() {
+        let mut source = FakeSource {
+            boxes: vec![
+                RegionBox {
+                    class_id: ocrx_layout::TABLE_CLASS_ID,
+                    bbox: [10, 10, 190, 590], // 180x580 of 400x600 = 43.5%
+                },
+                RegionBox {
+                    class_id: ocrx_layout::TABLE_CLASS_ID,
+                    bbox: [10, 10, 150, 200], // 140x190 of 400x600 = 11%
+                },
+            ],
+        };
+        let image = page(400, 600);
+        let plan = plan_page_routing(&mut source, &image).expect("plan succeeds");
+        assert_eq!(plan.tables.len(), 1, "only the normal-size box routes");
+        assert_eq!(plan.oversized_tables_skipped, 1);
+        assert!(
+            is_oversized_table(&[0, 0, 399, 599], 400, 600),
+            "a near-page-size box fires the guard"
+        );
+        assert!(is_oversized_table(&[0, 0, 400, 240], 400, 600), "40% exactly fires");
+        assert!(!is_oversized_table(&[0, 0, 400, 239], 400, 600));
     }
 
     #[test]
