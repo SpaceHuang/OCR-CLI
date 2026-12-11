@@ -50,11 +50,18 @@ pub const TITLE_OCR_V1: &str = "User: OCR:\nAssistant:\n";
 pub const TABLE_ROUTING_PROMPT_ID: &str = "table-recognition";
 pub const TABLE_ROUTING_PROMPT_VERSION: &str = "table-recognition-v1";
 
+/// The frozen plain `OCR:` task tag for text-region crops (identical bytes
+/// to [`TITLE_OCR_V1`; a distinct name keeps the decode call sites
+/// self-describing in warnings and image ids).
+pub const REGION_OCR_V1: &str = "User: OCR:\nAssistant:\n";
+
 /// The routing-pipeline behavior version entering the checkpoint
-/// compatibility record. v3 = the v2 surgery (white-out + in-place
-/// assembly + degeneration retry) with the FORMULA ARM DISABLED (see
-/// [`FORMULA_ROUTING_ENABLED`]).
-pub const TABLE_ROUTING_PIPELINE_VERSION: &str = "table-routing-v3";
+/// compatibility record. v4 = v3 plus the degeneration fallback (see
+/// [`try_degeneration_fallback`]): a page that STILL finished
+/// degenerated/truncated after its ladder is re-decoded region-by-region
+/// (PP-DocLayoutV4 boxes + task tags) and the whole-page markdown is
+/// replaced by the XY-cut reading-order assembly.
+pub const TABLE_ROUTING_PIPELINE_VERSION: &str = "table-routing-v4";
 
 /// Formula-arm gate. NO-GO on full-set evidence (OmniDocBench v1.6, 1,651
 /// pages, official quick_match, 2026-12-11): white-outing display-formula
@@ -70,6 +77,28 @@ pub const TABLE_ROUTING_PIPELINE_VERSION: &str = "table-routing-v3";
 /// machinery ([`RoutedRegionDecoder::decode_formula`],
 /// `decode_formula_fragments`) stays for that flip.
 pub const FORMULA_ROUTING_ENABLED: bool = false;
+
+/// Degeneration-fallback gate. GO on the v3 partial-page evidence
+/// (2026-12-11): the 82 still-degenerated full-set pages are 60 newspaper
+/// multi-column layouts — whole-page transcription interleaves the columns
+/// into garble and loops (the parse-side repetition crop saves the tail but
+/// the surviving text stays column-shuffled), and the ladder cannot rescue
+/// that shape. The fallback re-decodes the page region-by-region through
+/// the task tags and rebuilds the markdown in XY-cut reading order. It
+/// fires ONLY where the whole-page decode is already degenerated/truncated,
+/// so its blast radius is bounded to pages whose current output is
+/// garbage-by-construction.
+pub const DEGENERATION_FALLBACK_ENABLED: bool = true;
+
+/// Layout classes the fallback decodes as plain text crops (`OCR:` tag) —
+/// indices into [`ocrx_layout::LABELS`]: abstract, algorithm, aside_text,
+/// content, figure_title (captions), footnote, reference,
+/// reference_content, text. Deliberately excluded: `inline_formula` (the
+/// surrounding text crop already carries it inline — a separate decode
+/// would duplicate it), `header`/`footer`/`number` (page furniture), and
+/// the visually structured classes (`image`, `chart`, `seal`,
+/// `header_image`, `footer_image`, `formula_number`).
+pub const FALLBACK_TEXT_CLASS_IDS: &[usize] = &[0, 1, 2, 4, 7, 10, 18, 19, 22];
 
 /// The frozen sampling chain for routed-region degeneration retries (the
 /// ovisocr3 ladder's leading sampling rung).
@@ -279,6 +308,88 @@ pub fn white_out(page_image: &mut RenderedPage, boxes: &[[u32; 4]]) {
     }
 }
 
+/// XY-cut reading order over region boxes (original-page pixels):
+/// recursively splits the page into columns (clean x-gaps), then each
+/// column into rows (clean y-gaps), alternating per level — the classic
+/// multi-column order a linear (y0, x0) sort cannot produce. The column
+/// cut comes first because articles run DOWN a column; a full-width
+/// masthead crosses every x gap, blocks the column split, and orders first
+/// via the fallback row split. A gap is clean when no box crosses it.
+/// Leaves (singletons, depth exhaustion or gapless sets) keep the reading
+/// sort (y0, x0). Returns indices into `boxes` in reading order.
+#[must_use]
+pub fn reading_order_xy_cut(boxes: &[[u32; 4]]) -> Vec<usize> {
+    /// The index groups cut by clean gaps along one axis (true = x/columns,
+    /// false = y/rows): sweep by interval start, closing a group whenever
+    /// the next interval starts past every interval seen so far (a box
+    /// crossing the gap keeps `max_end` ahead, so the gap never opens).
+    /// `None` = gapless (one group, no cut).
+    fn groups_on_axis(
+        boxes: &[[u32; 4]],
+        indices: &[usize],
+        split_by_x: bool,
+    ) -> Option<Vec<Vec<usize>>> {
+        let axis = |bbox: &[u32; 4]| {
+            if split_by_x {
+                (bbox[0], bbox[2])
+            } else {
+                (bbox[1], bbox[3])
+            }
+        };
+        let mut sorted: Vec<usize> = indices.to_vec();
+        sorted.sort_by_key(|&index| axis(&boxes[index]).0);
+        let mut groups: Vec<Vec<usize>> = Vec::new();
+        let mut current: Vec<usize> = Vec::new();
+        let mut max_end = 0_u32;
+        for index in sorted {
+            let (start, end) = axis(&boxes[index]);
+            if !current.is_empty() && start > max_end {
+                groups.push(std::mem::take(&mut current));
+            }
+            current.push(index);
+            max_end = max_end.max(end);
+        }
+        if !current.is_empty() {
+            groups.push(current);
+        }
+        (groups.len() > 1).then_some(groups)
+    }
+
+    fn recurse(
+        boxes: &[[u32; 4]],
+        indices: &[usize],
+        split_by_x: bool,
+        depth: u32,
+        out: &mut Vec<usize>,
+    ) {
+        if indices.len() <= 1 || depth > 8 {
+            out.extend_from_slice(indices);
+            return;
+        }
+        // Prefer the current axis; when it is gapless, try the other one
+        // before falling back to the reading sort.
+        let groups = groups_on_axis(boxes, indices, split_by_x)
+            .or_else(|| groups_on_axis(boxes, indices, !split_by_x));
+        match groups {
+            Some(groups) => {
+                for group in &groups {
+                    recurse(boxes, group, !split_by_x, depth + 1, out);
+                }
+            }
+            None => {
+                let mut leaf: Vec<usize> = indices.to_vec();
+                leaf.sort_by_key(|&index| (boxes[index][1], boxes[index][0]));
+                out.extend_from_slice(&leaf);
+            }
+        }
+    }
+
+    let mut out = Vec::with_capacity(boxes.len());
+    let indices: Vec<usize> = (0..boxes.len()).collect();
+    recurse(boxes, &indices, true, 0, &mut out);
+    out
+}
+
 /// One routed-region decode outcome: the trimmed text plus whether the
 /// frozen sampling retry fired (visibility channel only — the caller's
 /// output selection is already final).
@@ -320,6 +431,15 @@ pub trait RoutedRegionDecoder {
     ///
     /// Session/decode failures as I/O errors.
     fn decode_title(&mut self, ordinal: usize, crop: &RenderedPage) -> std::io::Result<String>;
+
+    /// Plain-text region decode (`OCR:` tag) — the degeneration fallback's
+    /// body channel. Retries once on a degenerate decode (repetition loop
+    /// or empty output).
+    ///
+    /// # Errors
+    ///
+    /// Session/decode failures as I/O errors.
+    fn decode_text(&mut self, ordinal: usize, crop: &RenderedPage) -> std::io::Result<TaskDecodeOutput>;
 }
 
 /// Real decoder: rides the session exactly like the page recognizer, with
@@ -447,6 +567,15 @@ impl RoutedRegionDecoder for SessionRegionDecoder<'_> {
         let response = self.submit_decoded(TITLE_OCR_V1, image_id, crop, None)?;
         Ok(response.raw_text.trim().to_owned())
     }
+
+    fn decode_text(
+        &mut self,
+        ordinal: usize,
+        crop: &RenderedPage,
+    ) -> std::io::Result<TaskDecodeOutput> {
+        let image_id = self.image_id("text", ordinal);
+        self.decode_with_repetition_retry(REGION_OCR_V1, image_id, crop)
+    }
 }
 
 /// Consumes one page's routing plan post-decode: decodes planned regions
@@ -489,6 +618,135 @@ where
     emit_fragment_warnings("formula_routed", &formulas, warnings);
     apply_title_headings(plan, artifact, decoder, warnings)?;
     Ok(())
+}
+
+/// Degeneration fallback (pipeline v4): re-decodes a page whose whole-page
+/// decode STILL finished degenerated/truncated after its ladder —
+/// region-by-region through the task tags — and REPLACES the page markdown
+/// with the XY-cut reading-order assembly. Returns `true` when the markdown
+/// was replaced (the caller then skips the splice/titles path and the page
+/// commits as a clean success instead of partial).
+///
+/// Region sources: the routed classes reuse the PRE-DECODE plan (their
+/// crops are original-pixel — the page bitmap here is already white-outed);
+/// the plain-text classes are detected NOW on the white-outed bitmap and
+/// cropped from it (their pixels are untouched by the table white-out).
+///
+/// # Errors
+///
+/// Layout failures or session failures propagate (same degrade semantics
+/// as the routing gate — the caller keeps the degenerated whole-page
+/// output path when this returns `false` or errors).
+pub fn try_degeneration_fallback<D, S>(
+    page: u32,
+    page_image: &RenderedPage,
+    plan: &PageRoutingPlan,
+    artifact: &mut PageArtifactResult,
+    source: &mut S,
+    decoder: &mut D,
+    warnings: &mut BTreeSet<String>,
+) -> std::io::Result<bool>
+where
+    S: RegionSource + ?Sized,
+    D: RoutedRegionDecoder + ?Sized,
+{
+    let regions = source.detect_regions(page_image.width, page_image.height, &page_image.rgb8)?;
+    let crop_at = |bbox: &[u32; 4]| -> std::io::Result<RenderedPage> {
+        crop_region(
+            page_image,
+            (
+                f64::from(bbox[0]),
+                f64::from(bbox[1]),
+                f64::from(bbox[2]),
+                f64::from(bbox[3]),
+            ),
+        )
+    };
+    let mut skipped = 0_usize;
+    let mut retried = 0_usize;
+    let mut blocks: Vec<([u32; 4], String)> = Vec::new();
+    // Plain-text classes first (fixed order keeps the session image ids
+    // deterministic), then the routed classes from the plan.
+    let mut text_regions: Vec<&RegionBox> = regions
+        .iter()
+        .filter(|region| FALLBACK_TEXT_CLASS_IDS.contains(&region.class_id))
+        .collect();
+    text_regions.sort_by_key(|region| (region.bbox[1], region.bbox[0]));
+    for (ordinal, region) in text_regions.iter().enumerate() {
+        let crop = crop_at(&region.bbox)?;
+        let output = decoder.decode_text(ordinal, &crop)?;
+        if output.retried {
+            retried += 1;
+        }
+        let text = output.raw.trim().to_owned();
+        if text.is_empty() {
+            skipped += 1;
+            continue;
+        }
+        blocks.push((region.bbox, text));
+    }
+    for (ordinal, title) in plan.titles.iter().enumerate() {
+        let text = decoder.decode_title(ordinal, &title.crop)?;
+        let key = normalize_key(&text);
+        if key.chars().count() < 3 {
+            skipped += 1;
+            continue;
+        }
+        let prefix = if title.level == 1 { "# " } else { "## " };
+        blocks.push((title.bbox, format!("{prefix}{}", text.trim())));
+    }
+    if FORMULA_ROUTING_ENABLED {
+        for (ordinal, region) in plan.formulas.iter().enumerate() {
+            let output = decoder.decode_formula(ordinal, &region.crop)?;
+            let latex = strip_math_delimiters(output.raw.trim());
+            if latex.is_empty() {
+                skipped += 1;
+                continue;
+            }
+            let block = format!("$$\n{latex}\n$$");
+            blocks.push((
+                region.bbox,
+                format_fragment_marker("ocrx:formula-routing", page, ordinal, region.bbox, &block),
+            ));
+        }
+    }
+    for (ordinal, region) in plan.tables.iter().enumerate() {
+        let output = decoder.decode_table(ordinal, &region.crop)?;
+        if output.retried {
+            retried += 1;
+        }
+        let html = ocrx_paddleocrvl::html::cell_tokens_to_html(&output.raw);
+        if html.is_empty() {
+            skipped += 1;
+            continue;
+        }
+        blocks.push((
+            region.bbox,
+            format_fragment_marker("ocrx:table-routing", page, ordinal, region.bbox, &html),
+        ));
+    }
+    if blocks.is_empty() {
+        return Ok(false);
+    }
+    let boxes: Vec<[u32; 4]> = blocks.iter().map(|(bbox, _)| *bbox).collect();
+    let order = reading_order_xy_cut(&boxes);
+    let mut markdown = order
+        .iter()
+        .map(|&index| blocks[index].1.trim())
+        .collect::<Vec<&str>>()
+        .join("\n\n");
+    markdown.push('\n');
+    artifact.markdown = markdown;
+    artifact.degenerated = false;
+    artifact.truncated = false;
+    warnings.insert(format!("degeneration_fallback:{}", blocks.len()));
+    if skipped > 0 {
+        warnings.insert(format!("degeneration_fallback_skipped:{skipped}"));
+    }
+    if retried > 0 {
+        warnings.insert(format!("degeneration_fallback_retried:{retried}"));
+    }
+    Ok(true)
 }
 
 /// One task's decoded splice fragments plus its skip/retry counts. `routed`
@@ -870,6 +1128,17 @@ mod tests {
         ) -> std::io::Result<String> {
             Ok(String::new())
         }
+
+        fn decode_text(
+            &mut self,
+            _ordinal: usize,
+            _crop: &RenderedPage,
+        ) -> std::io::Result<TaskDecodeOutput> {
+            Ok(TaskDecodeOutput {
+                raw: String::new(),
+                retried: false,
+            })
+        }
     }
 
     fn page(width: u32, height: u32) -> RenderedPage {
@@ -1045,6 +1314,13 @@ mod tests {
             ) -> std::io::Result<String> {
                 Ok(String::new())
             }
+            fn decode_text(
+                &mut self,
+                _ordinal: usize,
+                _crop: &RenderedPage,
+            ) -> std::io::Result<TaskDecodeOutput> {
+                unreachable!("fallback not exercised here")
+            }
         }
         let mut artifact = artifact();
         artifact.markdown = "head text\n\nmid text\n\ntail text\n".to_owned();
@@ -1155,6 +1431,13 @@ mod tests {
             ) -> std::io::Result<String> {
                 Ok("Annual Report 2024".to_owned())
             }
+            fn decode_text(
+                &mut self,
+                _ordinal: usize,
+                _crop: &RenderedPage,
+            ) -> std::io::Result<TaskDecodeOutput> {
+                unreachable!("fallback not exercised here")
+            }
         }
         let mut artifact = artifact();
         artifact.markdown = "intro\n\nAnnual Report 2024\n\nbody\n".to_owned();
@@ -1245,6 +1528,13 @@ mod tests {
                 _crop: &RenderedPage,
             ) -> std::io::Result<String> {
                 unreachable!("no titles planned")
+            }
+            fn decode_text(
+                &mut self,
+                _ordinal: usize,
+                _crop: &RenderedPage,
+            ) -> std::io::Result<TaskDecodeOutput> {
+                unreachable!("no text regions planned")
             }
         }
         let mut source = FakeSource {
@@ -1503,5 +1793,294 @@ mod tests {
         assert_eq!(captured.len(), 1, "no retry channel for titles");
         assert_eq!(captured[0].images[0].id, "page-5-title-2");
         assert!(captured[0].retry_sampling.is_none());
+    }
+
+    #[test]
+    fn xy_cut_reads_two_columns_left_then_right() {
+        let boxes: Vec<[u32; 4]> = vec![
+            [210, 50, 390, 550], // right column (declared first on purpose)
+            [10, 50, 190, 550],  // left column
+        ];
+        assert_eq!(reading_order_xy_cut(&boxes), vec![1, 0]);
+    }
+
+    #[test]
+    fn xy_cut_places_a_masthead_above_the_columns() {
+        let boxes: Vec<[u32; 4]> = vec![
+            [210, 60, 390, 550], // right column
+            [10, 0, 390, 40],    // full-width masthead (blocks the x cut)
+            [10, 60, 190, 550],  // left column
+        ];
+        assert_eq!(reading_order_xy_cut(&boxes), vec![1, 2, 0]);
+    }
+
+    #[test]
+    fn xy_cut_orders_stacked_rows_within_a_column() {
+        // Two stacked boxes per column; the classic newspaper nested shape.
+        let boxes: Vec<[u32; 4]> = vec![
+            [10, 300, 190, 550],  // left bottom
+            [210, 0, 390, 250],   // right top
+            [10, 0, 190, 250],    // left top
+            [210, 300, 390, 550], // right bottom
+        ];
+        assert_eq!(reading_order_xy_cut(&boxes), vec![2, 0, 1, 3]);
+    }
+
+    #[test]
+    fn xy_cut_leaf_keeps_reading_sort_for_gapless_sets() {
+        let boxes: Vec<[u32; 4]> = vec![
+            [0, 100, 100, 200],
+            [50, 0, 150, 120], // overlaps both axes — no clean cut anywhere
+            [20, 150, 120, 300],
+        ];
+        // No clean cut: leaves fall back to (y0, x0).
+        assert_eq!(reading_order_xy_cut(&boxes), vec![1, 0, 2]);
+    }
+
+    struct FallbackDecoder {
+        text: Vec<String>,
+        titles: Vec<String>,
+        tables: Vec<String>,
+        retried_ordinal: Option<usize>,
+    }
+
+    impl RoutedRegionDecoder for FallbackDecoder {
+        fn decode_table(
+            &mut self,
+            ordinal: usize,
+            _crop: &RenderedPage,
+        ) -> std::io::Result<TaskDecodeOutput> {
+            Ok(TaskDecodeOutput {
+                raw: self.tables[ordinal].clone(),
+                retried: self.retried_ordinal == Some(ordinal),
+            })
+        }
+
+        fn decode_formula(
+            &mut self,
+            _ordinal: usize,
+            _crop: &RenderedPage,
+        ) -> std::io::Result<TaskDecodeOutput> {
+            Ok(TaskDecodeOutput {
+                raw: String::new(),
+                retried: false,
+            })
+        }
+
+        fn decode_title(
+            &mut self,
+            ordinal: usize,
+            _crop: &RenderedPage,
+        ) -> std::io::Result<String> {
+            Ok(self.titles[ordinal].clone())
+        }
+
+        fn decode_text(
+            &mut self,
+            ordinal: usize,
+            _crop: &RenderedPage,
+        ) -> std::io::Result<TaskDecodeOutput> {
+            Ok(TaskDecodeOutput {
+                raw: self.text[ordinal].clone(),
+                retried: self.retried_ordinal == Some(ordinal),
+            })
+        }
+    }
+
+    fn fallback_plan() -> PageRoutingPlan {
+        let mut plan = PageRoutingPlan {
+            page_width: 400,
+            page_height: 600,
+            ..PageRoutingPlan::default()
+        };
+        plan.titles.push(PlannedTitle {
+            bbox: [10, 0, 390, 40],
+            level: 1,
+            crop: page(380, 40),
+        });
+        plan.tables.push(PlannedRegion {
+            bbox: [10, 560, 390, 590],
+            crop: page(380, 30),
+        });
+        plan
+    }
+
+    #[test]
+    fn fallback_replaces_degenerated_markdown_with_region_assembly() {
+        // Newspaper shape: masthead + two text columns (detected on the
+        // white-outed bitmap) + plan-borne title/table.
+        let mut source = FakeSource {
+            boxes: vec![
+                RegionBox {
+                    class_id: 22, // text
+                    bbox: [210, 60, 390, 550],
+                },
+                RegionBox {
+                    class_id: 14, // image — never decoded
+                    bbox: [0, 0, 1, 1],
+                },
+                RegionBox {
+                    class_id: 22, // text
+                    bbox: [10, 60, 190, 550],
+                },
+            ],
+        };
+        let mut decoder = FallbackDecoder {
+            text: vec!["left column body".to_owned(), "right column body".to_owned()],
+            titles: vec!["Masthead".to_owned()],
+            tables: vec!["<fcel>a<nl>".to_owned()],
+            retried_ordinal: None,
+        };
+        let mut artifact = artifact();
+        artifact.degenerated = true;
+        artifact.markdown = "garbled interleaved columns...".to_owned();
+        let mut warnings = BTreeSet::new();
+        let replaced = try_degeneration_fallback(
+            9,
+            &page(400, 600),
+            &fallback_plan(),
+            &mut artifact,
+            &mut source,
+            &mut decoder,
+            &mut warnings,
+        )
+        .expect("fallback succeeds");
+        assert!(replaced);
+        assert!(
+            artifact.markdown.starts_with(
+                "# Masthead\n\nleft column body\n\nright column body\n\n\
+                 <!-- ocrx:table-routing page=9 ordinal=0 bbox=10,560,390,590 -->\n"
+            ),
+            "{}",
+            artifact.markdown
+        );
+        assert!(artifact.markdown.contains("<td>a</td>"));
+        assert!(artifact.markdown.ends_with('\n'));
+        assert!(!artifact.degenerated && !artifact.truncated);
+        assert!(warnings.contains("degeneration_fallback:4"), "{warnings:?}");
+    }
+
+    #[test]
+    fn fallback_counts_retried_regions() {
+        let mut source = FakeSource {
+            boxes: vec![RegionBox {
+                class_id: 22, // text
+                bbox: [10, 60, 190, 550],
+            }],
+        };
+        let mut decoder = FallbackDecoder {
+            text: vec!["rescued body".to_owned()],
+            titles: Vec::new(),
+            tables: Vec::new(),
+            retried_ordinal: Some(0),
+        };
+        let mut artifact = artifact();
+        artifact.degenerated = true;
+        let mut warnings = BTreeSet::new();
+        let plan = PageRoutingPlan {
+            page_width: 400,
+            page_height: 600,
+            ..PageRoutingPlan::default()
+        };
+        let replaced = try_degeneration_fallback(
+            3,
+            &page(400, 600),
+            &plan,
+            &mut artifact,
+            &mut source,
+            &mut decoder,
+            &mut warnings,
+        )
+        .expect("fallback succeeds");
+        assert!(replaced);
+        assert!(warnings.contains("degeneration_fallback_retried:1"), "{warnings:?}");
+        assert_eq!(artifact.markdown, "rescued body\n");
+    }
+
+    #[test]
+    fn fallback_keeps_the_page_when_no_region_decodes() {
+        let mut source = FakeSource {
+            boxes: vec![RegionBox {
+                class_id: 22, // text
+                bbox: [10, 60, 190, 550],
+            }],
+        };
+        let mut decoder = FallbackDecoder {
+            text: vec![String::new()],
+            titles: Vec::new(),
+            tables: Vec::new(),
+            retried_ordinal: None,
+        };
+        let mut artifact = artifact();
+        artifact.degenerated = true;
+        let before = artifact.markdown.clone();
+        let mut warnings = BTreeSet::new();
+        let plan = PageRoutingPlan {
+            page_width: 400,
+            page_height: 600,
+            ..PageRoutingPlan::default()
+        };
+        let replaced = try_degeneration_fallback(
+            3,
+            &page(400, 600),
+            &plan,
+            &mut artifact,
+            &mut source,
+            &mut decoder,
+            &mut warnings,
+        )
+        .expect("fallback succeeds");
+        assert!(!replaced);
+        assert_eq!(artifact.markdown, before);
+        assert!(artifact.degenerated, "still degenerated — original path");
+        assert!(warnings.is_empty());
+    }
+
+    #[test]
+    fn fallback_text_filter_ignores_non_text_classes() {
+        // Only the `text` class decode runs; image/chart/seal boxes are
+        // never passed to the decoder (it panics beyond the scripted vec).
+        let mut source = FakeSource {
+            boxes: vec![
+                RegionBox {
+                    class_id: 14, // image
+                    bbox: [10, 60, 190, 300],
+                },
+                RegionBox {
+                    class_id: 3, // chart
+                    bbox: [10, 320, 190, 500],
+                },
+                RegionBox {
+                    class_id: 21, // table (plan-borne, not re-detected)
+                    bbox: [10, 560, 390, 590],
+                },
+                RegionBox {
+                    class_id: 22, // text
+                    bbox: [10, 60, 190, 550],
+                },
+            ],
+        };
+        let mut decoder = FallbackDecoder {
+            text: vec!["only text".to_owned()],
+            titles: Vec::new(),
+            tables: vec!["<fcel>a<nl>".to_owned()],
+            retried_ordinal: None,
+        };
+        let mut artifact = artifact();
+        artifact.degenerated = true;
+        let mut warnings = BTreeSet::new();
+        let replaced = try_degeneration_fallback(
+            1,
+            &page(400, 600),
+            &PageRoutingPlan::default(),
+            &mut artifact,
+            &mut source,
+            &mut decoder,
+            &mut warnings,
+        )
+        .expect("fallback succeeds");
+        assert!(replaced);
+        assert_eq!(artifact.markdown, "only text\n");
+        assert!(warnings.contains("degeneration_fallback:1"));
     }
 }
