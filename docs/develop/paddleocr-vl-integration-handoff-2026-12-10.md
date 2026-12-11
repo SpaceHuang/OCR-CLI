@@ -1,9 +1,17 @@
 # PaddleOCR-VL 集成交接文档（工作流② + 完整路径表格路由）
 
-日期：2026-12-10 ｜ 分支：`feat/paddleocr-vl`（19 commits，基于 origin/main `d3c1d2bf`，未推送）
-状态：**实现完成 + 正式数字入库（Overall 84.24）**；四项分数补齐待实施（见 §5），完成后不急于合并（用户明确要求补齐后再走 PR）。
+日期：2026-12-10 ｜ 分支：`feat/paddleocr-vl`（31 commits，基于 origin/main `d3c1d2bf`，未推送）
+状态：**实现完成 + 正式数字入库（Overall 88.14，partial 0/1651）**；§5 四项收官（v3）+ 退化回退收官（v4，见下）。完成后不急于合并（用户明确要求补齐后再走 PR）。
 
-> **2026-12-11 结局更新**：§5 四项已实施并全量评测收官——v3 管线（表格退化重试 + 标题层级 + 表格涂白原位拼装；**公式臂 NO-GO**，证据与根因见
+> **2026-12-11 结局更新（第二轮，v4）**：82 个 v3 退化页（60 个报纸多栏页——整页转写栏序交错乱码+循环，ladder 0/100 救援）由**退化回退**收编：
+> 梯次穷尽后仍 degenerated/truncated 的页逐区域重解码（文本 `OCR:` 带重试 + 计划内表格/标题），XY-cut 阅读序（栏优先）重组整页 markdown；好页字节不变
+> （v4 全量重扫在非退化页上逐字节复现 v3 预测——三切分分数与 82 页混合替换评测吻合到浮点全精度，管线确定性互证）。
+> paddleocr-vl 专用梯次 4→1（采样 1200/64；grid/render/split 梯只烧 30-60 s/死页）。82/82 全部翻转 success，混合门控零回退（TEDS 四位小数不变）。
+> **正式数字：Overall 88.14（+1.41）**，en 90.70，zh 83.17（+3.16，救援页以中文报纸为主），text 0.8894（+0.0404），reading 0.7989（+0.0268），
+> TEDS 0.8588 持平，CDM 0.8959，low-TEDS 1.5% 持平，**partial 82→0（1651/1651 success，exit 0）**，138.8 min。距 ovisocr3 参考还剩 2.73
+> （text -0.039 / reading -0.043 / formula -0.044；表格已反超）。证据链：`benchmarks/omnidocbench/reports/analysis/analysis-paddleocr-vl-routing-v4-2026-12-11.json`。
+
+> **2026-12-11 结局更新（第一轮，v3）**：§5 四项已实施并全量评测收官——v3 管线（表格退化重试 + 标题层级 + 表格涂白原位拼装；**公式臂 NO-GO**，证据与根因见
 > `benchmarks/omnidocbench/reports/analysis/analysis-paddleocr-vl-routing-v2-2026-12-11.json`）。
 > 正式数字：**Overall 86.73（+2.50）**，table TEDS 0.8588（反超 SLANeXt 0.848），TEDS<0.01 样本 8.3%→1.5%，en 切分 90.40（距 ovisocr3 参考 90.87 差 0.47），速度持平（121 min）。§5-①②③验收达标，④留档待重开。
 
