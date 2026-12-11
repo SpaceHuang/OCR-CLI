@@ -56,12 +56,13 @@ pub const TABLE_ROUTING_PROMPT_VERSION: &str = "table-recognition-v1";
 pub const REGION_OCR_V1: &str = "User: OCR:\nAssistant:\n";
 
 /// The routing-pipeline behavior version entering the checkpoint
-/// compatibility record. v4 = v3 plus the degeneration fallback (see
-/// [`try_degeneration_fallback`]): a page that STILL finished
-/// degenerated/truncated after its ladder is re-decoded region-by-region
-/// (PP-DocLayoutV4 boxes + task tags) and the whole-page markdown is
-/// replaced by the XY-cut reading-order assembly.
-pub const TABLE_ROUTING_PIPELINE_VERSION: &str = "table-routing-v4";
+/// compatibility record. v5 = v4 plus the thin-output rescue (see
+/// [`is_suspiciously_thin`]): a page whose whole-page decode finished
+/// CLEAN but carries almost no text (early-EOS under-generation on
+/// sparse/illustrated pages — no repetition loop, no truncation, nothing
+/// the ladder or the v4 degeneration trigger can see) is re-decoded
+/// region-by-region and replaced only when the assembly carries MORE text.
+pub const TABLE_ROUTING_PIPELINE_VERSION: &str = "table-routing-v5";
 
 /// Formula-arm gate. NO-GO on full-set evidence (OmniDocBench v1.6, 1,651
 /// pages, official quick_match, 2026-12-11): white-outing display-formula
@@ -99,6 +100,36 @@ pub const DEGENERATION_FALLBACK_ENABLED: bool = true;
 /// the visually structured classes (`image`, `chart`, `seal`,
 /// `header_image`, `footer_image`, `formula_number`).
 pub const FALLBACK_TEXT_CLASS_IDS: &[usize] = &[0, 1, 2, 4, 7, 10, 18, 19, 22];
+
+/// A whole-page decode below this many non-whitespace characters is a
+/// suspected silent content drop: the model finished cleanly (EOS — no
+/// repetition loop, no truncation) but under-generated on a
+/// sparse/illustrated page, keeping only headings/fragments. Calibration
+/// on the v4 full set (1,651 pages, 2026-12-12): <250 fires 199 pages
+/// (12.1%), 185 of them demonstrably GT-recoverable (ovisocr3 text edit
+/// < 0.25 on the same page) with ~17 edit mass to win; the blank-page
+/// false positives are absorbed by the fallback's own detection pass
+/// (no text regions -> no-op) and the thin-mode acceptance guard.
+pub const THIN_OUTPUT_CHAR_THRESHOLD: usize = 250;
+
+/// `true` when the whole-page markdown carries fewer than
+/// [`THIN_OUTPUT_CHAR_THRESHOLD`] non-whitespace characters.
+#[must_use]
+pub fn is_suspiciously_thin(markdown: &str) -> bool {
+    markdown.chars().filter(|ch| !ch.is_whitespace()).count() < THIN_OUTPUT_CHAR_THRESHOLD
+}
+
+/// Why the fallback fired. `Degenerate` pages are garbage-by-construction
+/// (repetition loop / truncation survived the ladder) — the assembly
+/// replaces the markdown unconditionally. `ThinOutput` pages produced a
+/// clean but tiny decode — the assembly replaces it ONLY when it carries
+/// strictly more text (assembling less than the whole-page decode would
+/// trade real fragments away).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FallbackMode {
+    Degenerate,
+    ThinOutput,
+}
 
 /// The frozen sampling chain for routed-region degeneration retries (the
 /// ovisocr3 ladder's leading sampling rung).
@@ -620,23 +651,28 @@ where
     Ok(())
 }
 
-/// Degeneration fallback (pipeline v4): re-decodes a page whose whole-page
-/// decode STILL finished degenerated/truncated after its ladder —
-/// region-by-region through the task tags — and REPLACES the page markdown
-/// with the XY-cut reading-order assembly. Returns `true` when the markdown
-/// was replaced (the caller then skips the splice/titles path and the page
-/// commits as a clean success instead of partial).
+/// Degeneration/thin-output fallback (pipeline v5): re-decodes a page the
+/// whole-page decode failed on — region-by-region through the task tags —
+/// and REPLACES the page markdown with the XY-cut reading-order assembly.
+/// Returns `true` when the markdown was replaced (the caller then skips
+/// the splice/titles path and the page commits as a clean success instead
+/// of partial).
 ///
 /// Region sources: the routed classes reuse the PRE-DECODE plan (their
 /// crops are original-pixel — the page bitmap here is already white-outed);
 /// the plain-text classes are detected NOW on the white-outed bitmap and
 /// cropped from it (their pixels are untouched by the table white-out).
 ///
+/// In [`FallbackMode::ThinOutput`] the replacement is gated: the assembly
+/// must carry strictly more non-whitespace text than the whole-page decode
+/// it would replace, and a no-region page (genuinely blank) is a no-op.
+///
 /// # Errors
 ///
 /// Layout failures or session failures propagate (same degrade semantics
-/// as the routing gate — the caller keeps the degenerated whole-page
-/// output path when this returns `false` or errors).
+/// as the routing gate — the caller keeps the whole-page output path when
+/// this returns `false` or errors).
+#[allow(clippy::too_many_arguments)]
 pub fn try_degeneration_fallback<D, S>(
     page: u32,
     page_image: &RenderedPage,
@@ -645,6 +681,7 @@ pub fn try_degeneration_fallback<D, S>(
     source: &mut S,
     decoder: &mut D,
     warnings: &mut BTreeSet<String>,
+    mode: FallbackMode,
 ) -> std::io::Result<bool>
 where
     S: RegionSource + ?Sized,
@@ -730,21 +767,37 @@ where
     }
     let boxes: Vec<[u32; 4]> = blocks.iter().map(|(bbox, _)| *bbox).collect();
     let order = reading_order_xy_cut(&boxes);
-    let mut markdown = order
+    let assembled: String = order
         .iter()
         .map(|&index| blocks[index].1.trim())
         .collect::<Vec<&str>>()
-        .join("\n\n");
-    markdown.push('\n');
-    artifact.markdown = markdown;
+        .join("\n\n")
+        + "\n";
+    let original = std::mem::take(&mut artifact.markdown);
+    let original_nonws = original.chars().filter(|ch| !ch.is_whitespace()).count();
+    let assembled_nonws = assembled.chars().filter(|ch| !ch.is_whitespace()).count();
+    let thin_mode = mode == FallbackMode::ThinOutput;
+    if thin_mode && assembled_nonws <= original_nonws {
+        // The region assembly found nothing beyond the whole-page decode —
+        // keep the original output (the drop, if any, is content the
+        // detector cannot see either).
+        artifact.markdown = original;
+        return Ok(false);
+    }
+    artifact.markdown = assembled;
     artifact.degenerated = false;
     artifact.truncated = false;
-    warnings.insert(format!("degeneration_fallback:{}", blocks.len()));
+    let prefix = if thin_mode {
+        "thin_output_rescue"
+    } else {
+        "degeneration_fallback"
+    };
+    warnings.insert(format!("{prefix}:{}", blocks.len()));
     if skipped > 0 {
-        warnings.insert(format!("degeneration_fallback_skipped:{skipped}"));
+        warnings.insert(format!("{prefix}_skipped:{skipped}"));
     }
     if retried > 0 {
-        warnings.insert(format!("degeneration_fallback_retried:{retried}"));
+        warnings.insert(format!("{prefix}_retried:{retried}"));
     }
     Ok(true)
 }
@@ -1943,6 +1996,7 @@ mod tests {
             &mut source,
             &mut decoder,
             &mut warnings,
+            FallbackMode::Degenerate,
         )
         .expect("fallback succeeds");
         assert!(replaced);
@@ -1990,6 +2044,7 @@ mod tests {
             &mut source,
             &mut decoder,
             &mut warnings,
+            FallbackMode::Degenerate,
         )
         .expect("fallback succeeds");
         assert!(replaced);
@@ -2028,6 +2083,7 @@ mod tests {
             &mut source,
             &mut decoder,
             &mut warnings,
+            FallbackMode::Degenerate,
         )
         .expect("fallback succeeds");
         assert!(!replaced);
@@ -2077,10 +2133,99 @@ mod tests {
             &mut source,
             &mut decoder,
             &mut warnings,
+            FallbackMode::Degenerate,
         )
         .expect("fallback succeeds");
         assert!(replaced);
         assert_eq!(artifact.markdown, "only text\n");
         assert!(warnings.contains("degeneration_fallback:1"));
+    }
+
+    #[test]
+    fn thin_detection_counts_non_whitespace_chars() {
+        assert!(is_suspiciously_thin(""));
+        assert!(is_suspiciously_thin("## 标题\n\n98\n"));
+        assert!(is_suspiciously_thin(&"x".repeat(249)));
+        assert!(!is_suspiciously_thin(&"x".repeat(250)));
+        // Whitespace-only markdown is maximally thin (zero content chars).
+        assert!(is_suspiciously_thin(&" \n\t".repeat(500)));
+    }
+
+    #[test]
+    fn thin_mode_replaces_when_the_assembly_carries_more_text() {
+        let mut source = FakeSource {
+            boxes: vec![RegionBox {
+                class_id: 22, // text
+                bbox: [10, 60, 190, 550],
+            }],
+        };
+        let mut decoder = FallbackDecoder {
+            text: vec!["full body text recovered from the region crop".to_owned()],
+            titles: Vec::new(),
+            tables: Vec::new(),
+            retried_ordinal: None,
+        };
+        let mut artifact = artifact();
+        artifact.markdown = "## heading only\n".to_owned(); // thin, no flags
+        let mut warnings = BTreeSet::new();
+        let plan = PageRoutingPlan {
+            page_width: 400,
+            page_height: 600,
+            ..PageRoutingPlan::default()
+        };
+        let replaced = try_degeneration_fallback(
+            3,
+            &page(400, 600),
+            &plan,
+            &mut artifact,
+            &mut source,
+            &mut decoder,
+            &mut warnings,
+            FallbackMode::ThinOutput,
+        )
+        .expect("fallback succeeds");
+        assert!(replaced);
+        assert!(artifact.markdown.contains("full body text"));
+        assert!(warnings.contains("thin_output_rescue:1"), "{warnings:?}");
+        assert!(!artifact.degenerated && !artifact.truncated);
+    }
+
+    #[test]
+    fn thin_mode_keeps_the_page_when_the_assembly_is_not_bigger() {
+        let mut source = FakeSource {
+            boxes: vec![RegionBox {
+                class_id: 22, // text
+                bbox: [10, 60, 190, 550],
+            }],
+        };
+        let mut decoder = FallbackDecoder {
+            text: vec!["short".to_owned()], // fewer chars than the original
+            titles: Vec::new(),
+            tables: Vec::new(),
+            retried_ordinal: None,
+        };
+        let mut artifact = artifact();
+        artifact.markdown = "## heading only\n".to_owned();
+        let before = artifact.markdown.clone();
+        let mut warnings = BTreeSet::new();
+        let plan = PageRoutingPlan {
+            page_width: 400,
+            page_height: 600,
+            ..PageRoutingPlan::default()
+        };
+        let replaced = try_degeneration_fallback(
+            3,
+            &page(400, 600),
+            &plan,
+            &mut artifact,
+            &mut source,
+            &mut decoder,
+            &mut warnings,
+            FallbackMode::ThinOutput,
+        )
+        .expect("fallback succeeds");
+        assert!(!replaced);
+        assert_eq!(artifact.markdown, before);
+        assert!(warnings.is_empty());
     }
 }

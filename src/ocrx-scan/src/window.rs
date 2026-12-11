@@ -713,7 +713,7 @@ fn apply_post_decode_gates(
     warnings: &mut std::collections::BTreeSet<String>,
     table_plans: &mut std::collections::BTreeMap<u32, crate::ocr::table_routing::PageRoutingPlan>,
 ) -> std::io::Result<Option<ocrx_output::StructureRereadIdentity>> {
-    // Table-routing gate (paddleocr-vl route-B layout, v4): the pre-decode
+    // Table-routing gate (paddleocr-vl route-B layout, v5): the pre-decode
     // plan (made post-render) is consumed here — planned crops decode
     // under their task tags and assemble IN PLACE (tables spliced at their
     // reading positions, formulas replacing same-ordinal $$ blocks, titles
@@ -726,6 +726,13 @@ fn apply_post_decode_gates(
     // loops) is re-decoded region-by-region and its markdown REPLACED by
     // the XY-cut reading-order assembly; the splice/titles path is skipped
     // (the assembly already carries tables/titles at their positions).
+    //
+    // v5 thin-output rescue: a page that finished CLEANLY but carries
+    // almost no text (early-EOS under-generation on sparse/illustrated
+    // pages — invisible to every ladder/degeneration signal) fires the
+    // same fallback in ThinOutput mode: blank-page false positives die in
+    // the detection pass, and the replacement is gated on the assembly
+    // carrying strictly more text than the decode it replaces.
     if arms.table_routing.is_some()
         && let Some(plan) = table_plans.remove(&page)
     {
@@ -735,10 +742,19 @@ fn apply_post_decode_gates(
             page,
         };
         let mut replaced = false;
+        let thin =
+            crate::ocr::table_routing::is_suspiciously_thin(&artifact.markdown);
+        let mode = if !artifact.degenerated && !artifact.truncated && thin {
+            Some(crate::ocr::table_routing::FallbackMode::ThinOutput)
+        } else {
+            None
+        };
         if crate::ocr::table_routing::DEGENERATION_FALLBACK_ENABLED
-            && (artifact.degenerated || artifact.truncated)
+            && (artifact.degenerated || artifact.truncated || thin)
             && let Some(state) = arms.table_routing.as_mut()
         {
+            let mode =
+                mode.unwrap_or(crate::ocr::table_routing::FallbackMode::Degenerate);
             replaced = crate::ocr::table_routing::try_degeneration_fallback(
                 page,
                 image,
@@ -747,6 +763,7 @@ fn apply_post_decode_gates(
                 &mut **state,
                 &mut decoder,
                 warnings,
+                mode,
             )?;
         }
         if !replaced {
