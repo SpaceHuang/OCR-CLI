@@ -750,13 +750,17 @@ fn apply_post_decode_gates(
         }
         let thin =
             crate::ocr::table_routing::is_suspiciously_thin(&artifact.markdown);
+        // Experiment C measurement knob (env-gated, off by default, NOT a
+        // user feature): force the region fallback on EVERY routed page to
+        // measure region-wise decode vs whole-page decode on healthy pages.
+        let force_regions = std::env::var("OCRX_REGION_FORCE").as_deref() == Ok("1");
         let mode = if !artifact.degenerated && !artifact.truncated && thin {
             Some(crate::ocr::table_routing::FallbackMode::ThinOutput)
         } else {
             None
         };
         if crate::ocr::table_routing::DEGENERATION_FALLBACK_ENABLED
-            && (artifact.degenerated || artifact.truncated || thin)
+            && (force_regions || artifact.degenerated || artifact.truncated || thin)
             && let Some(state) = arms.table_routing.as_mut()
         {
             let mode =
