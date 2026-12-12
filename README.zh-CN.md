@@ -1,3 +1,7 @@
+<div align="center">
+  <img src="assets/poster/ocrx-poster-1280x640.png" alt="ocrx — Agent 原生、本地优先 OCR" width="830" />
+</div>
+
 # OCR-CLI（`ocrx`）
 
 [![CI](https://github.com/SpaceHuang/OCR-CLI/actions/workflows/ci.yml/badge.svg)](https://github.com/SpaceHuang/OCR-CLI/actions/workflows/ci.yml)
