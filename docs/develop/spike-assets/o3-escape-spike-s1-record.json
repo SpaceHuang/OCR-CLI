@@ -1,0 +1,52 @@
+{
+ "schema_version": 1,
+ "artifact": "o3-escape-spike-s1-record",
+ "date": "2026-12-05",
+ "plan": "docs/develop/o3-degeneration-escape-spike-plan-2026-12-03.md (v3, review PASS 2026-12-05)",
+ "manifest": "docs/develop/spike-assets/o3-escape-spike-manifest.json",
+
+ "s1_1_column_split_attribution": {
+  "method": "audit-exact re-render (pypdfium2, scale = audit rendered_width / pdf_pt_width) + faithful integer-semantics port of ladder.rs detect_column_bands; 5/6 rendered sizes byte-match the render-audit, jiaocai off by 1px height (rounding, immaterial)",
+  "results": [
+   {"page": "docstructbench Character Sheet", "audit_render": "1654x2339", "bands": 2, "detail": "runs=8, cuts=1"},
+   {"page": "jiaocaineedrop_en_1417", "audit_render": "1701x2386", "bands": 2, "detail": "runs=24, cuts=1"},
+   {"page": "newspaper Guardian_052", "audit_render": "2569x3228", "bands": 2, "detail": "runs=17, cuts=1"},
+   {"page": "newspaper BostonGlobe_025", "audit_render": "2138x3878", "bands": 2, "detail": "runs=21, cuts=1"},
+   {"page": "page-c99421f9 (招商银行财报)", "audit_render": "1654x2245", "bands": "SINGLE-FALLBACK", "detail": "runs=1<3, median ink 0.0000 at sampled rows — sparse stride_y geometry (h/w≈1.36 -> stride_y=450, ~5 samples/column) noted as detector robustness observation"},
+   {"page": "yanbaopptmerge_e3b4", "audit_render": "1653x2339", "bands": 2, "detail": "runs=26, cuts=1"}
+  ],
+  "verdict": "rung3 DID engage a genuine 2-band split on 5/6 pages and the split band decodes STILL degenerated (attempts=4 exhausted); 1/6 page took the single-band fallback = plain greedy re-decode, identical distribution to rung2/attempt-1. Key code fact: recognize_column_split builds its per-band step with sampling:None — the split rung never varies sampling (src/ocrx-scan/src/ocr/artifacts.rs:375-430).",
+  "consequence": "H1 CONFIRMED at code+artifact level: the entire o3 ladder's escape vocabulary that the A-class pages actually faced = exactly ONE sampling point (1200/64) + geometry changes (self-documented grid no-op; band splits that degenerated anyway). C1 sweep / C3a / C3b / C4 are genuinely untried on these pages."
+ },
+
+ "s1_2_c3a_path_check": {
+  "status": "verified",
+  "evidence": "review confirmed render_perturbed wired into the render owner (src/ocrx-scan/src/render/pdfium_owner.rs:848-865, :280-321, on-demand outside the prefetch window); DegenerationRetryStep.perturbed is None in every current rung — carrier ready, unused"
+ },
+
+ "s1_3_raw_profiles": {
+  "jiaocaineedrop_en_1417": "empty generation attractor — raw sidecar 0 bytes, termination=eos, warnings=[empty_ocr_output]; perturbation-proof across 4 attempts",
+  "newspaper_Guardian_052": "repetition attractor — duplicated byte-identical table pairs (645/645) survive into committed md; raw 10,120B vs md 10,019B",
+  "newspaper_BostonGlobe_025": "fragmentation attractor — 20 small tables in md, raw 26,503B",
+  "page_c99421f9": "section-drop attractor — text prefix commits, table section never emitted (md 1,103B, no <table>)",
+  "docstructbench_Character_Sheet": "fragment attractor — 1-3 cell mini-tables",
+  "yanbaopptmerge_e3b4": "mixed repetition/fragmentation, raw 7,217B"
+ },
+
+ "s1_4_arm_executability_preflight": {
+  "C1": "executable — RetrySampling harness drive has direct precedent (ovisocr3_spike.rs, scratch/backend-sampling-spike boundary-jsonl protocol); backend accepts retry_sampling (product rung-1 already ships it)",
+  "C3a": "executable — perturbed field wired into render owner (s1_2)",
+  "C3b": "executable — harness re-renders from source PDF via pypdfium2 at dpi 200/150 (this S1 already exercised the exact re-render path audit-exactly); product carrier = scan-level render DPI, product-able",
+  "C4": "executable — prompt suffix constructed per manifest prompt_construction_rule; prompt_sha256 recorded per point",
+  "C2": "excluded (backend boundary rejection, manifest excluded_arms)",
+  "C5": "excluded (already rung3; attribution delivered in s1_1)",
+  "not_run_expected": "none at plan time"
+ },
+
+ "s1_5_manifest_crosscheck": {
+  "status": "PASS",
+  "evidence": "reviewer validation 2026-12-05: JSON parse OK; 6 pages, 10 unique official keys, 14 unique configs; all keys present in official scoring detail; t4-on and o2 per-key TEDS match official data to 4 decimals"
+ },
+
+ "next": "S2-0: real three-chain sample (escape-scan.jsonl new-schema + raw + per-key TEDS) and baseline cost report (per-attempt wall-times of the current ladder on the 6 pages, same build/machine, warm-up discarded) — both required before S2-1 adjudication"
+}

@@ -1,0 +1,86 @@
+{
+ "schema_version": 3,
+ "artifact": "o3-escape-spike-s4cuda-record",
+ "date": "2026-12-09",
+ "purpose": "CUDA full-corpus measurement of the UNGATED rung swap — the evidence behind the backend-restricted enablement (BLOCK-4 fix option b)",
+ "config": "branch binary e574b4bb+gating-lineage, --device cuda, dpi300, sidecar off (matching o3-cuda-tr)",
+ "result": {
+  "overall": 90.7229,
+  "text": 0.9316,
+  "cdm": 0.9678,
+  "teds": 0.8223,
+  "baseline_o3_cuda_tr": {
+   "overall": 90.1025,
+   "text": 0.9319,
+   "cdm": 0.9678,
+   "teds": 0.8034
+  },
+  "delta": {
+   "overall": "+0.6204",
+   "text": "-0.0003",
+   "cdm": "0.0000",
+   "teds": "+0.0189 (+1.89pt)"
+  },
+  "corrected_baseline_o3_cuda_tr": {
+   "overall": 90.1025,
+   "text": 0.9319,
+   "cdm": 0.9678,
+   "teds": 0.8034
+  },
+  "corrected_delta": {
+   "overall": "+0.6204",
+   "text": "-0.0003",
+   "cdm": "0.0000",
+   "teds": "+0.0189 (+1.89pt)"
+  },
+  "v1_invalid_fields": {
+   "baseline": "90.8698 (wrong backend)",
+   "delta": "-0.1469",
+   "cdm_delta": "-0.0094",
+   "verdict": "net-negative"
+  }
+ },
+ "verdict": "CORRECTED: the ungated rung swap is net-POSITIVE on CUDA — Overall +0.6204 vs the same-backend baseline, TEDS +1.89pt with ZERO CDM giveback — the largest per-backend gain measured in this spike. The CUDA face nonetheless keeps the pre-spike ladder under plan review BLOCK-4 fix option b: the full CUDA enablement gate set (G0' stability double-run, G1 committed semantics, G2 ten-key ledger, G3 byte gate, G4 cost ratios — the five-gate checklist below governs) has NOT been executed on CUDA (the ungated run shows 7 corpus pages with md byte-diffs that need content-direction adjudication under the amended gate). Restriction now rests on gate incompleteness, not on any quality regression — the v1 net-negative ruling and its code-comment rationale were an artifact of the mis-baselined comparison.",
+ "disposition": "backend-restricted enablement shipped instead: CUDA keeps the pre-spike ladder (behavior identical to main on CUDA — verified separately, see blk4 cuda verification), vulkan/metal/cpu ship the ratio rung. CUDA enablement re-opens only after CUDA-side gates (plan §4) pass on a CUDA candidate.",
+ "gold30_cuda_byte_compare_ungated": "30/30 diffs=0 (normal pages byte-stable on CUDA even under the ungated rung)",
+ "corpus_213_cuda_ledger_ungated": {
+  "identical": 205,
+  "improved_flag": 1,
+  "regressed_flag": 0,
+  "md_diff_nondegenerated": 7,
+  "note": "the 7 md-diff boundary pages are the CUDA-side boundary-drift signature (the corrected comparison shows ZERO CDM giveback — the earlier CDM-giveback claim was the v1 mis-baselining artifact); per-page content-direction adjudication is on the enablement checklist — the configuration does not ship"
+ },
+ "canonical": true,
+ "supersedes": "v1 mis-baselined the comparison: it used the VULKAN baseline (o3-vulkan-tr 90.8698) against CUDA output. The correct same-backend baseline is o3-cuda-tr 90.1025 (main @ 51079499, cuda, no sidecar).",
+ "follow_up": {
+  "cuda_enablement_gate_set": {
+   "G0'_stability": "pending — replicate-2 quality-stability double-run on CUDA",
+   "G1_committed": "pending — degenerate_tail_crop committed-semantics classification on CUDA raws",
+   "G2_ten_key": "official full-corpus metrics on CUDA already in hand (this record: TEDS +1.89pt, CDM 0.00, zero giveback); assemble the ten-key per-key ledger from reports/o3-escape-s4cuda_*",
+   "G3_byte_gate": "DONE — gold30 30/30 and corpus 213/213 byte-identical vs o3-cuda-tr with the gated binary (blk4 ledger, cuda_face_verification_gated_binary)",
+   "G4_cost": "pending — paired wall ratios on CUDA (needs CUDA attempt walls from a candidate run)"
+  },
+  "flip": "if the pending gates pass, flip ladder_for_adapter_on_device's cuda branch to OVISOCR3_DEGENERATION_RETRY_LADDER (one-line change); expected value ~+0.62 Overall on the NVIDIA default face"
+ },
+ "incidents": [
+  "v1 mis-baselining (self-error): compared CUDA output against the VULKAN baseline 90.8698 instead of the CUDA baseline 90.1025 — the two baselines differ ~0.77 Overall from backend numerics; caught by re-review 2026-12-09 re-review-2"
+ ],
+ "errata": {
+  "v1_misbaseline": {
+   "invalid_baseline": {
+    "overall": 90.8698,
+    "text": 0.9344,
+    "cdm": 0.9772,
+    "teds": 0.8145,
+    "actual_identity": "o3-vulkan-tr (WRONG backend)"
+   },
+   "invalid_delta": {
+    "overall": "-0.1469",
+    "cdm": "-0.0094"
+   },
+   "invalid_corpus_note": "claimed a CDM giveback as the CUDA-side cost signature",
+   "cause": "compared CUDA output against the vulkan baseline; backend numerics differ ~0.77 Overall",
+   "caught_by": "re-review-3 2026-12-10"
+  }
+ }
+}

@@ -1091,8 +1091,13 @@ impl ScanApplication {
                 boundary_samples_out: std::env::var_os("OCRX_BOUNDARY_SAMPLES_OUT")
                     .filter(|value| !value.is_empty())
                     .map(std::path::PathBuf::from),
-                // Option-a mitigation: per-model degeneration ladder.
-                ladder: crate::ladder_for_adapter(&adapter),
+                // Option-a mitigation: per-model degeneration ladder,
+                // backend-restricted enablement (BLOCK-4 fix option b):
+                // the CUDA face keeps the pre-spike rung set.
+                ladder: crate::ladder_for_adapter_on_device(
+                    &adapter,
+                    executing.identity().backend.as_str(),
+                ),
                 // SP-T01 round-6: the effective base grid (resolved
                 // per-model default), recorded in boundary samples.
                 base_image_tokens: options.max_image_tokens,

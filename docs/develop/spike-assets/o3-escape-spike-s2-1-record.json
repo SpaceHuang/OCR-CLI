@@ -1,0 +1,107 @@
+{
+ "schema_version": 2,
+ "artifact": "o3-escape-spike-s2-1-record",
+ "canonical": true,
+ "supersedes": "v1 fields invalidated by review BLOCK-3 are replaced here; the v1 content plus the 2026-12-09 correction block remain in git history (commit 1cf1e185 lineage)",
+ "date": "2026-12-09",
+ "matrix": "14 frozen configs x 6 pages, C6 points from the CORRECTED run (s21-c6fix); 90 valid single-perturbation points + 12 corrected combo points",
+ "observation_gate": {
+  "strict_escape_definition": "eos + nonempty + has_table (raw pre-crop)",
+  "escaping_configs": [
+   "C3a:ratio_1_2",
+   "C3b:dpi200",
+   "C4:pv1_antiempty",
+   "C6:combo_c1c3a",
+   "C6:combo_c1c3b"
+  ],
+  "escaping_page_strict": [
+   "page-c99421f9"
+  ],
+  "broader_rescue_note": "scoring-side rescue extends beyond strict escapes (loop-tail content commits); scoring is definitive per the S2-0 caveats ledger",
+  "falsified": "C1 penalty sweep (0 escapes at every point on all 6 pages)"
+ },
+ "qualifier_gates_full": {
+  "C3a:ratio_1_2": {
+   "G0'": "PASS (delta 0.0000)",
+   "G1": "PASS 4/6 committed",
+   "G2": "PASS +0.4299 (regs 0)",
+   "G4": "PASS 1.44",
+   "G3": "PASS (gold30 30/30 byte-identical, S3 record)",
+   "outcome": "ADVANCED -> S4/S4d shipped"
+  },
+  "C3b:dpi200": {
+   "G2": "PASS +0.5087 (regs 0)",
+   "G4": "FAIL 1.89 as frozen",
+   "outcome": "held; quality-upside variant pending G4 re-base decision"
+  },
+  "C4:pv1_antiempty": {
+   "G2": "PASS +0.3129",
+   "G4": "FAIL 2.03 as frozen",
+   "outcome": "held"
+  },
+  "C6:combo_c1c3a": {
+   "G2": "PASS +0.7314 (regs 0)",
+   "G0'": "PASS 6/6 stable",
+   "G1": "PASS 6/6 committed",
+   "G4": "FAIL 1.62 as frozen",
+   "outcome": "OUT at G4; carrier also needs the one-override-per-rung schema constraint lifted"
+  },
+  "C6:combo_c1c3b": {
+   "G2": "PASS +0.7277 (regs 1)",
+   "G0'": "PASS 6/6 stable",
+   "G1": "PASS 6/6 committed",
+   "G4": "FAIL 1.81 as frozen",
+   "outcome": "OUT at G4"
+  }
+ },
+ "final_ranking": "all S3-passing candidates ranked per (escape pages desc, mean dTEDS desc, carrier simplicity asc): ratio_1_2 is the ONLY candidate passing every applicable frozen gate -> its S4/S4d selection is MAINTAINED under corrected data; combos fail G4 and the one-override-per-rung carrier constraint (state.rs)",
+ "g2_ten_key_ledgers": {
+  "C3a:ratio_1_2": "D:/t/o3esc/c6fix-g2-*.json superseded note: ratio_1_2 ledger in the v1 record and S3 record (+0.4299)",
+  "C6:combo_c1c3a": "D:/t/o3esc/c6fix-g2-combo_c1c3a.json",
+  "C6:combo_c1c3b": "D:/t/o3esc/c6fix-g2-combo_c1c3b.json"
+ },
+ "g4_cost_corrected": {
+  "method": "paired same-page ratio vs baseline attempt-1 walls (S2-0 report)",
+  "C6:combo_c1c3a": 1.62,
+  "C6:combo_c1c3b": 1.81,
+  "invalid_v1_values_retracted": {
+   "C6:combo_c1c3b": 0.97,
+   "C6:combo_c1c3a": 1.89,
+   "reason": "measured under the broken single-perturbation configs"
+  }
+ },
+ "errata_history": {
+  "trigger": "code review BLOCK-3: the two C6 combo arms applied only their sampling component (render_dpi/ratio matches did not route combo variants); the recorded C6 points were single-sampling de-facto configs, so '84 unique = complete frozen matrix' and 'C6 combos: no escapes' are RETRACTED",
+  "code_fix": "render_dpi_for/ratio_for/sampling_for selection helpers + application-layer regression test (combo_configs_apply_both_perturbations_at_the_application_layer); commit 1cf1e185",
+  "corrected_rerun": {
+   "sink": "D:/t/o3esc/runs/s21-c6fix (12 records = 2 corrected configs x 6 pages)",
+   "field_check": "dpi/perturbed_ratio/retry_sampling now reflect the declared combos",
+   "escapes": {
+    "C6:combo_c1c3a": 1,
+    "C6:combo_c1c3b": 1,
+    "pages": [
+     "page-c99421f9"
+    ]
+   },
+   "g2_scores": {
+    "C6:combo_c1c3a": [
+     0.914,
+     0.914
+    ],
+    "C6:combo_c1c3b": [
+     0.926,
+     0.923
+    ],
+    "note": "strongest single-page rescues measured; baselines 0.0"
+   }
+  },
+  "re_adjudication": "c99421f9 escapes now span FIVE configs (ratio_1_2, dpi200, antiempty, both combos); promotion ranking unchanged for S4 — ratio_1_2 (all applicable gates PASS, existing carrier) had already advanced and shipped through S4/S4d before this correction; C6 combos rank behind on carrier simplicity and carry no unique pages",
+  "canonical_points_note": "the frozen matrix is now 14 configs x 6 pages with C6 points from the corrected run; superseded C6 records from 2026-12-05 are void"
+ },
+ "v1_invalid_fields": [
+  "observation_gate.unique_escaping_points=3",
+  "qualifier list without combos",
+  "g4_cost C6 0.97/1.89 rows",
+  "frozen_gate_standings.C6_combos 'no escapes'"
+ ]
+}
