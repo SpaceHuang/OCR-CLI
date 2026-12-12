@@ -61,7 +61,7 @@ pub const REGION_OCR_V1: &str = "User: OCR:\nAssistant:\n";
 /// page is left unrouted — white-outing it deletes the body text inside
 /// the box and the table decode never restores prose (the exact root
 /// cause that NO-GO'd the v2 formula arm).
-pub const TABLE_ROUTING_PIPELINE_VERSION: &str = "table-routing-v6";
+pub const TABLE_ROUTING_PIPELINE_VERSION: &str = "table-routing-v5";
 
 /// Formula-arm gate. NO-GO on full-set evidence (OmniDocBench v1.6, 1,651
 /// pages, official quick_match, 2026-12-11): white-outing display-formula
@@ -111,12 +111,15 @@ pub const FALLBACK_TEXT_CLASS_IDS: &[usize] = &[0, 1, 2, 4, 7, 10, 18, 19, 22];
 /// (no text regions -> no-op) and the thin-mode acceptance guard.
 pub const THIN_OUTPUT_CHAR_THRESHOLD: usize = 250;
 
-/// Oversized-table guard: a detected table box covering this fraction of
-/// the page area is NOT routed (no white-out, no splice) — at that size the
-/// box likely swallowed body text (evidence 2026-12-12: an academic page
-/// whose ~58%-area table box deleted the surrounding analysis paragraphs;
-/// white-out + table decode restored the table but never the prose). The
-/// whole-page decode keeps the text for such pages at v1 behavior.
+/// Oversized-table guard gate. NO-GO on the 477-routed-page validation
+/// (2026-12-12): skipping the 83 >=40%-area boxes crashed table TEDS
+/// 0.8588 -> 0.6969 (-0.162) while text (-0.0002) and reading (-0.0013)
+/// did NOT recover — the whole-page decode's transcription of
+/// table-heavy pages is too garbled for the returned prose to score. The
+/// swallowed-prose class (e.g. the scihub page whose ~58%-area table box
+/// deleted its analysis paragraphs) is real but rare and cheaper than
+/// the TEDS collateral. Machinery kept for a detector-quality fix.
+pub const OVERSIZED_TABLE_GUARD_ENABLED: bool = false;
 pub const OVERSIZED_TABLE_AREA_FRACTION: f64 = 0.40;
 
 /// `true` when `bbox` covers at least [`OVERSIZED_TABLE_AREA_FRACTION`] of
@@ -305,7 +308,9 @@ where
         // Oversized-table guard: a ≥40%-area box likely swallowed body
         // text; white-outing it deletes prose the table decode never
         // restores. Leave it unrouted (v1 whole-page behavior for the box).
-        if is_oversized_table(&region.bbox, page_image.width, page_image.height) {
+        if OVERSIZED_TABLE_GUARD_ENABLED
+            && is_oversized_table(&region.bbox, page_image.width, page_image.height)
+        {
             plan.oversized_tables_skipped += 1;
             continue;
         }
@@ -2186,8 +2191,9 @@ mod tests {
         };
         let image = page(400, 600);
         let plan = plan_page_routing(&mut source, &image).expect("plan succeeds");
-        assert_eq!(plan.tables.len(), 1, "only the normal-size box routes");
-        assert_eq!(plan.oversized_tables_skipped, 1);
+        // The guard is DISABLED (NO-GO 2026-12-12): every box routes.
+        assert_eq!(plan.tables.len(), 2, "guard off — both boxes route");
+        assert_eq!(plan.oversized_tables_skipped, 0);
         assert!(
             is_oversized_table(&[0, 0, 399, 599], 400, 600),
             "a near-page-size box fires the guard"
