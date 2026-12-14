@@ -59,7 +59,7 @@
     },
     "D_fetch_name_1_reading_order": {
       "verdict": "DEAD-PREMISE",
-      "detail": "ONNX signature probe (onnxruntime on the pinned 70eac533 export): fetch_name_1 is a [1] scalar (300), not a per-box order tensor. fetch_name_2..5 are per-box masks/deformation channels. The pinned PP-DocLayoutV4 ONNX exposes NO reading-order output — the official reading order is their PaddleX post-processing algorithm, of which our XY-cut is already the same class of approximation. No unused lever exists; the probe also re-confirmed the quads-vs-bbox decode trap (rows are 4-point quads; naive x0y0x1y1 reads degenerate boxes).",
+      "detail": "ALL SIX outputs empirically characterized (probe_all_outputs.py + sorted-correlation test): fetch_0 = boxes (in use); fetch_1 = constant 300 capacity counter; fetch_2 = int64 internal index permutation — sorting boxes by it yields positionally random order (y: 1841,641,1951,638,514...), NOT reading order; fetch_3/4 = internal 300x300 float fields (mask/deformation channels); fetch_5 = 5 per-page scalars (internal regression echo). The pinned PP-DocLayoutV4 ONNX carries NO reading-order output anywhere — the official reading order is a PaddleX post-processing algorithm, of which XY-cut is the same class. No unused lever exists.",
       "probe": "spike/vl18-load/scripts/probe_fetch1.py"
     }
   },
@@ -70,6 +70,7 @@
     "v5_hybrid": "reports/paddleocr-vl-v5-hybrid-*",
     "v5_mathnorm_nogo": "reports/paddleocr-vl-v5-mathnorm-all_*",
     "v6_guard_nogo": "reports/paddleocr-vl-v6-hybrid-* + scans/paddleocr-vl-v6-routed/",
-    "gap_attribution": "spike/vl18-load/scripts/{gap_attribution,silent_drops,thin_threshold,drop_mechanism,diff_healthy}.py"
+    "gap_attribution": "spike/vl18-load/scripts/{gap_attribution,silent_drops,thin_threshold,drop_mechanism,diff_healthy}.py",
+    "output_probe": "spike/vl18-load/scripts/probe_all_outputs.py"
   }
 }
