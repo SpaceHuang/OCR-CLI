@@ -61,6 +61,12 @@
       "verdict": "DEAD-PREMISE",
       "detail": "ALL SIX outputs empirically characterized (probe_all_outputs.py + sorted-correlation test): fetch_0 = boxes (in use); fetch_1 = constant 300 capacity counter; fetch_2 = int64 internal index permutation — sorting boxes by it yields positionally random order (y: 1841,641,1951,638,514...), NOT reading order; fetch_3/4 = internal 300x300 float fields (mask/deformation channels); fetch_5 = 5 per-page scalars (internal regression echo). The pinned PP-DocLayoutV4 ONNX carries NO reading-order output anywhere — the official reading order is a PaddleX post-processing algorithm, of which XY-cut is the same class. No unused lever exists.",
       "probe": "spike/vl18-load/scripts/probe_fetch1.py"
+    },
+    "o3_rescue_port_proxy": {
+      "verdict": "GO — decisive",
+      "detail": "Zero-cost proxy: 71 o3 bad pages (62 partial + 9 extra silent drops) scanned with the paddle v5 rescue pipeline, hybrid-replaced into o3-full-cuda predictions, official all-split eval: Overall 94.80 (+3.03 over o3 91.77). text +0.0258, reading +0.0193, table TEDS +0.0560 (paddle table routing beats o3/M4.2 on newspaper pages), formula +0.0092 — every component up. The pages are rescuable and the machinery works on them; a full port = o3 RegionDecoder adapter (o3 whole-page prompt on region crops) replacing the paddle decoder in the same trigger framework.",
+      "expected_port_gain": "~+3 needs o3 crop-decode quality ~= paddle (unproven); conservative floor +1.0 (62 partial pages alone, paddle-slope scaling)",
+      "artifacts": "reports/o3-paddle-rescue-hybrid-*, scans/paddleocr-vl-o3-rescue-proxy/"
     }
   },
   "artifacts": {
