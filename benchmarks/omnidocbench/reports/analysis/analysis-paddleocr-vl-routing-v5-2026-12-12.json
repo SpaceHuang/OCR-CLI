@@ -56,6 +56,11 @@
       "detail": "100 stratified healthy pages, forced region-wise decode (OCRX_REGION_FORCE, unconditional XY-cut assembly), hybrid into v5-full: Overall 87.04 (-1.63). text +0.0034 (region crops recover a little), reading -0.0013 (XY-cut ~= whole-page implicit order on healthy pages), formula CDM 0.8294 (-0.067 COLLAPSE — region-crop inline-math decoding is far worse than whole-page inline rendering). The official pipeline advantage is trained-in (region-native model + reading-order head + dedicated components), not reachable by switching decode mode. v5 whole-page + failure-triggered region rescue is this integration ceiling.",
       "cost_note": "forced region decode costs only 4.8 s/page (132 min full-set equivalent) — cost is NOT the barrier; quality is.",
       "commit": "this archive"
+    },
+    "D_fetch_name_1_reading_order": {
+      "verdict": "DEAD-PREMISE",
+      "detail": "ONNX signature probe (onnxruntime on the pinned 70eac533 export): fetch_name_1 is a [1] scalar (300), not a per-box order tensor. fetch_name_2..5 are per-box masks/deformation channels. The pinned PP-DocLayoutV4 ONNX exposes NO reading-order output — the official reading order is their PaddleX post-processing algorithm, of which our XY-cut is already the same class of approximation. No unused lever exists; the probe also re-confirmed the quads-vs-bbox decode trap (rows are 4-point quads; naive x0y0x1y1 reads degenerate boxes).",
+      "probe": "spike/vl18-load/scripts/probe_fetch1.py"
     }
   },
   "artifacts": {
