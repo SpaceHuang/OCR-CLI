@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "analysis_id": "paddleocr-vl-routing-v5",
+  "date": "2026-12-12",
+  "question": "Where does the remaining gap to the same-harness ovisocr3 run (91.77) and to the official PaddleOCR-VL pipeline claims live, and which parts are pipeline-fixable?",
+  "verdict": "v5 (thin-output rescue) GO: Overall 88.67 official (+0.53 over v4's 88.14), en 90.34, zh 84.88, partial 0/1651, 117 min. Experiments A (math-notation normalization) and B (oversized-table guard) both NO-GO with archived evidence — the pipeline-side lever list is now empty; the residual gap is model-level (diffuse transcription quality, reading order, formula recognition).",
+  "method": "Page-level attribution against the local ovisocr3 full run (o3-full-cuda, same harness, 91.77): per-page text/reading edit diffs + per-sample formula CDM diffs, bucketed by dataset category. Surfaced a fifth failure shape invisible to every ladder/degeneration signal: early-EOS under-generation (whole-page decode finishes cleanly on sparse/illustrated pages with almost no text — handwriting notes reduced to the page number '98'). Trigger: <250 non-whitespace markdown chars fires the region fallback in ThinOutput mode (replacement gated on the assembly carrying strictly more text).",
+  "arms": {
+    "v4_full_baseline": {"overall": 88.14, "en": 90.70, "zh": 83.17, "text": 0.8894, "reading": 0.7989, "table_teds": 0.8588, "formula_cdm": 0.8959, "partial_docs": 0},
+    "v5_hybrid_gate": {"note": "199 thin pages replaced (105 actually replaced, 94 guard-kept)", "overall": 88.58, "en": 90.70, "zh": 84.01, "text": 0.9028, "reading": 0.8088},
+    "v5_full_final": {"overall": 88.67, "en": 90.34, "zh": 84.88, "partial_docs": 0, "elapsed_min": 117.0, "note": "slightly above the hybrid per split — the in-place rescue lands marginally differently than the standalone rescue scan; the rescue class is the whole delta"}
+  },
+  "gap_attribution_vs_ovisocr3_91_77": {
+    "reading_order": "net ~84 edit mass (0.051 page-avg) — largest single component; implicit ordering quality of the whole-page decode",
+    "diffuse_text": "531 losing pages, ~50 net edit mass (0.043) — successful-but-mediocre whole-page transcription",
+    "formula_cdm": "0.8959 vs 0.9629 (-0.067); 284 samples worse — recognition quality, NOT notation style (experiment A proved delimiters are not the issue)",
+    "silent_drops": "~200 pages, ~17 edit mass — fixed by v5",
+    "table": "0.8588 ahead of the 0.848 SLANeXt reference"
+  },
+  "experiments": {
+    "A_math_notation_normalization": {
+      "verdict": "NO-GO",
+      "detail": "\\(...\\)->$...$ + subscript bracing applied to the v5-hybrid predictions: Overall 88.56 (-0.02), CDM -0.0010 with the display-formula sample pool reshuffled 1538 -> 2352. The evaluator's notation tolerance is higher than assumed.",
+      "commit": "8642dbd9"
+    },
+    "B_oversized_table_guard": {
+      "verdict": "NO-GO",
+      "detail": "Skipping the 83/477 routed pages with >=40%-area table boxes (no white-out, no splice): table TEDS 0.8588 -> 0.6969 (-0.162), text -0.0002, reading -0.0013, Overall -5.40. The swallowed-prose class (a ~58%-area table box deleting its analysis paragraphs) is real but rare; the whole-page decode's prose inside table-heavy pages scores nothing. OVERSIZED_TABLE_GUARD_ENABLED=false, pipeline version reverts to table-routing-v5 (byte-identical).",
+      "commit": "66cf3fe8"
+    },
+    "C_forced_region_wise_sample": {
+      "verdict": "PENDING",
+      "detail": "OCRX_REGION_FORCE knob committed (6f7c0111): forced region fallback (Degenerate semantics) on ~100 stratified healthy pages, hybrid into v5-full, all-split eval. Measures region-wise vs whole-page decode on healthy pages directly — decides whether the official pipeline's decode mode is worth ~10x runtime."
+    }
+  },
+  "artifacts": {
+    "v5_scan": "scans/paddleocr-vl-v5-full/",
+    "v5_predictions": "predictions/paddleocr-vl-v5-full/",
+    "v5_reports": "reports/paddleocr-vl-v5-full-{all,en,zh}_quick_match_*",
+    "v5_hybrid": "reports/paddleocr-vl-v5-hybrid-*",
+    "v5_mathnorm_nogo": "reports/paddleocr-vl-v5-mathnorm-all_*",
+    "v6_guard_nogo": "reports/paddleocr-vl-v6-hybrid-* + scans/paddleocr-vl-v6-routed/",
+    "gap_attribution": "spike/vl18-load/scripts/{gap_attribution,silent_drops,thin_threshold,drop_mechanism,diff_healthy}.py"
+  }
+}

@@ -1,7 +1,13 @@
 # PaddleOCR-VL 集成交接文档（工作流② + 完整路径表格路由）
 
-日期：2026-12-10 ｜ 分支：`feat/paddleocr-vl`（31 commits，基于 origin/main `d3c1d2bf`，未推送）
-状态：**实现完成 + 正式数字入库（Overall 88.14，partial 0/1651）**；§5 四项收官（v3）+ 退化回退收官（v4，见下）。完成后不急于合并（用户明确要求补齐后再走 PR）。
+日期：2026-12-10 ｜ 分支：`feat/paddleocr-vl`（43 commits，基于 origin/main `d3c1d2bf`，未推送）
+状态：**实现完成 + 正式数字入库（Overall 88.67，partial 0/1651）**；§5 收官（v3）+ 退化回退（v4）+ 薄页救援（v5）收官；实验 A/B NO-GO 归档，实验 C（强制全区域抽样）待跑。完成后不急于合并（用户明确要求补齐后再走 PR）。
+
+> **2026-12-12 结局更新（第三轮，v5 + 实验 A/B）**：页级归因（vs 本地 ovisocr3 全量 91.77）确诊第五失败形态——**早停静默丢内容**（整页解码干净结束但只吐标题/页码，现有一切失败信号盲区，~200 页/12%）。v5：`<250 非空白字符` 触发区域回退 ThinOutput 模式（只增不减守卫，好页字节不变）。
+> **正式数字：Overall 88.67（+0.53）**，en 90.34，zh 84.88，text 0.9028，reading 0.8089，**partial 0/1651**，117 min。
+> 实验 A（数学记法规范化）NO-GO：净 -0.02，公式 CDM 差距确证为识别质量非记法风格。实验 B（超大表格框守卫 ≥40% 不路由）NO-GO：TEDS -0.162 换不来 text/reading，守卫默认关、机制留档。
+> 剩余差距（vs ovisocr3 同 harness ~3.1）：阅读序 ~0.051 + 弥散转写 + 公式 CDM -0.067——模型能力层。实验 C（OCRX_REGION_FORCE 强制全区域 vs 整页抽样对决）待跑，裁决"官方逐区域模式值不值 10 倍耗时"。
+> 证据链：`benchmarks/omnidocbench/reports/analysis/analysis-paddleocr-vl-routing-v5-2026-12-12.json`。
 
 > **2026-12-11 结局更新（第二轮，v4）**：82 个 v3 退化页（60 个报纸多栏页——整页转写栏序交错乱码+循环，ladder 0/100 救援）由**退化回退**收编：
 > 梯次穷尽后仍 degenerated/truncated 的页逐区域重解码（文本 `OCR:` 带重试 + 计划内表格/标题），XY-cut 阅读序（栏优先）重组整页 markdown；好页字节不变
