@@ -6,9 +6,32 @@
   "verdict": "v5 (thin-output rescue) GO: Overall 88.67 official (+0.53 over v4's 88.14), en 90.34, zh 84.88, partial 0/1651, 117 min. Experiments A (math-notation normalization) and B (oversized-table guard) both NO-GO with archived evidence — the pipeline-side lever list is now empty; the residual gap is model-level (diffuse transcription quality, reading order, formula recognition).",
   "method": "Page-level attribution against the local ovisocr3 full run (o3-full-cuda, same harness, 91.77): per-page text/reading edit diffs + per-sample formula CDM diffs, bucketed by dataset category. Surfaced a fifth failure shape invisible to every ladder/degeneration signal: early-EOS under-generation (whole-page decode finishes cleanly on sparse/illustrated pages with almost no text — handwriting notes reduced to the page number '98'). Trigger: <250 non-whitespace markdown chars fires the region fallback in ThinOutput mode (replacement gated on the assembly carrying strictly more text).",
   "arms": {
-    "v4_full_baseline": {"overall": 88.14, "en": 90.70, "zh": 83.17, "text": 0.8894, "reading": 0.7989, "table_teds": 0.8588, "formula_cdm": 0.8959, "partial_docs": 0},
-    "v5_hybrid_gate": {"note": "199 thin pages replaced (105 actually replaced, 94 guard-kept)", "overall": 88.58, "en": 90.70, "zh": 84.01, "text": 0.9028, "reading": 0.8088},
-    "v5_full_final": {"overall": 88.67, "en": 90.34, "zh": 84.88, "partial_docs": 0, "elapsed_min": 117.0, "note": "slightly above the hybrid per split — the in-place rescue lands marginally differently than the standalone rescue scan; the rescue class is the whole delta"}
+    "v4_full_baseline": {
+      "overall": 88.14,
+      "en": 90.7,
+      "zh": 83.17,
+      "text": 0.8894,
+      "reading": 0.7989,
+      "table_teds": 0.8588,
+      "formula_cdm": 0.8959,
+      "partial_docs": 0
+    },
+    "v5_hybrid_gate": {
+      "note": "199 thin pages replaced (105 actually replaced, 94 guard-kept)",
+      "overall": 88.58,
+      "en": 90.7,
+      "zh": 84.01,
+      "text": 0.9028,
+      "reading": 0.8088
+    },
+    "v5_full_final": {
+      "overall": 88.67,
+      "en": 90.34,
+      "zh": 84.88,
+      "partial_docs": 0,
+      "elapsed_min": 117.0,
+      "note": "slightly above the hybrid per split — the in-place rescue lands marginally differently than the standalone rescue scan; the rescue class is the whole delta"
+    }
   },
   "gap_attribution_vs_ovisocr3_91_77": {
     "reading_order": "net ~84 edit mass (0.051 page-avg) — largest single component; implicit ordering quality of the whole-page decode",
@@ -29,8 +52,10 @@
       "commit": "66cf3fe8"
     },
     "C_forced_region_wise_sample": {
-      "verdict": "PENDING",
-      "detail": "OCRX_REGION_FORCE knob committed (6f7c0111): forced region fallback (Degenerate semantics) on ~100 stratified healthy pages, hybrid into v5-full, all-split eval. Measures region-wise vs whole-page decode on healthy pages directly — decides whether the official pipeline's decode mode is worth ~10x runtime."
+      "verdict": "NO-GO",
+      "detail": "100 stratified healthy pages, forced region-wise decode (OCRX_REGION_FORCE, unconditional XY-cut assembly), hybrid into v5-full: Overall 87.04 (-1.63). text +0.0034 (region crops recover a little), reading -0.0013 (XY-cut ~= whole-page implicit order on healthy pages), formula CDM 0.8294 (-0.067 COLLAPSE — region-crop inline-math decoding is far worse than whole-page inline rendering). The official pipeline advantage is trained-in (region-native model + reading-order head + dedicated components), not reachable by switching decode mode. v5 whole-page + failure-triggered region rescue is this integration ceiling.",
+      "cost_note": "forced region decode costs only 4.8 s/page (132 min full-set equivalent) — cost is NOT the barrier; quality is.",
+      "commit": "this archive"
     }
   },
   "artifacts": {
