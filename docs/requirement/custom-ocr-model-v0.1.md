@@ -1,8 +1,8 @@
 # 用户自定义 OCR 模型需求 v0.1（兼容架构约束）
 
-状态：**复审通过**（v0.4 定稿：2026-11-29 第三轮复审 PASS、阻断 0——R2BLK-1 已解除（D-23 凭据闭环：资产 URL 与 provenance.url 拒绝 userinfo/查询/片段、effective URL 统一脱敏、B.0 凭据例外），D-18~D-22 回归无新矛盾；评审历程：首轮 BLOCK×7 → 重审 RBLK×5 → 二轮重审 R2BLK×1 → PASS；报告 `docs/review/custom-ocr-model-v0.1-requirement-review-2026-11-29.md`、`…-re-review.md`、`…-re-review-2.md`）  
-日期：2026-11-28（v0.2–v0.4 修订 2026-11-29；同日第三轮复审 PASS 定稿）  
-工作名称：自定义 OCR 模型注册（Custom OCR Model Registration）  
+状态：**复审通过**（v0.4 定稿：2026-11-29 第三轮复审 PASS、阻断 0——R2BLK-1 已解除（D-23 凭据闭环：资产 URL 与 provenance.url 拒绝 userinfo/查询/片段、effective URL 统一脱敏、B.0 凭据例外），D-18~D-22 回归无新矛盾；评审历程：首轮 BLOCK×7 → 重审 RBLK×5 → 二轮重审 R2BLK×1 → PASS；报告 `docs/review/custom-ocr-model-v0.1-requirement-review-2026-11-29.md`、`…-re-review.md`、`…-re-review-2.md`）
+日期：2026-11-28（v0.2–v0.4 修订 2026-11-29；同日第三轮复审 PASS 定稿）
+工作名称：自定义 OCR 模型注册（Custom OCR Model Registration）
 适用产品：`ocrx`（CLI 模型管理面与扫描执行面扩展；DSH 插件影响见 §13；layout/table sidecar 不在本期范围）
 
 ## 1. 背景与问题
