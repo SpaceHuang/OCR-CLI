@@ -76,6 +76,10 @@
     "table_crop_html_prompt": {
       "verdict": "NO-CHANGE — premise dead",
       "detail": "Focused HTML-table crop instruction (OVIS_TABLE_CROP_V1) + <table>-element extraction: byte-identical eval to the previous round (92.59, all components equal to 4dp). The o3 whole-page prompt already demanded tables-as-HTML and crops complied — output format was never the binding constraint. The 2.21-point gap to the paddle proxy is table STRUCTURE decode quality on dense newspaper tables: PaddleOCR-VL trains a dedicated Table Recognition head, o3 reading the same crops mis-recognizes cells/spans regardless of prompt. Recoverable only via a dedicated table structure engine (SLANet sidecar restore = immediate; SLANeXt ONNX->ort port = the Rust-native path). OVIS_TABLE_CROP_V1 + extraction kept: harmless and hardens table-body extraction."
+    },
+    "pp_doclayout_v2_recall_probe": {
+      "verdict": "NO-CHANGE — same blocker as V4",
+      "detail": "PP-DocLayoutV2-ONNX (alex-dinh community export, 214MB, same RT-DETR contract, 25 classes incl vertical_text/vision_footnote) probed on 10 newspaper bad pages: ZERO table detections on every page (V4 also 0/60). Newspaper borderless/thin-line tables are not recalled as table regions by the PaddleOCR 3.x layout family at all — the SLANet channel upstream blocker is detector-family-wide, not V4-specific. scihub control page: V2 finds the known table at [143,235,1381,1353] (matches V4). Probe: spike/table-structure-rust/assets/probe_v2.py + PP-DocLayoutV2.onnx."
     }
   },
   "artifacts": {
