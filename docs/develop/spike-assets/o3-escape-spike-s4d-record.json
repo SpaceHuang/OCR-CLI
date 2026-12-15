@@ -1,0 +1,35 @@
+{
+ "schema_version": 1,
+ "artifact": "o3-escape-spike-s4d-record",
+ "date": "2026-12-09",
+ "plan": "docs/develop/o3-degeneration-escape-spike-plan-2026-12-03.md (v3, decisions §7)",
+ "purpose": "Decision-4 pre-merge measurement: the SHIPPED default configuration (sidecar-on) with the swapped rung — the number users actually get",
+
+ "run": {
+  "binary": "feat/o3-degeneration-escape @ e574b4bb build (rung swap in)",
+  "config": "ovisocr3 quality, vulkan, dpi300, sidecar ON (slanet-plus, gpu, paddlepaddle-gpu 3.3.1, rules_generation 5) — the shipped default path",
+  "scan": "1651/1651 documents, zero degrade warnings, regions auto-generated (identity passed after installing paddlepaddle-gpu==3.3.1; first attempt was invalidated by D-63 fail-closed on ambient paddle 3.4.0 and is recorded as not-a-measurement)",
+  "eval": "official toolkit 1.6.0 docker, quick_match, reports/o3-escape-s4d_quick_match_*"
+ },
+
+ "result": {
+  "overall": 91.8524, "text": 0.9355, "cdm": 0.9772, "teds": 0.8429,
+  "baseline_t4on_default_config": {"overall": 91.72, "text": 0.9350, "cdm": 0.9772, "teds": 0.8396},
+  "delta": {"overall": "+0.1324", "text": "+0.0005", "cdm": "0.0000", "teds": "+0.0033"}
+ },
+
+ "coexistence_verdict": {
+  "slanet_rescues_intact": "TEDS 0.8429 >= 0.8396 — the P1 rescue population held under the swapped ladder; no interference",
+  "ratio_rescue_landed": "page-c99421f9 +0.835/+0.831 reproduced under sidecar-on (both mechanisms on the same corpus without clobbering each other)",
+  "boundary_page_giveback": "yanbaoppt 0.4594 -> 0.000 this run (-0.459) — the known run-to-run instability (in S2-1 the same page scored +0.387 under ratio_1_2); net A-class still +1.207 key-points"
+ },
+
+ "consistency_ledger": {
+  "no_sidecar_attribution": "s4: 91.0683 vs 90.8698 = +0.1985, zero giveback (isolates the ladder change)",
+  "default_config": "s4d: 91.8524 vs 91.72 = +0.1324 (ships-facing number)",
+  "sidecar_contribution_invariant": "s4d - s4 = +0.78 vs t4on - o3-vulkan-tr = +0.85 — same sidecar value within drift noise, both binaries",
+  "caveat": "91.72 was measured on the m43-era binary; s4d on the branch binary — both rooted at main 51079499 code with only the ladder differing; deltas carry GPU drift noise of the boundary pages (+/-0.1-0.2 observed run-to-run)"
+ },
+
+ "verdict": "MERGE-READY — the default config with the swapped rung measures ABOVE the shipped baseline (91.85 vs 91.72) with SLANet rescue intact and zero component giveback; combined with the no-sidecar attribution run (+0.1985, zero giveback) the rung swap is net-positive in both configurations"
+}

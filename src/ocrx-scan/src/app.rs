@@ -774,7 +774,8 @@ impl ScanApplication {
                     output,
                     *page,
                     &V6Checkpoint {
-                        rescued_by: None,                        page_number: *page,
+                        rescued_by: None,
+                        page_number: *page,
                         status: V6Status::PendingOcr,
                         compatibility: native_compatibility.clone(),
                         output_sha256: String::new(),
@@ -1225,12 +1226,11 @@ impl ScanApplication {
             // Region-rescue prompts: paddleocr-vl uses its frozen task
             // tags + cell-token conversion; ovisocr3 has no task tags —
             // every region rides the adapter's whole-page prompt.
-            let region_prompts =
-                if adapter.as_str() == "paddleocr-vl" {
-                    crate::ocr::table_routing::RegionPrompts::paddle()
-                } else {
-                    crate::ocr::table_routing::RegionPrompts::tagless(pack.prompt)
-                };
+            let region_prompts = if adapter.as_str() == "paddleocr-vl" {
+                crate::ocr::table_routing::RegionPrompts::paddle()
+            } else {
+                crate::ocr::table_routing::RegionPrompts::tagless(pack.prompt)
+            };
             let mut arms = crate::app::RereadArms {
                 provider: reread_provider.as_mut().map(|provider| {
                     &mut **provider as &mut dyn crate::region_provider::RegionProvider

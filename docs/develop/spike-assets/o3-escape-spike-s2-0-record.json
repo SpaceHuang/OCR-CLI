@@ -1,0 +1,50 @@
+{
+ "schema_version": 1,
+ "artifact": "o3-escape-spike-s2-0-record",
+ "date": "2026-12-05",
+ "plan": "docs/develop/o3-degeneration-escape-spike-plan-2026-12-03.md (v3, review PASS 2026-12-05)",
+ "manifest": "docs/develop/spike-assets/o3-escape-spike-manifest.json",
+ "s1_record": "docs/develop/spike-assets/o3-escape-spike-s1-record.json",
+ "branch": "feat/o3-degeneration-escape @ 51079499 (main base; +prompt_suffix carrier, +harness, uncommitted at record time)",
+
+ "deliverable_1_real_three_chain_sample": {
+  "sink": "D:/t/o3esc/runs/-r1/escape-scan-1796438948026-44308.jsonl",
+  "raw": "D:/t/o3esc/runs/-r1/raw/C1_p1150w64_jiaocaineedrop_jiaocai_needrop_en_1417_a1.txt",
+  "scoring": "D:/t/o3esc/runs/-r1/sample-scoring.json",
+  "config": "C1:p1150w64 (manifest-frozen) x jiaocaineedrop_en_1417, replicate 1",
+  "recomputation": "escape requires eos+nonempty+has_table -> observed termination=repetition_loop, raw_len=3223B (1755 chars) -> escape=false, degenerated=true; dTEDS per key = candidate(0.0000 x3, official TEDS class on class-ordinal pairs) - baseline(0.0000 x3, manifest) = +0.0000 x3; wall_ms=4908 in-record",
+  "verdict": "SAMPLE VALID — all three chains present and independently recomputable"
+ },
+
+ "deliverable_2_baseline_cost_report": {
+  "measured_round": "replicate 2 (warm-up replicate 1 discarded per protocol)",
+  "sink": "D:/t/o3esc/runs/2-/escape-scan-1796438658037-37248.jsonl",
+  "environment": {
+   "machine": "RTX 4090 D (Windows x64), Vulkan backend (llama_context Vulkan0 compute logs observed)",
+   "harness_binary_sha256_16": "9a37d8eb074b7cf0",
+   "build": "cargo test --release -p ocrx-runtime --test ovisocr3_escape_probe --features vulkan (CARGO_TARGET_DIR=C:\\t\\o3esc\\tgt)",
+   "batch_depth": 1,
+   "model": "ovisocr3 @ 7be644a312005c3a55e2c826aee985a5c93d06b2 (installed cache)"
+  },
+  "per_attempt_wall_ms": {
+   "n": 24, "median": 4469, "p90": 19475, "p99": 55872, "max": 55872,
+   "by_attempt_index": {
+    "1": {"median": 4664, "max": 19475},
+    "2": {"median": 5792, "max": 13699},
+    "3": {"median": 4015, "max": 18682},
+    "4": {"median": 10632, "max": 55872, "note": "rung3 split replay is the heavy rung (BostonGlobe 2-band decode 55.9s)"}
+   }
+  },
+  "escape_outcome": "0/24 attempts escape (all repetition_loop except jiaocai-a4 eos-empty and Guardian a1/a3 eos-empty) — the current ladder reproduces the t4-on forensics exactly on the harness path, including c99421f9's single-band fallback (bands=Some(1))",
+  "g4_gate_use": "candidate paired same-page same-attempt-index median ratio <= 1.5 vs these per-index medians; candidate p99 reported ungated"
+ },
+
+ "caveats_ledger": [
+  "escape classification corrected MID-RUN: round-1 records carry stale escape=true values (pre-eos requirement); recomputable from recorded termination/nonempty/has_table fields; round-2 and pilot records use the corrected classifier",
+  "runner out-dir naming quirks (baseline '1-','2-'; pilot '-r1') — cosmetic; each record carries run_id + full provenance",
+  "harness escape is computed on RAW output pre-crop; product commit path applies degenerate_tail_crop — S3 adjudication therefore treats scoring-side TEDS as definitive, harness escape as observation only",
+  "prompt_suffix additive field + harness + image dev-dep are spike-branch-only changes; zero behavior when prompt_suffix is None (normal paths untouched)"
+ ],
+
+ "next": "S2-1: run the remaining 13 frozen configs over the 6 pages (GPU, ~15 min), adjudicate the S2 observation gate, then G0 double-runs for any qualifying config"
+}

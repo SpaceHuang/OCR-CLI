@@ -1,0 +1,31 @@
+{
+ "schema_version": 1,
+ "artifact": "o3-escape-spike-jiaocai-probe-record",
+ "date": "2026-12-10",
+ "purpose": "Decision-3 follow-up probe: jiaocai-class boundary-page stabilization on the CUDA face (which received the ratio rung via the merged flip)",
+ "probe_manifest": "docs/develop/spike-assets/o3-escape-spike-probe-manifest.json (probe-local extension: adds ratio_2_3 / ratio_1_3)",
+ "design": "4 variants (ratio_1_2 shipped, dpi200 native re-render, ratio_2_3, ratio_1_3) x 3 replicates x 6 frozen pages, CUDA harness (cuda feature), 72 independent decodes",
+
+ "headline": "jiaocai-class rescue is DETERMINISTIC on CUDA — every variant, every replicate, full rescue",
+
+ "jiaocai_rescue_matrix": {
+  "metric": "3-key TEDS sum vs t4on baseline 0.000; rescue threshold >= +2.9",
+  "ratio_1_2": "3/3 replicates, +2.908 each",
+  "dpi200": "3/3 replicates, +2.908 each",
+  "ratio_2_3": "3/3 replicates, +2.908 each",
+  "ratio_1_3": "3/3 replicates, +2.908 each",
+  "total_rolls": "13/13 rescues (ratio_1_2 has 4 rolls incl. one from the aborted first r2 sink — identical result)",
+  "raw_insensitivity": "all variants produce near-identical raws (1752-1757B, 3 complete tables, TEDS 1.000/0.908/1.000) — the rescue is robust to the perturbation choice; the shipped ratio_1_2 is as good as any"
+ },
+
+ "committed_semantics_note": "strict escape flag stays false (finish=repetition_loop — the loop fires AFTER the complete content), but the crop-semantics committed output carries the full correct tables; per the S2-0 caveats ledger the scoring side is definitive — and the S4CUDA product scan already banked jiaocai +1.000x3",
+
+ "conclusions": [
+  "CUDA face: NO stabilization work needed — the flip already delivers deterministic jiaocai-class rescue; decision-3's stabilization goal is met by the shipped configuration",
+  "vulkan face: the single S4 miss (jiaocai rolled empty in the product run) remains a vulkan-context boundary phenomenon; a vulkan-side variant probe with this same harness (vulkan feature) is available if the team wants to chase it — low priority: the vulkan default config already banked +0.13 and the miss self-corrects on lucky rolls",
+  "the probe found NO variant that outperforms the shipped ratio_1_2 — no ladder change proposed"
+ ],
+
+ "runtime": {"backend": "cuda (RTX 4090D)", "binary": "main @ 7b3628c7 worktree build", "model": "ovisocr3 @ 7be644a3 quality", "total_wall": "~9 min for 72 decodes + 3 loads"},
+ "sinks": "D:/t/o3esc/runs/jiaocai-probe (3 escape-scan sinks + raw/)"
+}

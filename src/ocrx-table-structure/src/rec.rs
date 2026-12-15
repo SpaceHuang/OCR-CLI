@@ -6,9 +6,9 @@ use std::path::PathBuf;
 use super::StructureAssetsError;
 
 /// Input height the rec export was exported with.
-pub const REC_HEIGHT: u32 = 48;
+pub const REC_HEIGHT: usize = 48;
 /// Max input width (cells are narrow; 320 covers the RapidTable default).
-pub const REC_MAX_WIDTH: u32 = 320;
+pub const REC_MAX_WIDTH: usize = 320;
 /// CTC blank class index.
 pub const REC_BLANK: usize = 0;
 
@@ -30,8 +30,7 @@ impl RecModel {
     ///
     /// # Errors
     ///
-    /// Asset read failures; dict must hold exactly
-    /// [`crate::STRUCTURE_CLASSES`]… no — 6623 lines.
+    /// Asset read failures; dict must hold >= 6000 lines.
     pub fn load(assets: &RecAssets) -> Result<Self, StructureAssetsError> {
         let text = std::fs::read_to_string(&assets.keys)
             .map_err(|error| StructureAssetsError(format!("rec keys read: {error}")))?;
@@ -45,8 +44,8 @@ impl RecModel {
                 keys.len()
             )));
         }
-        let environment = super::environment()?;
-        let session = ort::session::Session::builder(&environment)
+        let session = super::environment()?;
+        let session = ort::session::Session::builder(&session)
             .map_err(|error| StructureAssetsError(format!("ort session builder: {error}")))?
             .with_optimization_level(ort::session::builder::GraphOptimizationLevel::All)
             .map_err(|error| StructureAssetsError(format!("ort optimization: {error}")))?
@@ -72,7 +71,7 @@ impl RecModel {
         height: u32,
         rgb8: &[u8],
     ) -> Result<String, StructureAssetsError> {
-        let (shape, planar) = preprocess(width, height, rgb8);
+        let (shape, planar, _rw) = preprocess(width, height, rgb8);
         let input = ort::value::Tensor::from_array((shape, planar.into_boxed_slice()))
             .map_err(|error| StructureAssetsError(format!("rec input tensor: {error}")))?;
         let outputs = self
@@ -82,7 +81,6 @@ impl RecModel {
         let (out_shape, logits) = outputs[self.output_name.as_str()]
             .try_extract_tensor::<f32>()
             .map_err(|error| StructureAssetsError(format!("rec tensor: {error}")))?;
-        // Output [batch, seq, classes]: seq = middle dim.
         let steps = out_shape.get(1).copied().unwrap_or(0).max(0) as usize;
         let classes = out_shape.get(2).copied().unwrap_or(0).max(0) as usize;
         let mut text = String::new();
@@ -118,34 +116,66 @@ impl RecModel {
     }
 }
 
-/// Cell crop → rec input `[1, 3, 48, W≤320]`: grayscale-ish mean/std
-/// (PP-OCR rec normalize: (x/255 − 0.5) / 0.5), height 48, width scaled
-/// by aspect and capped at 320 (right-pad with the mean gray).
-fn preprocess(width: u32, height: u32, rgb8: &[u8]) -> (Vec<i64>, Vec<f32>) {
-    let h = usize::try_from(REC_HEIGHT).expect("fits");
-    let ratio = h as f32 / height.max(1) as f32;
-    let w = usize::try_from(REC_MAX_WIDTH).expect("fits");
-    let rw = (((width as f32) * ratio) as usize).clamp(1, w);
-    let mut canvas = vec![0.5_f32; 3 * h * w];
+/// Cell crop → rec input `[1, 3, 48, rw]` with `rw = aspect-scaled width
+/// clamped to 320`. The tensor shape, data length and row stride all use
+/// the SAME `rw` — a mismatch here is an invalid tensor (BLOCK-4).
+/// Widths below the max are NOT padded to 320: the export has a dynamic
+/// width axis and narrow cells decode fine.
+fn preprocess(width: u32, height: u32, rgb8: &[u8]) -> (Vec<i64>, Vec<f32>, usize) {
+    let ratio = REC_HEIGHT as f32 / height.max(1) as f32;
+    let rw = (((width as f32) * ratio) as usize).clamp(1, REC_MAX_WIDTH);
+    let mut canvas = vec![0.5_f32; 3 * REC_HEIGHT * rw];
     let src_stride = usize::try_from(width).expect("fits") * 3;
-    for y in 0..h.min(rh_v(height, ratio)) {
-        let src_y = ((y as f32 / ratio) as u32).min(height.saturating_sub(1)) as usize;
+    let src_h = height as usize;
+    for y in 0..REC_HEIGHT {
+        let src_y = ((y as f32 / ratio) as usize).min(src_h.saturating_sub(1));
         for x in 0..rw {
-            let src_x = ((x as f32 / ratio) as u32).min(width.saturating_sub(1)) as usize;
+            let src_x = ((x as f32 / ratio) as usize).min(width as usize - 1);
             let base = src_y * src_stride + src_x * 3;
-            let dst = y * w + x;
+            let dst = y * rw + x;
             for ch in 0..3 {
-                canvas[ch * h * w + dst] =
+                canvas[ch * REC_HEIGHT * rw + dst] =
                     (f32::from(rgb8[base + ch]) / 255.0 - 0.5) / 0.5;
             }
         }
     }
     (
-        vec![1_i64, 3, i64::from(REC_HEIGHT), i64::try_from(rw).unwrap_or(w as i64)],
+        vec![
+            1_i64,
+            3,
+            i64::try_from(REC_HEIGHT).expect("fits"),
+            i64::try_from(rw).expect("fits"),
+        ],
         canvas,
+        rw,
     )
 }
 
-fn rh_v(height: u32, ratio: f32) -> usize {
-    ((height as f32 * ratio) as usize).clamp(1, usize::try_from(REC_HEIGHT).expect("fits"))
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// BLOCK-4 regression: a narrow cell (rw < 320) must produce a tensor
+    /// whose shape and data length agree — the old code allocated a
+    /// 320-stride canvas while claiming a `rw`-wide shape.
+    #[test]
+    fn narrow_cell_preprocess_shape_matches_data() {
+        // 40x20 cell → ratio 48/20 = 2.4 → rw = 96 (< 320).
+        let (w, h) = (40_u32, 20_u32);
+        let rgb8 = vec![128_u8; (w * h * 3) as usize];
+        let (shape, data, _rw) = preprocess(w, h, &rgb8);
+        assert_eq!(shape, vec![1, 3, 48, 96]);
+        assert_eq!(data.len(), 3 * 48 * 96);
+        // Normalized gray ≈ (128/255 − 0.5)/0.5 ≈ 0.0039.
+        assert!((data[0] - 0.0039).abs() < 0.01);
+    }
+
+    #[test]
+    fn wide_cell_clamps_to_max_width() {
+        let (w, h) = (960_u32, 48_u32);
+        let rgb8 = vec![200_u8; (w * h * 3) as usize];
+        let (shape, data, _rw) = preprocess(w, h, &rgb8);
+        assert_eq!(shape, vec![1, 3, 48, 320]);
+        assert_eq!(data.len(), 3 * 48 * 320);
+    }
 }

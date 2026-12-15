@@ -142,13 +142,12 @@ impl SlanetTableEngine {
         };
         let structure = ocrx_table_structure::StructureModel::load(&PathBuf::from(onnx))
             .map_err(|error| std::io::Error::other(error.to_string()))?;
-        let rec = ocrx_table_structure::rec::RecModel::load(
-            &ocrx_table_structure::rec::RecAssets {
+        let rec =
+            ocrx_table_structure::rec::RecModel::load(&ocrx_table_structure::rec::RecAssets {
                 onnx: PathBuf::from(rec_onnx),
                 keys: PathBuf::from(rec_keys),
-            },
-        )
-        .map_err(|error| std::io::Error::other(error.to_string()))?;
+            })
+            .map_err(|error| std::io::Error::other(error.to_string()))?;
         Ok(Some(Self { structure, rec }))
     }
 
@@ -633,7 +632,11 @@ pub trait RoutedRegionDecoder {
     /// # Errors
     ///
     /// Session/decode failures as I/O errors.
-    fn decode_text(&mut self, ordinal: usize, crop: &RenderedPage) -> std::io::Result<TaskDecodeOutput>;
+    fn decode_text(
+        &mut self,
+        ordinal: usize,
+        crop: &RenderedPage,
+    ) -> std::io::Result<TaskDecodeOutput>;
 
     /// The adapter's prompt/table decoding mode (drives table-body
     /// conversion at the call sites).
@@ -934,11 +937,10 @@ where
         if output.retried {
             retried += 1;
         }
-        let html = ocrx_paddleocrvl::html::cell_tokens_to_html(&output.raw);
-        if html.is_empty() {
+        let Some(html) = decoder.prompts().table_body(&output.raw) else {
             skipped += 1;
             continue;
-        }
+        };
         blocks.push((
             region.bbox,
             format_fragment_marker("ocrx:table-routing", page, ordinal, region.bbox, &html),
@@ -1032,11 +1034,10 @@ where
         if output.retried {
             batch.retried += 1;
         }
-        let html = ocrx_paddleocrvl::html::cell_tokens_to_html(&output.raw);
-        if html.is_empty() {
+        let Some(html) = decoder.prompts().table_body(&output.raw) else {
             batch.skipped += 1;
             continue;
-        }
+        };
         batch.routed += 1;
         batch.fragments.push((
             region.bbox,
@@ -1946,7 +1947,7 @@ mod tests {
                 session: &mut session,
                 max_output_tokens: 0,
                 page: 1,
-            prompts: RegionPrompts::paddle(),
+                prompts: RegionPrompts::paddle(),
                 slanet: None,
             };
             decoder.decode_table(0, &crop).expect("decode succeeds")
@@ -1967,7 +1968,7 @@ mod tests {
                 session: &mut session,
                 max_output_tokens: 0,
                 page: 2,
-            prompts: RegionPrompts::paddle(),
+                prompts: RegionPrompts::paddle(),
                 slanet: None,
             };
             decoder.decode_table(0, &crop).expect("decode succeeds")
@@ -1989,7 +1990,7 @@ mod tests {
                 session: &mut session,
                 max_output_tokens: 0,
                 page: 3,
-            prompts: RegionPrompts::paddle(),
+                prompts: RegionPrompts::paddle(),
                 slanet: None,
             };
             decoder.decode_table(0, &crop).expect("decode succeeds")
@@ -2009,7 +2010,7 @@ mod tests {
                 session: &mut session,
                 max_output_tokens: 0,
                 page: 9,
-            prompts: RegionPrompts::paddle(),
+                prompts: RegionPrompts::paddle(),
                 slanet: None,
             };
             decoder.decode_formula(4, &crop).expect("decode succeeds")
@@ -2041,7 +2042,7 @@ mod tests {
                 session: &mut session,
                 max_output_tokens: 0,
                 page: 5,
-            prompts: RegionPrompts::paddle(),
+                prompts: RegionPrompts::paddle(),
                 slanet: None,
             };
             decoder.decode_title(2, &crop).expect("decode succeeds")
@@ -2188,7 +2189,10 @@ mod tests {
             ],
         };
         let mut decoder = FallbackDecoder {
-            text: vec!["left column body".to_owned(), "right column body".to_owned()],
+            text: vec![
+                "left column body".to_owned(),
+                "right column body".to_owned(),
+            ],
             titles: vec!["Masthead".to_owned()],
             tables: vec!["<fcel>a<nl>".to_owned()],
             retried_ordinal: None,
@@ -2257,7 +2261,10 @@ mod tests {
         )
         .expect("fallback succeeds");
         assert!(replaced);
-        assert!(warnings.contains("degeneration_fallback_retried:1"), "{warnings:?}");
+        assert!(
+            warnings.contains("degeneration_fallback_retried:1"),
+            "{warnings:?}"
+        );
         assert_eq!(artifact.markdown, "rescued body\n");
     }
 
@@ -2373,7 +2380,10 @@ mod tests {
             is_oversized_table(&[0, 0, 399, 599], 400, 600),
             "a near-page-size box fires the guard"
         );
-        assert!(is_oversized_table(&[0, 0, 400, 240], 400, 600), "40% exactly fires");
+        assert!(
+            is_oversized_table(&[0, 0, 400, 240], 400, 600),
+            "40% exactly fires"
+        );
         assert!(!is_oversized_table(&[0, 0, 400, 239], 400, 600));
     }
 
@@ -2463,5 +2473,79 @@ mod tests {
         assert!(!replaced);
         assert_eq!(artifact.markdown, before);
         assert!(warnings.is_empty());
+    }
+
+    #[test]
+    fn tagless_html_table_is_spliced_not_skipped() {
+        let mut source = FakeSource {
+            boxes: vec![RegionBox {
+                class_id: ocrx_layout::TABLE_CLASS_ID,
+                bbox: [10, 100, 390, 300],
+            }],
+        };
+        let image = page(400, 600);
+        let plan = plan_page_routing(&mut source, &image).expect("plan succeeds");
+        struct TaglessHtmlDecoder {
+            table_html: String,
+        }
+        impl RoutedRegionDecoder for TaglessHtmlDecoder {
+            fn decode_table(
+                &mut self,
+                _ordinal: usize,
+                _crop: &RenderedPage,
+            ) -> std::io::Result<TaskDecodeOutput> {
+                Ok(TaskDecodeOutput {
+                    raw: self.table_html.clone(),
+                    retried: false,
+                })
+            }
+            fn decode_formula(
+                &mut self,
+                _ordinal: usize,
+                _crop: &RenderedPage,
+            ) -> std::io::Result<TaskDecodeOutput> {
+                Ok(TaskDecodeOutput {
+                    raw: String::new(),
+                    retried: false,
+                })
+            }
+            fn decode_title(
+                &mut self,
+                _ordinal: usize,
+                _crop: &RenderedPage,
+            ) -> std::io::Result<String> {
+                Ok(String::new())
+            }
+            fn decode_text(
+                &mut self,
+                _ordinal: usize,
+                _crop: &RenderedPage,
+            ) -> std::io::Result<TaskDecodeOutput> {
+                Ok(TaskDecodeOutput {
+                    raw: String::new(),
+                    retried: false,
+                })
+            }
+            fn prompts(&self) -> RegionPrompts {
+                RegionPrompts::tagless("unused-whole-page-prompt")
+            }
+        }
+        let mut decoder = TaglessHtmlDecoder {
+            table_html: "<table><tr><td>7.3%</td><td>2.1%</td></tr></table>".to_owned(),
+        };
+        let mut artifact = artifact();
+        let mut warnings = BTreeSet::new();
+        apply_routing_plan(4, &plan, &mut artifact, &mut decoder, &mut warnings)
+            .expect("routing succeeds");
+        assert!(
+            artifact.markdown.contains("<td>7.3%</td>"),
+            "{}",
+            artifact.markdown
+        );
+        assert!(
+            !warnings.iter().any(|w| w.contains("table_routed_skipped")),
+            "tag-less HTML must not land in skipped: {warnings:?}"
+        );
+        assert!(warnings.contains("table_routed:1"), "{warnings:?}");
     }
 }

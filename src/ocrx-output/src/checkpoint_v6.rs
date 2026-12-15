@@ -223,7 +223,7 @@ fn read_v6_content(content: &str) -> Result<V6Checkpoint, std::io::Error> {
         Ok(encoded) => Some(decode_field(encoded)?),
     };
     Ok(V6Checkpoint {
-    page_number: get("page")?
+        page_number: get("page")?
             .parse()
             .map_err(|_| std::io::Error::new(std::io::ErrorKind::InvalidData, "invalid page"))?,
         status,
@@ -453,7 +453,9 @@ pub fn commit_page_v6(
     write_v6(
         root.join(format!("page-{page_number:04}.checkpoint")),
         &V6Checkpoint {
-            rescued_by: None,
+            // Preserve the caller's rescue provenance (cross-model rescue
+            // merge); plain scans pass None through their checkpoint.
+            rescued_by: checkpoint.rescued_by.clone(),
             status: V6Status::Complete,
             output_sha256,
             ..checkpoint.clone()
@@ -620,8 +622,7 @@ mod tests {
     }
 
     fn checkpoint() -> V6Checkpoint {
-        &V6Checkpoint {
-            rescued_by: None,
+        V6Checkpoint {
             page_number: 7,
             status: V6Status::Complete,
             compatibility: compatibility(),
@@ -649,6 +650,26 @@ mod tests {
         let file = read_any(&path).unwrap();
         let _ = std::fs::remove_dir_all(root);
         file
+    }
+
+    #[test]
+    fn rescued_by_survives_write_read() {
+        let mut checkpoint = checkpoint();
+        checkpoint.rescued_by = Some("paddleocr-vl@region-rescue-v1".to_owned());
+        let CheckpointFile::V6(loaded) = write_and_read_tagged(&checkpoint, "rescued") else {
+            panic!("expected v6");
+        };
+        assert_eq!(
+            loaded.rescued_by.as_deref(),
+            Some("paddleocr-vl@region-rescue-v1")
+        );
+        // None round-trips as None (plain scans unchanged).
+        let mut plain = checkpoint;
+        plain.rescued_by = None;
+        let CheckpointFile::V6(loaded) = write_and_read_tagged(&plain, "rescued-none") else {
+            panic!("expected v6");
+        };
+        assert!(loaded.rescued_by.is_none());
     }
 
     #[test]
@@ -885,8 +906,7 @@ mod tests {
         std::fs::write(root.join("images/page-0001-figure-001.png"), b"png-bytes").unwrap();
         std::fs::write(root.join("page-0001.md"), markdown).unwrap();
         std::fs::write(root.join("page-0001.json"), page_json).unwrap();
-        &V6Checkpoint {
-            rescued_by: None,
+        V6Checkpoint {
             page_number: 1,
             status: V6Status::Complete,
             compatibility,

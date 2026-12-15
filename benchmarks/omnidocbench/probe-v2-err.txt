@@ -1,0 +1,10 @@
+C:\Users\WIN11\AppData\Local\Programs\Python\Python312\Lib\site-packages\fitz\__init__.py:17: FutureWarning: The `fitz` API is deprecated and will be removed in future. Use `import pymupdf` instead.
+  warnings.warn(
+Traceback (most recent call last):
+  File "D:\Develop\OCR-CLI\spike\table-structure-rust\assets\probe_v2.py", line 62, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "D:\Develop\OCR-CLI\spike\table-structure-rust\assets\probe_v2.py", line 56, in main
+    print(f'===== {tag} ({w}x{h})  detections={boxes.shape[0]}')
+                                               ^^^^^
+NameError: name 'boxes' is not defined. Did you mean: 'bytes'?

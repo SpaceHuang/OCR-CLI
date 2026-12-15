@@ -12,8 +12,8 @@ use std::path::{Path, PathBuf};
 use ocrx_models::recommend as model_recommend;
 
 mod compose;
-mod rescue;
 mod custom_commands;
+mod rescue;
 
 use ocrx_inference_api::{DeviceManager as _, ModelManager as _};
 
@@ -448,7 +448,7 @@ fn parse_scan_args(args: &[&str]) -> Result<ScanOptions, String> {
         model_explicit: false,
         table_reread: false,
         table_routing: TableRoutingSelector::Auto,
-    rescue_model: None,
+        rescue_model: None,
         structure_reread: StructureRereadMode::DefaultBestEffort,
         layout_model: None,
         layout_regions: None,
@@ -1064,29 +1064,68 @@ fn table_routing_setup(
     if !armed {
         return Ok(None);
     }
-    let manifest =
-        ocrx_models::layout::onnx_layout_manifest(ocrx_models::layout::ONNX_LAYOUT_MODEL_ID, None)
-            .map_err(|error| {
-                format!(
-                    "layout model {} is not resolvable: {error}",
-                    ocrx_models::layout::ONNX_LAYOUT_MODEL_ID
-                )
-            })?;
-    let path = manifest
-        .asset_cache_path(
-            cache_root,
-            &ocrx_inference_api::AssetRole::new("layout-onnx").expect("frozen role"),
-        )
-        .map_err(|error| format!("layout cache path: {error}"))?;
+    let manifest = match ocrx_models::layout::onnx_layout_manifest(
+        ocrx_models::layout::ONNX_LAYOUT_MODEL_ID,
+        None,
+    ) {
+        Ok(manifest) => manifest,
+        Err(error) => {
+            // paddleocr-vl: the layout arm is a hard dependency of its
+            // region-native pipeline. ovisocr3: it only feeds the
+            // rescue enhancement — degrade to off with a warning so
+            // the primary model's own error semantics stay intact
+            // (exit 3 for missing model assets still dominates).
+            if adapter == "ovisocr3" {
+                eprintln!(
+                    "warn: table-routing degraded to off for ovisocr3 (layout model not resolvable: {error})"
+                );
+                return Ok(None);
+            }
+            return Err(format!(
+                "layout model {} is not resolvable: {error}",
+                ocrx_models::layout::ONNX_LAYOUT_MODEL_ID
+            ));
+        }
+    };
+    let path = match manifest.asset_cache_path(
+        cache_root,
+        &ocrx_inference_api::AssetRole::new("layout-onnx").expect("frozen role"),
+    ) {
+        Ok(path) => path,
+        Err(error) => {
+            if adapter == "ovisocr3" {
+                eprintln!(
+                    "warn: table-routing degraded to off for ovisocr3 (layout cache path: {error})"
+                );
+                return Ok(None);
+            }
+            return Err(format!("layout cache path: {error}"));
+        }
+    };
     if options.offline && !path.exists() {
+        if adapter == "ovisocr3" {
+            eprintln!(
+                "warn: table-routing degraded to off for ovisocr3 (offline mode, layout asset missing: {})",
+                path.display()
+            );
+            return Ok(None);
+        }
         return Err(format!(
             "--table-routing is armed but the layout asset is missing and offline mode forbids download: {}",
             path.display()
         ));
     }
     let transport = ocrx_models::transport::CurlTransport;
-    ocrx_models::layout::ensure_layout_assets(cache_root, &manifest, &transport)
-        .map_err(|error| format!("layout asset acquisition failed: {error}"))?;
+    let acquired = ocrx_models::layout::ensure_layout_assets(cache_root, &manifest, &transport);
+    if let Err(error) = acquired {
+        if adapter == "ovisocr3" {
+            eprintln!(
+                "warn: table-routing degraded to off for ovisocr3 (layout asset acquisition failed: {error})"
+            );
+            return Ok(None);
+        }
+        return Err(format!("layout asset acquisition failed: {error}"));
+    }
     let mut canonical = String::new();
     for asset in &manifest.assets {
         canonical.push_str(&format!(
@@ -3200,6 +3239,48 @@ fn run_scan_via_application(options: ScanOptions) -> ! {
         let exit = document_exit_code(document, cancelled);
         doc_results.push((document.input.clone(), exit));
     }
+    // Cross-model rescue (design 2026-12-15): failed documents re-scanned
+    // by the rescue model and merged page-level back into the primary scan
+    // BEFORE any summary/report serialization, so scan-summary.json,
+    // result.json, the JSON stdout aggregate and the final exit code all
+    // reflect the post-rescue state (BLOCK-5 consistency).
+    let mut rescue_report: Option<crate::rescue::RescuePhaseReport> = None;
+    if let (Some(root), Some(rescue_model)) = (&output_root, options.rescue_model.as_deref()) {
+        let docs: Vec<(String, PathBuf)> = doc_results
+            .iter()
+            .map(|(input, _)| {
+                (
+                    input.to_string_lossy().into_owned(),
+                    Path::new(root).join(output_for(input)),
+                )
+            })
+            .collect();
+        match crate::rescue::run_rescue_phase(
+            Path::new(root),
+            rescue_model,
+            &options.model,
+            options.dpi,
+            options.offline,
+            &docs,
+        ) {
+            Ok(report) => {
+                if report.rescued > 0 {
+                    eprintln!(
+                        "rescue: attempted {}, rescued {}",
+                        report.attempted, report.rescued
+                    );
+                }
+                for (input, exit) in &mut doc_results {
+                    let dir = Path::new(root).join(output_for(input));
+                    if report.rescued_doc_dirs.iter().any(|d| d == &dir) {
+                        *exit = 0;
+                    }
+                }
+                rescue_report = Some(report);
+            }
+            Err(error) => eprintln!("warning: rescue phase failed: {error}"),
+        }
+    }
     // Multi-input: scan-summary.json + aggregate exit (X1.3/X1.4).
     if multi {
         let documents: Vec<ScanSummaryDocument> = doc_results
@@ -3233,44 +3314,68 @@ fn run_scan_via_application(options: ScanOptions) -> ! {
                 reporter.stdout.push_str(&summary);
                 reporter.stdout.push('\n');
             }
-        }
-    }
-    // Cross-model rescue (design 2026-12-15): failed documents re-scanned
-    // by the rescue model, merged page-level back into the primary scan.
-    eprintln!(
-        "rescue-phase debug: rescue_model={:?} output_root={:?}",
-        options.rescue_model, output_root
-    );
-    if let (Some(root), Some(rescue_model)) = (&output_root, options.rescue_model.as_deref()) {
-        let docs: Vec<(String, PathBuf)> = doc_results
-            .iter()
-            .map(|(input, _)| {
-                (input.to_string_lossy().into_owned(), Path::new(root).join(output_for(input)))
-            })
-            .collect();
-        match crate::rescue::run_rescue_phase(
-            Path::new(root),
-            rescue_model,
-            &options.model,
-            options.dpi,
-            options.offline,
-            &docs,
-        ) {
-            Ok(report) => {
-                if report.rescued > 0 {
-                    eprintln!(
-                        "rescue: attempted {}, rescued {}",
-                        report.attempted, report.rescued
-                    );
-                    for (input, exit) in &mut doc_results {
-                        let dir = Path::new(root).join(output_for(input));
-                        if report.rescued_doc_dirs.iter().any(|d| d == &dir) {
-                            *exit = 0;
-                        }
+            // BLOCK-5: per-doc result.json refresh for rescued documents —
+            // counters recomputed from the merged checkpoints.
+            if let Some(report) = &rescue_report {
+                for doc in &report.docs {
+                    if doc.merged_pages.is_empty() {
+                        continue;
+                    }
+                    let Ok(counters) = crate::rescue::recount_document(&doc.output_dir) else {
+                        continue;
+                    };
+                    let Some(document) = outcome.documents.iter().find(|d| d.input == doc.input)
+                    else {
+                        continue;
+                    };
+                    let status = if counters.failed == 0
+                        && counters.truncated == 0
+                        && counters.degenerated == 0
+                    {
+                        "success"
+                    } else {
+                        "partial"
+                    };
+                    let result_json = serialize_scan_result(&ScanResultFields {
+                        model_identity: document.identity.as_ref(),
+                        model_origin: if scan_is_custom { Some("custom") } else { None },
+                        status,
+                        input: &document.input,
+                        markdown_path: document.markdown_path.as_deref(),
+                        output_dir: &document.output_dir,
+                        profile: &options.profile,
+                        required_quality_tier: &options.quality_tier,
+                        document_type: &document.document_type,
+                        ocr_model_loaded: document.identity.is_some(),
+                        backend: document.backend.as_deref().unwrap_or("cpu"),
+                        total_pages: counters.total,
+                        completed_pages: counters.completed,
+                        failed_pages: counters.failed,
+                        truncated_pages: counters.truncated,
+                        degenerated_pages: counters.degenerated,
+                        think_blocks_stripped_total: document.summary.think_blocks_stripped,
+                        warnings: document.summary.warnings.clone(),
+                        diagnostics: document.summary.diagnostics.clone(),
+                        pdf_routing: document.pdf_routing.clone(),
+                        routing_counts: app_counts(&document.routing_counts),
+                        image_dir: &document.output_dir.join("images"),
+                        image_count: document.images_count,
+                        elapsed_ms: document.elapsed_ms,
+                        reread_json: reread_result_identity(
+                            reread.as_ref(),
+                            &document.summary.structure_reread_json,
+                            document.summary.tables_reread_total,
+                            document.summary.replaced_total,
+                        ),
+                    });
+                    if let Err(error) = ocrx_output::atomic_write(
+                        document.output_dir.join("result.json"),
+                        result_json.as_bytes(),
+                    ) {
+                        eprintln!("warning: result.json refresh failed: {error}");
                     }
                 }
             }
-            Err(error) => eprintln!("warning: rescue phase failed: {error}"),
         }
     }
     emit_reporter(&mut reporter);
@@ -4607,6 +4712,7 @@ mod tests {
                 output_dir: Some("out".to_owned()),
                 pages: Some(vec![1, 2, 3]),
                 model: "ovisocr3".to_owned(),
+                rescue_model: None,
                 profile: "auto".to_owned(),
                 pdf_mode: "auto".to_owned(),
                 quality_tier: "l2".to_owned(),
@@ -5156,7 +5262,8 @@ mod tests {
         ocrx_output::write_v6(
             root.join("page-0001.checkpoint"),
             &ocrx_output::V6Checkpoint {
-    rescued_by: None,                page_number: 1,
+                rescued_by: None,
+                page_number: 1,
                 status: ocrx_output::V6Status::Complete,
                 compatibility,
                 output_sha256: ocrx_output::artifact_sha256(&root.join("page-0001.md"), &root)
@@ -6709,6 +6816,7 @@ model=ok-ft
             column_split_retry: true,
             table_reread: false,
             table_routing: super::TableRoutingSelector::Auto,
+            rescue_model: None,
             structure_reread: StructureRereadMode::DefaultBestEffort,
             layout_model: None,
             layout_regions: None,
@@ -7431,6 +7539,7 @@ model=ok-ft
                 output_dir: None,
                 pages: None,
                 model: "ovisocr3".to_owned(),
+                rescue_model: None,
                 profile: "auto".to_owned(),
                 pdf_mode: "auto".to_owned(),
                 quality_tier: "l2".to_owned(),

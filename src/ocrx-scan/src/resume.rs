@@ -132,6 +132,14 @@ fn classify_v6_complete(
             reason: "degenerated page",
         };
     }
+    // Cross-model rescue provenance (design 2026-12-15 §3.3): a Complete
+    // rescued page was produced by the rescue model — the primary model's
+    // static/final identity WILL mismatch by construction. The page's own
+    // artifact integrity gate still applies (below); when it passes, the
+    // rescued output is reused verbatim (zero re-decode), honoring the
+    // merge contract instead of overwriting the rescue with a fresh
+    // primary-model attempt.
+    let rescued_page = checkpoint.rescued_by.is_some();
     // Route-scoped identity check first: native/empty use the frozen
     // five-field scope; OCR pages go through the two-phase protocol.
     if checkpoint.compatibility.route != ScanRoute::Ocr {
@@ -179,6 +187,22 @@ fn classify_v6_complete(
     if !artifacts_intact(checkpoint, root) {
         return PageDisposition::Reprocess {
             reason: "damaged OCR artifacts",
+        };
+    }
+    // Rescued pages skip both identity phases entirely: their checkpoint
+    // identity IS the rescue model's — a mismatch is expected and must not
+    // overwrite the rescue. Artifact integrity is checked after the
+    // pre-compare block below.
+    if rescued_page {
+        if !artifacts_intact(checkpoint, root) {
+            return PageDisposition::Reprocess {
+                reason: "damaged rescued artifacts",
+            };
+        }
+        return PageDisposition::Reuse {
+            think_blocks_stripped: checkpoint.think_blocks_stripped,
+            truncated: false,
+            warnings: checkpoint.warnings.clone(),
         };
     }
     // Phase 2: final comparison — authoritative, ONLY when this document
@@ -337,6 +361,7 @@ mod tests {
         let compatibility =
             ScanCompatibility::native_or_empty("hash", ScanRoute::NativeText, pdf_identity());
         V6Checkpoint {
+            rescued_by: None,
             page_number: 1,
             status: if complete {
                 V6Status::Complete

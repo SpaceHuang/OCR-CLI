@@ -40,6 +40,8 @@ ALLOWED_DEPS: dict[str, set[str]] = {
         "ocrx-runtime",
         "ocrx-ovisocr2",
         "ocrx-ovisocr3",
+        # PaddleOCR-VL protocol adapter registration (2026-12 integration).
+        "ocrx-paddleocrvl",
     },
     "ocrx-scan": {
         "ocrx-core",
@@ -49,6 +51,13 @@ ALLOWED_DEPS: dict[str, set[str]] = {
         "ocrx-pdf",
         # M4.2/D-64 layout-model constants (manifest-freeze data face).
         "ocrx-models",
+        # Route-B layout detector (PP-DocLayoutV4 ort) — table routing +
+        # region rescue (2026-12 integration).
+        "ocrx-layout",
+        # PaddleOCR-VL adapter (task-tag prompts + cell-token->HTML).
+        "ocrx-paddleocrvl",
+        # Rust-native SLANet-plus table structure channel (rescue).
+        "ocrx-table-structure",
     },
     "ocrx-eval": {
         "ocrx-core",
@@ -57,6 +66,20 @@ ALLOWED_DEPS: dict[str, set[str]] = {
         "ocrx-pdf",
         "ocrx-output",
         "ocrx-scan",
+    },
+    "ocrx-layout": {
+        "ocrx-core",
+        "ocrx-primitives",
+        "ocrx-inference-api",
+    },
+    "ocrx-paddleocrvl": {
+        "ocrx-primitives",
+        "ocrx-inference-api",
+    },
+    "ocrx-table-structure": {
+        "ocrx-primitives",
+        "ocrx-inference-api",
+        "ocrx-layout",
     },
     # Upstream security hardening (main 8b8bef4) installs skill files with
     # the shared contained-dir/atomic-write primitives.
@@ -70,6 +93,7 @@ ALLOWED_DEPS: dict[str, set[str]] = {
         "ocrx-scan",
         "ocrx-output",
         "ocrx-skill",
+        "ocrx-pdf",
         # The composition root drives ModelManagerImpl directly (plan 8.13);
         # custom-model faces extend that data face.
         "ocrx-models",

@@ -736,13 +736,11 @@ fn apply_post_decode_gates(
     if arms.table_routing.is_some()
         && let Some(plan) = table_plans.remove(&page)
     {
-        let mut slanet =
-            crate::ocr::table_routing::SlanetTableEngine::load_from_env().unwrap_or_else(
-                |error| {
-                    warnings.insert(format!("slanet_table_engine_load_failed: {error}"));
-                    None
-                },
-            );
+        let mut slanet = crate::ocr::table_routing::SlanetTableEngine::load_from_env()
+            .unwrap_or_else(|error| {
+                warnings.insert(format!("slanet_table_engine_load_failed: {error}"));
+                None
+            });
         let mut decoder = crate::ocr::table_routing::SessionRegionDecoder {
             session,
             max_output_tokens,
@@ -757,8 +755,7 @@ fn apply_post_decode_gates(
                 plan.oversized_tables_skipped
             ));
         }
-        let thin =
-            crate::ocr::table_routing::is_suspiciously_thin(&artifact.markdown);
+        let thin = crate::ocr::table_routing::is_suspiciously_thin(&artifact.markdown);
         // Experiment C measurement knob (env-gated, off by default, NOT a
         // user feature): force the region fallback on EVERY routed page to
         // measure region-wise decode vs whole-page decode on healthy pages.
@@ -772,8 +769,7 @@ fn apply_post_decode_gates(
             && (force_regions || artifact.degenerated || artifact.truncated || thin)
             && let Some(state) = arms.table_routing.as_mut()
         {
-            let mode =
-                mode.unwrap_or(crate::ocr::table_routing::FallbackMode::Degenerate);
+            let mode = mode.unwrap_or(crate::ocr::table_routing::FallbackMode::Degenerate);
             replaced = crate::ocr::table_routing::try_degeneration_fallback(
                 page,
                 image,
@@ -1361,7 +1357,8 @@ pub fn write_pending_ocr(
     write_v6(
         root.join(format!("page-{page:04}.checkpoint")),
         &V6Checkpoint {
-            rescued_by: None,            page_number: page,
+            rescued_by: None,
+            page_number: page,
             status: V6Status::PendingOcr,
             compatibility: compatibility.clone(),
             output_sha256: String::new(),

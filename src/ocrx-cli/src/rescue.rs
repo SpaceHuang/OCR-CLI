@@ -43,6 +43,17 @@ pub struct RescuePhaseReport {
     pub rescued: u32,
     /// Output dirs of documents that were successfully merged.
     pub rescued_doc_dirs: Vec<PathBuf>,
+    /// Per-document outcome for report refresh.
+    pub docs: Vec<DocRescueReport>,
+}
+
+/// One document's rescue outcome.
+#[derive(Debug)]
+pub struct DocRescueReport {
+    pub input: String,
+    pub output_dir: PathBuf,
+    pub merged_pages: Vec<u32>,
+    pub still_failed_pages: Vec<u32>,
 }
 
 pub fn run_rescue_phase(
@@ -58,6 +69,7 @@ pub fn run_rescue_phase(
             attempted: 0,
             rescued: 0,
             rescued_doc_dirs: Vec::new(),
+            docs: Vec::new(),
         });
     }
     let mut plans: Vec<DocumentRescue> = Vec::new();
@@ -78,6 +90,7 @@ pub fn run_rescue_phase(
             attempted: 0,
             rescued: 0,
             rescued_doc_dirs: Vec::new(),
+            docs: Vec::new(),
         });
     }
 
@@ -85,6 +98,7 @@ pub fn run_rescue_phase(
     let mut attempted = 0_u32;
     let mut rescued = 0_u32;
     let mut rescued_doc_dirs = Vec::new();
+    let mut doc_reports: Vec<DocRescueReport> = Vec::new();
     for plan in &mut plans {
         attempted += plan.failed_pages.len() as u32;
         let doc_name = plan
@@ -126,11 +140,28 @@ pub fn run_rescue_phase(
         if !status.success() {
             continue;
         }
-        if merge_rescued_pages(&plan.output_dir, &rescue_dir, rescue_model)? {
-            plan.rescued = true;
-            rescued += plan.failed_pages.len() as u32;
+        let merged_pages = merge_rescued_pages(
+            &plan.output_dir,
+            &rescue_dir,
+            rescue_model,
+            &plan.failed_pages,
+        )?;
+        rescued += merged_pages.len() as u32;
+        let still_failed_pages: Vec<u32> = plan
+            .failed_pages
+            .iter()
+            .filter(|page| !merged_pages.contains(page))
+            .copied()
+            .collect();
+        if still_failed_pages.is_empty() {
             rescued_doc_dirs.push(plan.output_dir.clone());
         }
+        doc_reports.push(DocRescueReport {
+            input: plan.input.clone(),
+            output_dir: plan.output_dir.clone(),
+            merged_pages,
+            still_failed_pages,
+        });
     }
 
     // Refresh scan-summary statuses for rescued documents.
@@ -157,10 +188,7 @@ pub fn run_rescue_phase(
                 summary["rescue_pages_attempted"] = Value::from(attempted);
                 summary["rescue_pages_rescued"] = Value::from(rescued);
                 summary["rescue_model"] = Value::String(rescue_model.to_owned());
-                ocrx_output::atomic_write(
-                    summary_path,
-                    serde_json::to_vec(&summary)?.as_slice(),
-                )?;
+                ocrx_output::atomic_write(summary_path, serde_json::to_vec(&summary)?.as_slice())?;
             }
         }
     }
@@ -168,11 +196,61 @@ pub fn run_rescue_phase(
         attempted,
         rescued,
         rescued_doc_dirs,
+        docs: doc_reports,
     })
 }
 
 /// Failed page numbers of one primary document: checkpoints whose
 /// `truncated` or `degenerated` flags are set.
+/// Recomputes page counters from the primary doc dir's checkpoints — used
+/// to refresh result.json after a rescue merge.
+pub fn recount_document(doc_dir: &Path) -> std::io::Result<DocumentCounters> {
+    let mut counters = DocumentCounters::default();
+    let entries = std::fs::read_dir(doc_dir)?;
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let Some(page) = name
+            .strip_prefix("page-")
+            .and_then(|rest| rest.split('-').next())
+            .and_then(|digits| digits.parse::<u32>().ok())
+        else {
+            continue;
+        };
+        let _ = page;
+        if !name.ends_with(".checkpoint") {
+            continue;
+        }
+        counters.total += 1;
+        let Ok(ocrx_output::checkpoint_v6::CheckpointFile::V6(checkpoint)) =
+            ocrx_output::checkpoint_v6::read_any(entry.path())
+        else {
+            continue;
+        };
+        if checkpoint.status == ocrx_output::checkpoint_v6::V6Status::Complete {
+            counters.completed += 1;
+        } else {
+            counters.failed += 1;
+        }
+        if checkpoint.truncated {
+            counters.truncated += 1;
+        }
+        if checkpoint.degenerated {
+            counters.degenerated += 1;
+        }
+    }
+    Ok(counters)
+}
+
+/// Per-document page counters recomputed from checkpoints.
+#[derive(Debug, Default, Clone)]
+pub struct DocumentCounters {
+    pub total: u32,
+    pub completed: u32,
+    pub failed: u32,
+    pub truncated: u32,
+    pub degenerated: u32,
+}
+
 fn failed_pages(primary_doc_dir: &Path) -> Vec<u32> {
     let mut pages = Vec::new();
     let entries = match std::fs::read_dir(primary_doc_dir) {
@@ -204,14 +282,16 @@ fn failed_pages(primary_doc_dir: &Path) -> Vec<u32> {
     pages
 }
 
-/// Merges rescued pages back into the primary document dir. Returns
-/// whether at least one page was merged.
+/// Merges rescued pages back into the primary document dir. Returns the
+/// page numbers actually merged — only pages whose rescue checkpoint is
+/// `Complete`, un-flagged, and whose markdown is non-empty.
 fn merge_rescued_pages(
     primary_doc_dir: &Path,
     rescue_doc_dir: &Path,
     rescue_model: &str,
-) -> std::io::Result<bool> {
-    let mut merged = false;
+    requested_pages: &[u32],
+) -> std::io::Result<Vec<u32>> {
+    let mut merged_pages: Vec<u32> = Vec::new();
     let entries = std::fs::read_dir(rescue_doc_dir)?;
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
@@ -222,6 +302,9 @@ fn merge_rescued_pages(
         else {
             continue;
         };
+        if !requested_pages.contains(&page) || merged_pages.contains(&page) {
+            continue;
+        }
         let stem = format!("page-{page:04}");
         let rescue_md = rescue_doc_dir.join(format!("{stem}.md"));
         if !rescue_md.exists() {
@@ -236,16 +319,20 @@ fn merge_rescued_pages(
         let page_json = std::fs::read_to_string(rescue_doc_dir.join(format!("{stem}.json")))
             .unwrap_or_default();
         // Start from the RESCUE checkpoint (this page's real identity under
-        // the rescue model) and stamp the rescue provenance.
+        // the rescue model). Only genuinely complete, un-flagged rescues
+        // merge — partial/flagged rescue output keeps the primary result.
         let mut checkpoint = match ocrx_output::checkpoint_v6::read_any(
             rescue_doc_dir.join(format!("{stem}.checkpoint")),
         ) {
             Ok(ocrx_output::checkpoint_v6::CheckpointFile::V6(checkpoint)) => checkpoint,
             _ => continue,
         };
-        checkpoint.status = ocrx_output::checkpoint_v6::V6Status::Complete;
-        checkpoint.truncated = false;
-        checkpoint.degenerated = false;
+        if checkpoint.status != ocrx_output::checkpoint_v6::V6Status::Complete
+            || checkpoint.truncated
+            || checkpoint.degenerated
+        {
+            continue;
+        }
         checkpoint.rescued_by = Some(rescued_by_identity(rescue_model));
         ocrx_output::checkpoint_v6::commit_page_v6(
             primary_doc_dir,
@@ -255,12 +342,12 @@ fn merge_rescued_pages(
             &page_json,
             &checkpoint,
         )?;
-        merged = true;
+        merged_pages.push(page);
     }
-    if merged {
+    if !merged_pages.is_empty() {
         rebuild_document_markdown(primary_doc_dir)?;
     }
-    Ok(merged)
+    Ok(merged_pages)
 }
 
 /// Re-merges `document.md` from the page files (complete pages drop the

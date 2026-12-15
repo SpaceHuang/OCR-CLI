@@ -54,9 +54,10 @@ mod tests {
         let Ok(dims) = std::env::var("OCRX_TABLE_STRUCTURE_DIMS") else {
             return;
         };
-        let Some((width, height)) = dims.split_once('x').map(|(w, h)| {
-            (w.parse::<u32>().expect("w"), h.parse::<u32>().expect("h"))
-        }) else {
+        let Some((width, height)) = dims
+            .split_once('x')
+            .map(|(w, h)| (w.parse::<u32>().expect("w"), h.parse::<u32>().expect("h")))
+        else {
             return;
         };
         let rgb8 = std::fs::read(&image_path).expect("raw rgb read");
@@ -238,11 +239,11 @@ impl StructureDecode {
                 ys[point] = pair[1];
             }
             let x0 = (xs.iter().cloned().fold(f32::MAX, f32::min).max(0.0)) as u32;
-            let x1 = (xs.iter().cloned().fold(f32::MIN, f32::max) as u32)
-                .min(width.saturating_sub(1));
+            let x1 =
+                (xs.iter().cloned().fold(f32::MIN, f32::max) as u32).min(width.saturating_sub(1));
             let y0 = (ys.iter().cloned().fold(f32::MAX, f32::min).max(0.0)) as u32;
-            let y1 = (ys.iter().cloned().fold(f32::MIN, f32::max) as u32)
-                .min(height.saturating_sub(1));
+            let y1 =
+                (ys.iter().cloned().fold(f32::MIN, f32::max) as u32).min(height.saturating_sub(1));
             let text = if x1 > x0 + 1 && y1 > y0 + 1 {
                 let cw = x1 - x0 + 1;
                 let ch = y1 - y0 + 1;
@@ -255,7 +256,8 @@ impl StructureDecode {
                         crop[dst..dst + copy].copy_from_slice(&rgb8[src..src + copy]);
                     }
                 }
-                rec.recognize(cw, ch, &crop).unwrap_or_default()
+                rec.recognize(cw, ch, &crop)
+                    .map_err(|e| std::io::Error::other(e.to_string()))?
             } else {
                 String::new()
             };
@@ -339,12 +341,11 @@ impl StructureModel {
         let (logits_shape, logits) = outputs["save_infer_model/scale_1.tmp_0"]
             .try_extract_tensor::<f32>()
             .map_err(|error| assets_error("structure tensor", error))?;
-        let seq_len = logits_shape
-            .iter()
-            .find(|d| **d > 1)
+        let seq_len = logits_shape.iter().find(|d| **d > 1).copied().unwrap_or(0) as usize;
+        let row_stride = logits_shape
+            .last()
             .copied()
-            .unwrap_or(0) as usize;
-        let row_stride = logits_shape.last().copied().unwrap_or(STRUCTURE_CLASSES as i64) as usize;
+            .unwrap_or(STRUCTURE_CLASSES as i64) as usize;
         let bbox_stride = bbox_shape.last().copied().unwrap_or(8) as usize;
 
         let mut tokens = Vec::new();
@@ -385,7 +386,7 @@ impl StructureModel {
                     open_fragments: vec![tokens.len()],
                     close_fragments: Vec::new(),
                     quad_crop,
-                    });
+                });
             } else if token == ">" {
                 if let Some(cell) = cells.last_mut() {
                     cell.close_fragments.push(tokens.len());
@@ -393,7 +394,11 @@ impl StructureModel {
             }
             tokens.push(token);
         }
-        Ok(StructureDecode { tokens, cells, cell_texts: Vec::new() })
+        Ok(StructureDecode {
+            tokens,
+            cells,
+            cell_texts: Vec::new(),
+        })
     }
 }
 
@@ -422,7 +427,12 @@ fn preprocess(width: u32, height: u32, rgb8: &[u8]) -> (Vec<i64>, Vec<f32>) {
         }
     }
     (
-        vec![1_i64, 3, i64::from(STRUCTURE_HEIGHT), i64::from(STRUCTURE_WIDTH)],
+        vec![
+            1_i64,
+            3,
+            i64::from(STRUCTURE_HEIGHT),
+            i64::from(STRUCTURE_WIDTH),
+        ],
         canvas,
     )
 }
