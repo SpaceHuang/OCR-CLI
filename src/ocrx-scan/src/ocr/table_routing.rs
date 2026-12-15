@@ -26,6 +26,7 @@
 //! extra VLM calls, byte-identical markdown (the v1 off-path contract).
 
 use std::collections::BTreeSet;
+use std::path::PathBuf;
 
 use crate::ocr::prompt::DEFAULT_MAX_OUTPUT_TOKENS;
 use crate::reread::crop_region;
@@ -111,6 +112,66 @@ impl RegionPrompts {
             }
             Some(text.to_owned())
         }
+    }
+}
+
+/// The Rust-native SLANet-plus table channel for tag-less adapters: one
+/// structure session + one rec session, loaded per document when
+/// `OCRX_TABLE_STRUCTURE_MODEL` is set.
+pub struct SlanetTableEngine {
+    structure: ocrx_table_structure::StructureModel,
+    rec: ocrx_table_structure::rec::RecModel,
+}
+
+impl SlanetTableEngine {
+    /// Loads both sessions from the env-pinned asset paths. No-op for
+    /// adapters with task tags.
+    ///
+    /// # Errors
+    ///
+    /// Asset path failures propagate from the crate loaders.
+    pub fn load_from_env() -> std::io::Result<Option<Self>> {
+        let Ok(onnx) = std::env::var("OCRX_TABLE_STRUCTURE_MODEL") else {
+            return Ok(None);
+        };
+        let Ok(rec_onnx) = std::env::var("OCRX_TABLE_REC_MODEL") else {
+            return Ok(None);
+        };
+        let Ok(rec_keys) = std::env::var("OCRX_TABLE_REC_KEYS") else {
+            return Ok(None);
+        };
+        let structure = ocrx_table_structure::StructureModel::load(&PathBuf::from(onnx))
+            .map_err(|error| std::io::Error::other(error.to_string()))?;
+        let rec = ocrx_table_structure::rec::RecModel::load(
+            &ocrx_table_structure::rec::RecAssets {
+                onnx: PathBuf::from(rec_onnx),
+                keys: PathBuf::from(rec_keys),
+            },
+        )
+        .map_err(|error| std::io::Error::other(error.to_string()))?;
+        Ok(Some(Self { structure, rec }))
+    }
+
+    /// Decodes one table crop into assembled HTML.
+    ///
+    /// # Errors
+    ///
+    /// Inference failures propagate as I/O errors.
+    pub fn decode_table_crop(
+        &mut self,
+        width: u32,
+        height: u32,
+        rgb8: &[u8],
+    ) -> std::io::Result<String> {
+        let decode = self
+            .structure
+            .recognize(width, height, rgb8)
+            .map_err(|error| std::io::Error::other(error.to_string()))?;
+        let mut decode = decode;
+        decode
+            .fill_cells(width, height, rgb8, &mut self.rec)
+            .map_err(|error| std::io::Error::other(error.to_string()))?;
+        Ok(decode.assemble_html())
     }
 }
 
@@ -586,6 +647,9 @@ pub struct SessionRegionDecoder<'s> {
     pub max_output_tokens: u32,
     pub page: u32,
     pub prompts: RegionPrompts,
+    /// Tag-less adapters with the Rust-native table channel: table crops
+    /// decode through SLANet-plus + rec instead of the text prompt.
+    pub slanet: Option<&'s mut SlanetTableEngine>,
 }
 
 impl SessionRegionDecoder<'_> {
@@ -664,6 +728,13 @@ impl RoutedRegionDecoder for SessionRegionDecoder<'_> {
         crop: &RenderedPage,
     ) -> std::io::Result<TaskDecodeOutput> {
         let image_id = self.image_id("table", ordinal);
+        if let Some(engine) = self.slanet.as_mut() {
+            let html = engine.decode_table_crop(crop.width, crop.height, &crop.rgb8)?;
+            return Ok(TaskDecodeOutput {
+                raw: html,
+                retried: false,
+            });
+        }
         let first = self.submit_decoded(self.prompts.table, image_id.clone(), crop, None)?;
         let first_raw = first.raw_text.trim().to_owned();
         let degenerate = first.finish_reason == FinishReason::RepetitionLoop
@@ -1876,6 +1947,7 @@ mod tests {
                 max_output_tokens: 0,
                 page: 1,
             prompts: RegionPrompts::paddle(),
+                slanet: None,
             };
             decoder.decode_table(0, &crop).expect("decode succeeds")
         };
@@ -1896,6 +1968,7 @@ mod tests {
                 max_output_tokens: 0,
                 page: 2,
             prompts: RegionPrompts::paddle(),
+                slanet: None,
             };
             decoder.decode_table(0, &crop).expect("decode succeeds")
         };
@@ -1917,6 +1990,7 @@ mod tests {
                 max_output_tokens: 0,
                 page: 3,
             prompts: RegionPrompts::paddle(),
+                slanet: None,
             };
             decoder.decode_table(0, &crop).expect("decode succeeds")
         };
@@ -1936,6 +2010,7 @@ mod tests {
                 max_output_tokens: 0,
                 page: 9,
             prompts: RegionPrompts::paddle(),
+                slanet: None,
             };
             decoder.decode_formula(4, &crop).expect("decode succeeds")
         };
@@ -1967,6 +2042,7 @@ mod tests {
                 max_output_tokens: 0,
                 page: 5,
             prompts: RegionPrompts::paddle(),
+                slanet: None,
             };
             decoder.decode_title(2, &crop).expect("decode succeeds")
         };

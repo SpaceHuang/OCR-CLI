@@ -18,21 +18,11 @@
 //! PP-OCRv4 rec ONNX + `ppocr_keys_v1.txt`.
 
 use std::path::PathBuf;
-use std::sync::OnceLock;
-
-/// ort rc.15 allows one environment per process — share it across the
-/// structure and rec sessions (ocrx-layout's OnceLock pattern).
-static ENVIRONMENT: OnceLock<ort::environment::Environment> = OnceLock::new();
-
+/// ort rc.15 allows one environment per process — reuse ocrx-layout's
+/// shared environment (the layout detector initializes it first).
 fn environment() -> Result<ort::environment::Environment, StructureAssetsError> {
-    if let Some(env) = ENVIRONMENT.get() {
-        return Ok(env.clone());
-    }
-    let env = ort::environment::init()
-        .build()
-        .map_err(|error| assets_error("ort environment", error))?;
-    let _ = ENVIRONMENT.set(env.clone());
-    Ok(env)
+    ocrx_layout::detector::environment()
+        .map_err(|error| assets_error("shared ort environment", error))
 }
 
 pub mod rec;

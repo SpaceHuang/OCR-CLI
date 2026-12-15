@@ -736,11 +736,19 @@ fn apply_post_decode_gates(
     if arms.table_routing.is_some()
         && let Some(plan) = table_plans.remove(&page)
     {
+        let mut slanet =
+            crate::ocr::table_routing::SlanetTableEngine::load_from_env().unwrap_or_else(
+                |error| {
+                    warnings.insert(format!("slanet_table_engine_load_failed: {error}"));
+                    None
+                },
+            );
         let mut decoder = crate::ocr::table_routing::SessionRegionDecoder {
             session,
             max_output_tokens,
             page,
             prompts: arms.region_prompts,
+            slanet: slanet.as_mut(),
         };
         let mut replaced = false;
         if plan.oversized_tables_skipped > 0 {

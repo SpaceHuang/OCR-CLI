@@ -13,7 +13,7 @@ use crate::{LABELS, LayoutError, TARGET_SIZE};
 /// contract); created on first detector load and reused afterwards.
 static ENVIRONMENT: OnceLock<ort::environment::Environment> = OnceLock::new();
 
-fn environment() -> Result<ort::environment::Environment, LayoutError> {
+pub fn environment() -> Result<ort::environment::Environment, LayoutError> {
     if let Some(env) = ENVIRONMENT.get() {
         return Ok(env.clone());
     }
