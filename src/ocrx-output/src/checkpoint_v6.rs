@@ -49,6 +49,9 @@ pub struct V6Checkpoint {
     pub warnings: Vec<String>,
     pub think_blocks_stripped: u32,
     pub audit: Option<RenderAudit>,
+    /// Cross-model rescue provenance (design 2026-12-15): the rescue model
+    /// identity when this page's output was merged back;  otherwise.
+    pub rescued_by: Option<String>,
 }
 
 /// What a checkpoint on disk turns out to be (T047 safe-read contract).
@@ -117,7 +120,7 @@ pub fn write_v6(path: impl AsRef<Path>, checkpoint: &V6Checkpoint) -> std::io::R
         .attempts
         .clamp(1, 1 + DEGENERATION_RETRY_LADDER.len() as u32);
     let content = format!(
-        "ocrx-checkpoint-v6\npage={}\nstatus={}\ncompatibility={}\noutput={}\ntruncated={}\ndegenerated={}\nattempts={}\nraw={}\nwarnings={}\nthink_blocks_stripped={}\naudit={}\n",
+        "ocrx-checkpoint-v6\npage={}\nstatus={}\ncompatibility={}\noutput={}\ntruncated={}\ndegenerated={}\nattempts={}\nraw={}\nwarnings={}\nthink_blocks_stripped={}\naudit={}\nrescued={}\n",
         checkpoint.page_number,
         checkpoint.status.as_str(),
         encode_field(&compatibility),
@@ -132,6 +135,10 @@ pub fn write_v6(path: impl AsRef<Path>, checkpoint: &V6Checkpoint) -> std::io::R
             || "none".to_owned(),
             |audit| encode_field(&audit.as_checkpoint_fragment())
         ),
+        checkpoint
+            .rescued_by
+            .as_deref()
+            .map_or_else(|| "none".to_owned(), encode_field),
     );
     crate::atomic_write(path, content.as_bytes())
 }
@@ -209,8 +216,14 @@ fn read_v6_content(content: &str) -> Result<V6Checkpoint, std::io::Error> {
         "none" => None,
         encoded => Some(parse_audit_fragment(&decode_field(encoded)?)?),
     };
+    // Optional line: legacy v6 checkpoints predate the cross-model rescue
+    // provenance and simply lack it.
+    let rescued_by = match get("rescued") {
+        Ok("none") | Err(_) => None,
+        Ok(encoded) => Some(decode_field(encoded)?),
+    };
     Ok(V6Checkpoint {
-        page_number: get("page")?
+    page_number: get("page")?
             .parse()
             .map_err(|_| std::io::Error::new(std::io::ErrorKind::InvalidData, "invalid page"))?,
         status,
@@ -218,6 +231,7 @@ fn read_v6_content(content: &str) -> Result<V6Checkpoint, std::io::Error> {
         output_sha256: decode_field(get("output")?)?,
         truncated: parse_bool("truncated")?,
         degenerated: parse_bool("degenerated")?,
+        rescued_by,
         // Wide read compat (Q1.4b): values like 5 (a legacy wider ladder)
         // load fine; only the WRITE range is clamped to 1..=4.
         attempts: get("attempts")?.parse().map_err(|_| {
@@ -358,6 +372,8 @@ fn read_v5_content(content: &str) -> V5Disposition {
                 .ok()
                 .and_then(|fragment| parse_audit_fragment(&fragment).ok()),
         },
+        // v5-era files predate rescue provenance.
+        rescued_by: None,
     };
     if complete {
         V5Disposition::Complete(checkpoint)
@@ -437,6 +453,7 @@ pub fn commit_page_v6(
     write_v6(
         root.join(format!("page-{page_number:04}.checkpoint")),
         &V6Checkpoint {
+            rescued_by: None,
             status: V6Status::Complete,
             output_sha256,
             ..checkpoint.clone()
@@ -476,6 +493,7 @@ pub fn commit_native_page_v6(
     write_v6(
         root.join(format!("page-{page_number:04}.checkpoint")),
         &V6Checkpoint {
+            rescued_by: None,
             status: V6Status::Complete,
             output_sha256,
             ..checkpoint.clone()
@@ -504,6 +522,7 @@ pub fn commit_pending_ocr_v6(
             .as_ref()
             .join(format!("page-{page_number:04}.checkpoint")),
         &V6Checkpoint {
+            rescued_by: None,
             status: V6Status::PendingOcr,
             ..checkpoint.clone()
         },
@@ -601,7 +620,8 @@ mod tests {
     }
 
     fn checkpoint() -> V6Checkpoint {
-        V6Checkpoint {
+        &V6Checkpoint {
+            rescued_by: None,
             page_number: 7,
             status: V6Status::Complete,
             compatibility: compatibility(),
@@ -613,6 +633,7 @@ mod tests {
             warnings: vec!["truncated".to_owned(), "think_removed".to_owned()],
             think_blocks_stripped: 5,
             audit: None,
+            rescued_by: None,
         }
     }
 
@@ -864,7 +885,8 @@ mod tests {
         std::fs::write(root.join("images/page-0001-figure-001.png"), b"png-bytes").unwrap();
         std::fs::write(root.join("page-0001.md"), markdown).unwrap();
         std::fs::write(root.join("page-0001.json"), page_json).unwrap();
-        V6Checkpoint {
+        &V6Checkpoint {
+            rescued_by: None,
             page_number: 1,
             status: V6Status::Complete,
             compatibility,
@@ -876,6 +898,7 @@ mod tests {
             warnings: vec![],
             think_blocks_stripped: 0,
             audit: None,
+            rescued_by: None,
         }
     }
 

@@ -1027,6 +1027,7 @@ dependencies = [
  "ocrx-paddleocrvl",
  "ocrx-pdf",
  "ocrx-primitives",
+ "ocrx-table-structure",
  "serde",
  "serde_json",
 ]
@@ -1036,6 +1037,14 @@ name = "ocrx-skill"
 version = "0.2.0"
 dependencies = [
  "ocrx-core",
+]
+
+[[package]]
+name = "ocrx-table-structure"
+version = "0.1.0"
+dependencies = [
+ "ocrx-layout",
+ "ort",
 ]
 
 [[package]]

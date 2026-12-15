@@ -1179,6 +1179,7 @@ pub(crate) fn commit_terminal(
                     }
                 }
                 let checkpoint = V6Checkpoint {
+                    rescued_by: None,
                     page_number: page,
                     status: V6Status::Complete,
                     compatibility: page_compatibility,
@@ -1360,7 +1361,7 @@ pub fn write_pending_ocr(
     write_v6(
         root.join(format!("page-{page:04}.checkpoint")),
         &V6Checkpoint {
-            page_number: page,
+            rescued_by: None,            page_number: page,
             status: V6Status::PendingOcr,
             compatibility: compatibility.clone(),
             output_sha256: String::new(),

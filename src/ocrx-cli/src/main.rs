@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 use ocrx_models::recommend as model_recommend;
 
 mod compose;
+mod rescue;
 mod custom_commands;
 
 use ocrx_inference_api::{DeviceManager as _, ModelManager as _};
@@ -347,6 +348,9 @@ struct ScanOptions {
     /// the paddleocr-vl adapter (ovis models route tables through their own
     /// bbox/reread machinery, and never pay the layout cost).
     table_routing: TableRoutingSelector,
+    rescue_model: Option<String>,
+    /// Cross-model rescue (design 2026-12-15): failed pages re-scanned by
+    /// this model after the primary scan, merged page-level.
     /// M4.2/D-64 + M4.3/D-71: the table-structure reread mode.
     /// `--table-structure-reread on` = strict (engine failures are hard
     /// errors, D-63 (2)); `off` = off; ABSENT = best-effort ON (P2b default
@@ -444,6 +448,7 @@ fn parse_scan_args(args: &[&str]) -> Result<ScanOptions, String> {
         model_explicit: false,
         table_reread: false,
         table_routing: TableRoutingSelector::Auto,
+    rescue_model: None,
         structure_reread: StructureRereadMode::DefaultBestEffort,
         layout_model: None,
         layout_regions: None,
@@ -460,6 +465,11 @@ fn parse_scan_args(args: &[&str]) -> Result<ScanOptions, String> {
                 options.pages = Some(parse_page_selection(required_value(
                     args, index, "--pages",
                 )?)?);
+            }
+            "--rescue-model" => {
+                index += 1;
+                let model = required_value(args, index, "--rescue-model")?;
+                options.rescue_model = Some(model.to_owned());
             }
             "--model" => {
                 index += 1;
@@ -3225,6 +3235,44 @@ fn run_scan_via_application(options: ScanOptions) -> ! {
             }
         }
     }
+    // Cross-model rescue (design 2026-12-15): failed documents re-scanned
+    // by the rescue model, merged page-level back into the primary scan.
+    eprintln!(
+        "rescue-phase debug: rescue_model={:?} output_root={:?}",
+        options.rescue_model, output_root
+    );
+    if let (Some(root), Some(rescue_model)) = (&output_root, options.rescue_model.as_deref()) {
+        let docs: Vec<(String, PathBuf)> = doc_results
+            .iter()
+            .map(|(input, _)| {
+                (input.to_string_lossy().into_owned(), Path::new(root).join(output_for(input)))
+            })
+            .collect();
+        match crate::rescue::run_rescue_phase(
+            Path::new(root),
+            rescue_model,
+            &options.model,
+            options.dpi,
+            options.offline,
+            &docs,
+        ) {
+            Ok(report) => {
+                if report.rescued > 0 {
+                    eprintln!(
+                        "rescue: attempted {}, rescued {}",
+                        report.attempted, report.rescued
+                    );
+                    for (input, exit) in &mut doc_results {
+                        let dir = Path::new(root).join(output_for(input));
+                        if report.rescued_doc_dirs.iter().any(|d| d == &dir) {
+                            *exit = 0;
+                        }
+                    }
+                }
+            }
+            Err(error) => eprintln!("warning: rescue phase failed: {error}"),
+        }
+    }
     emit_reporter(&mut reporter);
     let codes: Vec<i32> = doc_results.iter().map(|(_, exit)| *exit).collect();
     std::process::exit(final_scan_exit(cancelled, multi, &codes));
@@ -5108,7 +5156,7 @@ mod tests {
         ocrx_output::write_v6(
             root.join("page-0001.checkpoint"),
             &ocrx_output::V6Checkpoint {
-                page_number: 1,
+    rescued_by: None,                page_number: 1,
                 status: ocrx_output::V6Status::Complete,
                 compatibility,
                 output_sha256: ocrx_output::artifact_sha256(&root.join("page-0001.md"), &root)

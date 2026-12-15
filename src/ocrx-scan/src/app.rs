@@ -774,7 +774,7 @@ impl ScanApplication {
                     output,
                     *page,
                     &V6Checkpoint {
-                        page_number: *page,
+                        rescued_by: None,                        page_number: *page,
                         status: V6Status::PendingOcr,
                         compatibility: native_compatibility.clone(),
                         output_sha256: String::new(),
@@ -846,6 +846,7 @@ impl ScanApplication {
                 )
                 .map_err(|reason| format!("page {page}: {}", reason.as_str()))?;
                 let checkpoint = V6Checkpoint {
+                    rescued_by: None,
                     page_number: page,
                     status: V6Status::Complete,
                     compatibility: native_compatibility.clone(),
@@ -893,6 +894,7 @@ impl ScanApplication {
                 ocrx_pdf::empty_pdf_page_artifacts(page_u32, *classification)
                     .map_err(|error| std::io::Error::other(format!("{error:?}")))?;
             let checkpoint = V6Checkpoint {
+                rescued_by: None,
                 page_number: page_u32,
                 status: V6Status::Complete,
                 compatibility: native_compatibility.clone(),
