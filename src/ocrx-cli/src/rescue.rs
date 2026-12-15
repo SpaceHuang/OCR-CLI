@@ -142,6 +142,13 @@ pub fn run_rescue_phase(
         // Other non-zero codes (3/130) mean the subscan itself failed —
         // skip the merge but keep the doc partial.
         if !status.success() && status.code() != Some(10) {
+            // Subscan hard-failed: all requested pages remain failed.
+            doc_reports.push(DocRescueReport {
+                input: plan.input.clone(),
+                output_dir: plan.output_dir.clone(),
+                merged_pages: Vec::new(),
+                still_failed_pages: plan.failed_pages.clone(),
+            });
             continue;
         }
         let merged_pages = merge_rescued_pages(
