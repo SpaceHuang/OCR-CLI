@@ -9,7 +9,7 @@
             "conda_env": "omnidocbench_v16_smoke_20260408_py310",
             "conda_prefix": "/opt/miniconda310/envs/omnidocbench_v16_smoke_20260408_py310",
             "libc": "glibc 2.35",
-            "uname": "Linux 36d1ac6e4a27 5.15.167.4-microsoft-standard-WSL2 #1 SMP Tue Nov 5 00:21:55 UTC 2024 x86_64 x86_64",
+            "uname": "Linux d06dbc2dd581 5.15.167.4-microsoft-standard-WSL2 #1 SMP Tue Nov 5 00:21:55 UTC 2024 x86_64 x86_64",
             "os_release": {
                 "PRETTY_NAME": "Ubuntu 22.04.5 LTS",
                 "NAME": "Ubuntu",
