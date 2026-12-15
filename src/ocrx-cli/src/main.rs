@@ -294,7 +294,9 @@ enum CliCommand {
 }
 
 /// `--table-routing off|on|auto` (default auto): adapter-keyed arming —
-/// `auto` arms the route-B layout arm only for the paddleocr-vl adapter.
+/// `auto` arms the route-B layout rescue arm for the paddleocr-vl AND
+/// ovisocr3 adapters (the V4 detector is adapter-agnostic; the per-adapter
+/// prompt/table decoding mode rides RereadArms.region_prompts).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum TableRoutingSelector {
     Off,
@@ -1047,7 +1049,7 @@ fn table_routing_setup(
     let armed = match options.table_routing {
         TableRoutingSelector::Off => false,
         TableRoutingSelector::On => true,
-        TableRoutingSelector::Auto => adapter == "paddleocr-vl",
+        TableRoutingSelector::Auto => matches!(adapter, "paddleocr-vl" | "ovisocr3"),
     };
     if !armed {
         return Ok(None);

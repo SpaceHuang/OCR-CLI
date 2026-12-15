@@ -46,6 +46,55 @@ pub const FORMULA_RECOGNITION_V1: &str = "User: Formula Recognition:\nAssistant:
 /// the tag scaffolding is functionally required, spike 2026-12-08).
 pub const TITLE_OCR_V1: &str = "User: OCR:\nAssistant:\n";
 
+/// Per-adapter prompt set + table decoding mode for the region rescue.
+/// paddleocr-vl decodes table crops through its cell-token task tag and
+/// converts to HTML; ovisocr3 has no task tags — table crops decode as
+/// raw text blocks through the adapter's whole-page prompt.
+#[derive(Debug, Clone, Copy)]
+pub struct RegionPrompts {
+    pub table: &'static str,
+    pub formula: &'static str,
+    pub text: &'static str,
+    pub table_is_cell_tokens: bool,
+}
+
+impl RegionPrompts {
+    #[must_use]
+    pub fn paddle() -> Self {
+        Self {
+            table: TABLE_RECOGNITION_V1,
+            formula: FORMULA_RECOGNITION_V1,
+            text: TITLE_OCR_V1,
+            table_is_cell_tokens: true,
+        }
+    }
+
+    /// ovisocr3 (and any tag-less VLM): every region rides the adapter's
+    /// whole-page prompt; table crops come back as text blocks.
+    #[must_use]
+    pub fn tagless(prompt: &'static str) -> Self {
+        Self {
+            table: prompt,
+            formula: prompt,
+            text: prompt,
+            table_is_cell_tokens: false,
+        }
+    }
+
+    /// The decoded table crop body: paddle converts cell tokens to HTML,
+    /// tag-less adapters emit the trimmed text block verbatim.
+    #[must_use]
+    pub fn table_body(&self, raw: &str) -> Option<String> {
+        if self.table_is_cell_tokens {
+            let html = ocrx_paddleocrvl::html::cell_tokens_to_html(raw);
+            (!html.is_empty()).then_some(html)
+        } else {
+            let text = raw.trim();
+            (!text.is_empty()).then(|| text.to_owned())
+        }
+    }
+}
+
 /// Prompt identity for the checkpoint compatibility record.
 pub const TABLE_ROUTING_PROMPT_ID: &str = "table-recognition";
 pub const TABLE_ROUTING_PROMPT_VERSION: &str = "table-recognition-v1";
@@ -505,6 +554,10 @@ pub trait RoutedRegionDecoder {
     ///
     /// Session/decode failures as I/O errors.
     fn decode_text(&mut self, ordinal: usize, crop: &RenderedPage) -> std::io::Result<TaskDecodeOutput>;
+
+    /// The adapter's prompt/table decoding mode (drives table-body
+    /// conversion at the call sites).
+    fn prompts(&self) -> RegionPrompts;
 }
 
 /// Real decoder: rides the session exactly like the page recognizer, with
@@ -513,6 +566,7 @@ pub struct SessionRegionDecoder<'s> {
     pub session: &'s mut dyn ocrx_inference_api::InferenceSession,
     pub max_output_tokens: u32,
     pub page: u32,
+    pub prompts: RegionPrompts,
 }
 
 impl SessionRegionDecoder<'_> {
@@ -591,10 +645,10 @@ impl RoutedRegionDecoder for SessionRegionDecoder<'_> {
         crop: &RenderedPage,
     ) -> std::io::Result<TaskDecodeOutput> {
         let image_id = self.image_id("table", ordinal);
-        let first = self.submit_decoded(TABLE_RECOGNITION_V1, image_id.clone(), crop, None)?;
+        let first = self.submit_decoded(self.prompts.table, image_id.clone(), crop, None)?;
         let first_raw = first.raw_text.trim().to_owned();
         let degenerate = first.finish_reason == FinishReason::RepetitionLoop
-            || ocrx_paddleocrvl::html::cell_tokens_to_html(&first_raw).is_empty();
+            || self.prompts.table_body(&first_raw).is_none();
         if !degenerate {
             return Ok(TaskDecodeOutput {
                 raw: first_raw,
@@ -602,7 +656,7 @@ impl RoutedRegionDecoder for SessionRegionDecoder<'_> {
             });
         }
         let second = self.submit_decoded(
-            TABLE_RECOGNITION_V1,
+            self.prompts.table,
             image_id,
             crop,
             Some(frozen_retry_sampling()),
@@ -610,7 +664,7 @@ impl RoutedRegionDecoder for SessionRegionDecoder<'_> {
         let second_raw = second.raw_text.trim().to_owned();
         // The retry wins only when it produced structure; otherwise the
         // greedy output stays the (skipped-channel) fallback.
-        let raw = if ocrx_paddleocrvl::html::cell_tokens_to_html(&second_raw).is_empty() {
+        let raw = if self.prompts.table_body(&second_raw).is_none() {
             first_raw
         } else {
             second_raw
@@ -629,7 +683,7 @@ impl RoutedRegionDecoder for SessionRegionDecoder<'_> {
 
     fn decode_title(&mut self, ordinal: usize, crop: &RenderedPage) -> std::io::Result<String> {
         let image_id = self.image_id("title", ordinal);
-        let response = self.submit_decoded(TITLE_OCR_V1, image_id, crop, None)?;
+        let response = self.submit_decoded(self.prompts.text, image_id, crop, None)?;
         Ok(response.raw_text.trim().to_owned())
     }
 
@@ -639,7 +693,11 @@ impl RoutedRegionDecoder for SessionRegionDecoder<'_> {
         crop: &RenderedPage,
     ) -> std::io::Result<TaskDecodeOutput> {
         let image_id = self.image_id("text", ordinal);
-        self.decode_with_repetition_retry(REGION_OCR_V1, image_id, crop)
+        self.decode_with_repetition_retry(self.prompts.text, image_id, crop)
+    }
+
+    fn prompts(&self) -> RegionPrompts {
+        self.prompts
     }
 }
 
@@ -1226,6 +1284,10 @@ mod tests {
                 retried: false,
             })
         }
+
+        fn prompts(&self) -> RegionPrompts {
+            RegionPrompts::paddle()
+        }
     }
 
     fn page(width: u32, height: u32) -> RenderedPage {
@@ -1408,6 +1470,9 @@ mod tests {
             ) -> std::io::Result<TaskDecodeOutput> {
                 unreachable!("fallback not exercised here")
             }
+            fn prompts(&self) -> RegionPrompts {
+                RegionPrompts::paddle()
+            }
         }
         let mut artifact = artifact();
         artifact.markdown = "head text\n\nmid text\n\ntail text\n".to_owned();
@@ -1525,6 +1590,9 @@ mod tests {
             ) -> std::io::Result<TaskDecodeOutput> {
                 unreachable!("fallback not exercised here")
             }
+            fn prompts(&self) -> RegionPrompts {
+                RegionPrompts::paddle()
+            }
         }
         let mut artifact = artifact();
         artifact.markdown = "intro\n\nAnnual Report 2024\n\nbody\n".to_owned();
@@ -1622,6 +1690,9 @@ mod tests {
                 _crop: &RenderedPage,
             ) -> std::io::Result<TaskDecodeOutput> {
                 unreachable!("no text regions planned")
+            }
+            fn prompts(&self) -> RegionPrompts {
+                RegionPrompts::paddle()
             }
         }
         let mut source = FakeSource {
@@ -1785,6 +1856,7 @@ mod tests {
                 session: &mut session,
                 max_output_tokens: 0,
                 page: 1,
+            prompts: RegionPrompts::paddle(),
             };
             decoder.decode_table(0, &crop).expect("decode succeeds")
         };
@@ -1804,6 +1876,7 @@ mod tests {
                 session: &mut session,
                 max_output_tokens: 0,
                 page: 2,
+            prompts: RegionPrompts::paddle(),
             };
             decoder.decode_table(0, &crop).expect("decode succeeds")
         };
@@ -1824,6 +1897,7 @@ mod tests {
                 session: &mut session,
                 max_output_tokens: 0,
                 page: 3,
+            prompts: RegionPrompts::paddle(),
             };
             decoder.decode_table(0, &crop).expect("decode succeeds")
         };
@@ -1842,6 +1916,7 @@ mod tests {
                 session: &mut session,
                 max_output_tokens: 0,
                 page: 9,
+            prompts: RegionPrompts::paddle(),
             };
             decoder.decode_formula(4, &crop).expect("decode succeeds")
         };
@@ -1872,6 +1947,7 @@ mod tests {
                 session: &mut session,
                 max_output_tokens: 0,
                 page: 5,
+            prompts: RegionPrompts::paddle(),
             };
             decoder.decode_title(2, &crop).expect("decode succeeds")
         };
@@ -1941,6 +2017,10 @@ mod tests {
                 raw: self.tables[ordinal].clone(),
                 retried: self.retried_ordinal == Some(ordinal),
             })
+        }
+
+        fn prompts(&self) -> RegionPrompts {
+            RegionPrompts::paddle()
         }
 
         fn decode_formula(

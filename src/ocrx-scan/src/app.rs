@@ -207,6 +207,9 @@ pub struct RereadArms<'a> {
     /// Table-routing arm (paddleocr-vl route-B layout). `None` = disarmed;
     /// armed state runs per page inside the post-decode gate.
     pub table_routing: Option<&'a mut dyn crate::ocr::table_routing::RegionSource>,
+    /// Per-adapter prompt/table decoding mode for the region rescue (the
+    /// detector itself — PP-DocLayoutV4 — is adapter-agnostic).
+    pub region_prompts: crate::ocr::table_routing::RegionPrompts,
 }
 
 /// Progress events the CLI maps onto its Reporter contract.
@@ -1217,6 +1220,15 @@ impl ScanApplication {
                     }
                     None => None,
                 };
+            // Region-rescue prompts: paddleocr-vl uses its frozen task
+            // tags + cell-token conversion; ovisocr3 has no task tags —
+            // every region rides the adapter's whole-page prompt.
+            let region_prompts =
+                if adapter.as_str() == "paddleocr-vl" {
+                    crate::ocr::table_routing::RegionPrompts::paddle()
+                } else {
+                    crate::ocr::table_routing::RegionPrompts::tagless(pack.prompt)
+                };
             let mut arms = crate::app::RereadArms {
                 provider: reread_provider.as_mut().map(|provider| {
                     &mut **provider as &mut dyn crate::region_provider::RegionProvider
@@ -1228,6 +1240,7 @@ impl ScanApplication {
                 table_routing: table_routing_state
                     .as_mut()
                     .map(|state| &mut **state as &mut dyn crate::ocr::table_routing::RegionSource),
+                region_prompts,
             };
             ocr_summary = run_pages_with_session(
                 executing,

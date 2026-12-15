@@ -740,6 +740,7 @@ fn apply_post_decode_gates(
             session,
             max_output_tokens,
             page,
+            prompts: arms.region_prompts,
         };
         let mut replaced = false;
         if plan.oversized_tables_skipped > 0 {

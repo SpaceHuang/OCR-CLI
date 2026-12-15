@@ -2812,6 +2812,7 @@ mod tests {
             reread_detail_json: String::new(),
         };
         let mut arms = crate::app::RereadArms {
+                region_prompts: crate::ocr::table_routing::RegionPrompts::paddle(),
             table_routing: None,
             provider: Some(&mut provider as &mut dyn RegionProvider),
             vlm_armed: false,
@@ -2880,6 +2881,7 @@ mod tests {
             reread_detail_json: String::new(),
         };
         let mut arms = crate::app::RereadArms {
+                region_prompts: crate::ocr::table_routing::RegionPrompts::paddle(),
             table_routing: None,
             provider: Some(&mut provider as &mut dyn RegionProvider),
             vlm_armed: false,
@@ -3081,6 +3083,7 @@ mod tests {
             &mut artifact,
             1,
             &mut crate::app::RereadArms {
+                region_prompts: crate::ocr::table_routing::RegionPrompts::paddle(),
                 table_routing: None,
                 provider: Some(&mut provider),
                 vlm_armed: false,
