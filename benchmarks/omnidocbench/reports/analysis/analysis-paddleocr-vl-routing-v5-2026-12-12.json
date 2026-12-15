@@ -72,6 +72,10 @@
       "verdict": "GO — +0.82 official",
       "detail": "o3-native rescue (o3 whole-page prompt on region crops, no task tags, no sidecar) on the 71 bad pages, hybrid into o3-full-cuda: Overall 92.59 (+0.82). text 0.9592 (+0.0273), reading 0.8667 (+0.0169), formula 0.9723 (+0.0094), table 0.8462 (-0.0120 — the M4.2 SLANet sidecar degraded to off without OCRX_TABLE_ENGINE_CMD; restoring it is a separate lever worth ~+0.056 per the paddle proxy). 70/71 success, 31.1 min.",
       "ops_notes": "o3 lives in the DEFAULT cache (AppData/Local/ocrx) not the vl18 spike cache — scans mixing paddle assets and o3 need the layout ONNX copied across or a shared cache root. Output dirs from failed runs are refused by the output policy (rm before relaunch). The M4.2 table arm requires OCRX_TABLE_ENGINE_CMD (python sidecar)."
+    },
+    "table_crop_html_prompt": {
+      "verdict": "NO-CHANGE — premise dead",
+      "detail": "Focused HTML-table crop instruction (OVIS_TABLE_CROP_V1) + <table>-element extraction: byte-identical eval to the previous round (92.59, all components equal to 4dp). The o3 whole-page prompt already demanded tables-as-HTML and crops complied — output format was never the binding constraint. The 2.21-point gap to the paddle proxy is table STRUCTURE decode quality on dense newspaper tables: PaddleOCR-VL trains a dedicated Table Recognition head, o3 reading the same crops mis-recognizes cells/spans regardless of prompt. Recoverable only via a dedicated table structure engine (SLANet sidecar restore = immediate; SLANeXt ONNX->ort port = the Rust-native path). OVIS_TABLE_CROP_V1 + extraction kept: harmless and hardens table-body extraction."
     }
   },
   "artifacts": {

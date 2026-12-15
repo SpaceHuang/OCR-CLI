@@ -46,6 +46,12 @@ pub const FORMULA_RECOGNITION_V1: &str = "User: Formula Recognition:\nAssistant:
 /// the tag scaffolding is functionally required, spike 2026-12-08).
 pub const TITLE_OCR_V1: &str = "User: OCR:\nAssistant:\n";
 
+/// Focused table-crop instruction for tag-less VLMs: the whole-page
+/// prompt's "Format tables as HTML" line alone under-performed on crops
+/// (the model drifted to markdown/prose tables, which TEDS punishes) —
+/// an isolated table task restores the HTML contract.
+pub const OVIS_TABLE_CROP_V1: &str = "Recognize the table in the image and output it as a single complete HTML <table> element. Preserve the cell text exactly as written; do not translate, summarize, or add commentary.";
+
 /// Per-adapter prompt set + table decoding mode for the region rescue.
 /// paddleocr-vl decodes table crops through its cell-token task tag and
 /// converts to HTML; ovisocr3 has no task tags — table crops decode as
@@ -74,7 +80,7 @@ impl RegionPrompts {
     #[must_use]
     pub fn tagless(prompt: &'static str) -> Self {
         Self {
-            table: prompt,
+            table: OVIS_TABLE_CROP_V1,
             formula: prompt,
             text: prompt,
             table_is_cell_tokens: false,
@@ -90,7 +96,20 @@ impl RegionPrompts {
             (!html.is_empty()).then_some(html)
         } else {
             let text = raw.trim();
-            (!text.is_empty()).then(|| text.to_owned())
+            if text.is_empty() {
+                return None;
+            }
+            // The crop answer may wrap the table in prose or code fences —
+            // TEDS wants the <table> element alone when one is present.
+            if let Some(start) = text.find("<table") {
+                if let Some(end) = text.rfind("</table>") {
+                    let end = end + "</table>".len();
+                    if start < end {
+                        return Some(text[start..end].to_owned());
+                    }
+                }
+            }
+            Some(text.to_owned())
         }
     }
 }
