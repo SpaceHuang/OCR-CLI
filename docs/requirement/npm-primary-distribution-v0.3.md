@@ -1,6 +1,6 @@
 # OCRX npm 主线安装需求 v0.3
 
-状态：草案。范围与五项决策已于 2026-12-16 确认，待评审  
+状态：草案。范围与前五项决策已于 2026-12-16 确认；主包启动器已实现（`packages/ocrx/`，未发布），待评审；第 6 项待定  
 日期：2026-12-16  
 适用产品：`ocrx`：新增 npm 主包与启动器，调整 `@ocrx/dsh`，重写 Skill 与文档  
 范围边界：只解决"能正常访问 GitHub 与 npm 的用户如何方便地安装"。国内网络适配与 GPU 加装见 `followup-china-network-and-gpu.md`。
@@ -27,6 +27,7 @@
 | A5 | Skill 过期 | 仍强制 OvisOCR2 与 `balanced`，默认模型已是只有 `quality` 的 OvisOCR3 |
 | A6 | npm 页面链接 404，README 面向开发者 | 三个包的仓库链接指向不存在的地址；首屏没有效果示例 |
 | A7 | 模型下载藏在第一次 `scan` 里 | 约 1 GB，默认没有进度，会撞上 Agent 的工具超时 |
+| A8 | npm 上的平台包不是 CI 产物 | v0.2.0 的 CI 发布作业因 `EOTP`（发布需一次性验证码）失败；随后从本机补发，Windows 包里的 `ocrx.exe` 自报 `0.1.0`，文件数（12）也与 CI 打出的包（27）不同 |
 
 ## 3. 范围
 
@@ -52,30 +53,31 @@ DSH 用户用法不变（`dsh plugin add @ocrx/dsh`），只修 A3、A4。
 
 | 包 | 作用 | 本期变化 |
 | --- | --- | --- |
-| `ocrx`（新） | Node 启动器，带 `bin` | 新增 |
-| `@ocrx/ocrx-win32-x64` | Windows x64 CPU 二进制 | 不变 |
-| `@ocrx/ocrx-darwin-arm64` | Apple 芯片 Mac，Metal 构建 | 不变 |
+| `ocrx`（新） | Node 启动器，带 `bin` | 新增；源码在 `packages/ocrx/`，已通过单测与本机安装验证 |
+| `@ocrx/ocrx-win32-x64` | Windows x64 CPU 二进制 | 重发为 CI 产物（A8） |
+| `@ocrx/ocrx-darwin-arm64` | Apple 芯片 Mac，Metal 构建 | 重发为 CI 产物（A8） |
 | `@ocrx/dsh` | DSH 插件 | 放宽版本窗口、改缺包提示 |
 
-主包约束：零运行时依赖；无安装脚本；不声明 `engines`（启动器只用 Node 12 就有的 API，不制造额外门槛）；`optionalDependencies` 精确钉两个平台包；不声明 `os` / `cpu`；版本与 workspace 同节奏；包内 README 即 npm 页面。`ocrx` 这个名字无法预留，发布前再确认未被占用。
+主包约束：零运行时依赖；无安装脚本；不声明 `engines`（启动器只用 Node 12 就有的 API，不制造额外门槛）；`optionalDependencies` 精确钉两个平台包；不声明 `os` / `cpu`；版本与 workspace 同节奏；包内 README 即 npm 页面。`ocrx` 这个名字无法预留，发布前再确认未被占用（2026-12-16 复查仍为 404）。
 
 ### 5.2 启动器 `bin/ocrx.js`
 
 1. 按 `process.platform` 与 `process.arch` 查支持表（`win32-x64`、`darwin-arm64`）。
 2. 不支持：stderr 输出提示，退出码 78。
-3. 支持：用 `createRequire(__filename).resolve('@ocrx/ocrx-<key>/package.json')` 定位平台包，取相邻且版本一致的那份；找不到时 stderr 输出缺包提示，退出码 78。
-4. 找到：必要时补 `OCRX_PDFIUM_LIBRARY`，然后 `spawn(binary, argv, { stdio: 'inherit' })`。
-5. 参数、退出码原样透传；启动器不向 stdout 写任何内容。
-6. 拦截 `SIGINT` / `SIGTERM` / `SIGHUP`，等子进程结束后透传其退出码，保住 130 与 checkpoint。
-7. 子进程启动失败或退出码不小于 `0xC0000000`：提示重装，退出码原样透传。
+3. 支持：从启动器所在目录逐级向上，找最近的 `node_modules/@ocrx/ocrx-<key>/package.json`，二进制取其 `bin/` 下。找不到时 stderr 输出缺包提示，退出码 78。
+4. 找到：`spawn(binary, argv, { stdio: 'inherit' })`。不设置任何环境变量，PDFium 由二进制按自身位置查找（`main.rs:2497-2516`）。
+5. 参数、退出码原样透传；启动器不向 stdout 写任何内容。平台包版本与主包不一致时在 stderr 告警。
+6. 信号：自己不理会 `SIGINT` 与 `SIGHUP`，等子进程结束后透传其退出码。不向子进程转发 Ctrl-C：终端已直接送达它，而 `ocrx` 把第二次中断当作强制退出（`main.rs:2798`）。只转发单独发给启动器的 `SIGTERM`，且仅在非 Windows 平台。
+7. 子进程无法启动（`spawn` 报错）：提示重装，退出码 78。退出码不小于 `0xC0000000`：提示缺运行库，退出码原样透传。
 
 ### 5.3 错误与退出码
 
 | 情形 | 提示要点 | 退出码 |
 | --- | --- | --- |
 | 平台不支持 | "暂不支持 `<key>`，当前支持 Windows x64 与 Apple 芯片 Mac"，附进度链接 | 78 |
-| 缺平台包 | "跳过了可选依赖 → `npm install -g ocrx --include=optional`；安装被中断 → 重装" | 78 |
-| 损坏或缺运行库 | "请重新安装" | 原样透传 |
+| 缺平台包 | "跳过了可选依赖 → `npm install -g ocrx --include=optional`；仍失败查 `npm config get omit`，不得含 `optional`" | 78 |
+| 二进制无法启动 | "可能是安装不完整，请重新安装" | 78 |
+| 加载器失败（退出码不小于 `0xC0000000`） | "可能缺运行库或安装不完整，请重新安装" | 原样透传 |
 
 文案中英双语。78 是启动器专用的新退出码，需写入 README 的退出码表。
 
@@ -126,9 +128,11 @@ DSH 用户用法不变（`dsh plugin add @ocrx/dsh`），只修 A3、A4。
 
 顺序：预检 → 平台包 → `ocrx` → `@ocrx/dsh` → 验证 → 公告。预检中的"DSH `latest` 落在窗口内"只约束 `@ocrx/dsh`。
 
+平台包只能取 CI 产物，不从本机暂存目录打包（A8）。CI 发布改用 npm trusted publishing（OIDC）：需要 2FA 的账户用令牌发布会报 `EOTP`，而绕过 2FA 的令牌已不能做账户管理，并将在 2027 年初失去直接发布权限。
+
 公告前必须通过（干净环境、冷缓存、registry 为官方源）：
 
-1. `npm install -g ocrx@<版本>` 后 `ocrx version` 退出码 0，`ocrx doctor --report json` 可解析。
+1. `npm install -g ocrx@<版本>` 后 `ocrx version` 退出码 0，输出的版本号等于 `<版本>`，`ocrx doctor --report json` 可解析。
 2. `npx ocrx@<版本> version` 成功。
 3. 不支持的平台（Linux runner 或 `--os` / `--cpu` 覆盖）得到退出码 78 与提示。
 4. 窗口内的 DSH 版本上 `dsh plugin add` 冒烟通过。
@@ -150,7 +154,7 @@ DSH 用户用法不变（`dsh plugin add @ocrx/dsh`），只修 A3、A4。
 
 ## 7. 优先级
 
-- P0：主包与启动器、错误提示与退出码、`@ocrx/dsh` 修复、`skill install` 增强、Skill 重写、N2 与 N4、文档与 npm 页面、发布验证、清理占位。Skill 重写必须与主包同批上线。
+- P0：主包与启动器、错误提示与退出码、`@ocrx/dsh` 修复、`skill install` 增强、Skill 重写、N2 与 N4、文档与 npm 页面、平台包改由 CI 产物重发（A8）、发布验证、清理占位。Skill 重写必须与主包同批上线。
 - P1：N3、DSH 版本跟踪任务、扫描进度实时输出（N6）、GitHub Release 支线化。
 
 ## 8. 决策记录（2026-12-16）
@@ -160,6 +164,9 @@ DSH 用户用法不变（`dsh plugin add @ocrx/dsh`），只修 A3、A4。
 3. **`engines.dsh` 扩到 `>=0.2.2-rc.5 <0.4.0-0`。** 前提是在 DSH 0.3.0-rc.2 上通过装载冒烟。0.3 线里未验证的补丁版本由 DSH 版本跟踪任务（P1）兜底。
 4. **`scan` 保留自动下载。** 人类直接使用的行为不变；Agent 路径由 Skill 规定先装模型、再带 `--offline` 扫描。取消自动下载属于破坏性变更，下个版本单独评估。
 5. **首次使用的改动只留 N2 与 N4，N3 降到 P1。** N3 的能力暂由现有的 `ocrx model list` 与 `ocrx model recommend` 替代。
+6. **待定：首发是否先占用包名。**
+   - A：现在发布 `ocrx@0.2.0`。名字今天到手，功能可用；Windows 二进制自报 `0.1.0`（A8）的问题留给 0.2.1。
+   - B：先重发平台包，再发 `ocrx@0.2.1`。首发即干净，但要多等 CI 改造与一次发布周期，名字在此期间可能被占。
 
 ## 9. 依据
 
@@ -167,4 +174,7 @@ DSH 用户用法不变（`dsh plugin add @ocrx/dsh`），只修 A3、A4。
 - 启动器必要性（2026-12-16 实验）：只让平台包声明 `bin`（指向原生 exe）、主包不声明 `bin` 时，全局安装后 npm 只为主包建命令，不生成任何 `ocrx` 命令文件。所以需要一个跨平台的入口，npm 自带的 Node 是现成的那个。
 - DSH：`latest` 为 `0.3.0-rc.2`（12-14 发布）；其插件管理器在不满足窗口且无豁免时抛 `incompatible-version`。未在真机复现。
 - 源码：进度观察者只在 `model install` 且仅 `--report json`（`src/ocrx-cli/src/main.rs:2099-2173`）；Skill 嵌入 `main.rs:2276`；`skill_installed` 只查 `.codex`（`main.rs:3839-3844`）；归档说明 `scripts/package-windows-x64.ps1:266-297`；缺包提示 `plugins/ocrx-dsh/src/binary.ts:146-158`。
+- 启动器验证（2026-12-16，Windows 11，npm 10.9.2，Node 22.16）：`packages/ocrx` 单测 7 项通过；`npm pack` 只含 LICENSE、README.md、`bin/ocrx.js`、package.json（8.0 kB）；装入临时全局前缀后 `ocrx`、`ocrx.cmd`、`ocrx.ps1` 三个入口都能运行，`doctor --report json` 的 stdout 是单个 JSON 对象，中文加空格的路径原样到达，移除平台包后退出码 78。macOS、Ctrl-C 行为与真实扫描未验证。
+- 平台包核对（2026-12-16）：从官方源下载 `@ocrx/ocrx-win32-x64@0.2.0`，`bin/ocrx.exe version` 输出 `ocrx 0.1.0`。CI 运行 46328460633 的 `publish npm packages` 作业在 15:15 UTC 因 `EOTP` 失败，三个包的 0.2.0 都在 15:26–15:34 UTC 发布；CI 打出的 Windows 包是 27 个文件，已发布的是 12 个。macOS 包未核对。
+- npm 令牌政策：自 2026-07-31 起绕过 2FA 的令牌不能再做账户与包管理，直接发布权限随后取消；官方建议自动发布改用 trusted publishing（OIDC）或 staged publishing（`blog.github.com/changelog/2026-07-31-restricting-npm-bypass-2fa-granular-access-tokens/`）。
 - 未验证：Codex 沙箱与 macOS 非登录 shell 的 PATH 是推断；中文与空格路径只在 Windows 11 验证；`ocrx model list` 与 `ocrx model recommend` 的输出格式只在 README 里见过，需在 0.2.0 上确认。
