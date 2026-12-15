@@ -18,6 +18,24 @@
 //! PP-OCRv4 rec ONNX + `ppocr_keys_v1.txt`.
 
 use std::path::PathBuf;
+use std::sync::OnceLock;
+
+/// ort rc.15 allows one environment per process — share it across the
+/// structure and rec sessions (ocrx-layout's OnceLock pattern).
+static ENVIRONMENT: OnceLock<ort::environment::Environment> = OnceLock::new();
+
+fn environment() -> Result<ort::environment::Environment, StructureAssetsError> {
+    if let Some(env) = ENVIRONMENT.get() {
+        return Ok(env.clone());
+    }
+    let env = ort::environment::init()
+        .build()
+        .map_err(|error| assets_error("ort environment", error))?;
+    let _ = ENVIRONMENT.set(env.clone());
+    Ok(env)
+}
+
+pub mod rec;
 
 pub const STRUCTURE_WIDTH: u32 = 488;
 pub const STRUCTURE_HEIGHT: u32 = 488;
@@ -25,6 +43,93 @@ pub const STRUCTURE_HEIGHT: u32 = 488;
 pub const BEG_CLASS: usize = 0;
 pub const EOS_CLASS: usize = 49;
 pub const STRUCTURE_CLASSES: usize = 50;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Real-model end-to-end gate (mirrors ocrx-layout's env-gated test):
+    /// OCRX_TABLE_STRUCTURE_MODEL = slanet-plus.onnx,
+    /// OCRX_TABLE_STRUCTURE_IMAGE = raw RGB8 of the scihub table crop,
+    /// OCRX_TABLE_STRUCTURE_DIMS = "1245x1122",
+    /// OCRX_TABLE_REC_MODEL / OCRX_TABLE_REC_KEYS = rec assets.
+    #[test]
+    fn real_model_decodes_a_table_crop_with_rec_text() {
+        let Ok(model_path) = std::env::var("OCRX_TABLE_STRUCTURE_MODEL") else {
+            return;
+        };
+        let Ok(image_path) = std::env::var("OCRX_TABLE_STRUCTURE_IMAGE") else {
+            return;
+        };
+        let Ok(dims) = std::env::var("OCRX_TABLE_STRUCTURE_DIMS") else {
+            return;
+        };
+        let Some((width, height)) = dims.split_once('x').map(|(w, h)| {
+            (w.parse::<u32>().expect("w"), h.parse::<u32>().expect("h"))
+        }) else {
+            return;
+        };
+        let rgb8 = std::fs::read(&image_path).expect("raw rgb read");
+        assert_eq!(
+            rgb8.len(),
+            (width * height * 3) as usize,
+            "raw rgb must be width*height*3 bytes"
+        );
+
+        let mut model = StructureModel::load(&PathBuf::from(&model_path)).expect("structure load");
+        let decode = model.recognize(width, height, &rgb8).expect("recognize");
+        assert!(
+            decode.tokens.first().map(|t| t.as_str()) == Some("<thead>"),
+            "decode must open with <thead>, got {:?}",
+            decode.tokens.first()
+        );
+        assert!(
+            decode.tokens.contains(&"<tbody>".to_owned()),
+            "decode must contain <tbody>"
+        );
+        assert!(!decode.cells.is_empty(), "cells must be non-empty");
+
+        let Ok(rec_path) = std::env::var("OCRX_TABLE_REC_MODEL") else {
+            return;
+        };
+        let Ok(keys_path) = std::env::var("OCRX_TABLE_REC_KEYS") else {
+            return;
+        };
+        let mut rec = rec::RecModel::load(&rec::RecAssets {
+            onnx: PathBuf::from(&rec_path),
+            keys: PathBuf::from(&keys_path),
+        })
+        .expect("rec load");
+        let mut decode = decode;
+        decode
+            .fill_cells(width, height, &rgb8, &mut rec)
+            .expect("fill cells");
+        let filled = decode.cell_texts.iter().filter(|t| !t.is_empty()).count();
+        // Most cells in a sparse table are <td></td> empties — the bar is
+        // set on cells with a real quad area.
+        let meaningful = decode
+            .cells
+            .iter()
+            .filter(|c| {
+                let mut xs = [0.0_f32; 4];
+                let mut ys = [0.0_f32; 4];
+                for (point, pair) in c.quad_crop.chunks(2).enumerate() {
+                    xs[point] = pair[0];
+                    ys[point] = pair[1];
+                }
+                xs[3] > xs[0] + 4.0 && ys[3] > ys[0] + 4.0
+            })
+            .count();
+        assert!(
+            filled * 5 >= meaningful * 3,
+            "most meaningful cells must carry text: {filled}/{meaningful}"
+        );
+        assert!(filled >= 30, "expected a dense table: {filled} filled");
+        let html = decode.assemble_html();
+        assert!(html.contains("<td"), "assembled html must contain cells");
+        assert!(html.len() > html.len() / 2, "sanity");
+    }
+}
 
 /// The exact class layout of the pinned export (embedded `character`
 /// metadata, RapidTable v2.0.0 byte-identical weights).
@@ -37,46 +142,46 @@ pub const EMBEDDED_DICT: [&str; 48] = [
     "</tr>",
     "<td",
     ">",
+    "</td>",
+    " colspan=\"2\"",
+    " colspan=\"3\"",
+    " colspan=\"4\"",
+    " colspan=\"5\"",
+    " colspan=\"6\"",
+    " colspan=\"7\"",
+    " colspan=\"8\"",
+    " colspan=\"9\"",
+    " colspan=\"10\"",
+    " colspan=\"11\"",
+    " colspan=\"12\"",
+    " colspan=\"13\"",
+    " colspan=\"14\"",
+    " colspan=\"15\"",
+    " colspan=\"16\"",
+    " colspan=\"17\"",
+    " colspan=\"18\"",
+    " colspan=\"19\"",
+    " colspan=\"20\"",
+    " rowspan=\"2\"",
+    " rowspan=\"3\"",
+    " rowspan=\"4\"",
+    " rowspan=\"5\"",
+    " rowspan=\"6\"",
+    " rowspan=\"7\"",
+    " rowspan=\"8\"",
+    " rowspan=\"9\"",
+    " rowspan=\"10\"",
+    " rowspan=\"11\"",
+    " rowspan=\"12\"",
+    " rowspan=\"13\"",
+    " rowspan=\"14\"",
+    " rowspan=\"15\"",
+    " rowspan=\"16\"",
+    " rowspan=\"17\"",
+    " rowspan=\"18\"",
+    " rowspan=\"19\"",
+    " rowspan=\"20\"",
     "<td></td>",
-    "colspan=\"1\"",
-    "colspan=\"2\"",
-    "colspan=\"3\"",
-    "colspan=\"4\"",
-    "colspan=\"5\"",
-    "colspan=\"6\"",
-    "colspan=\"7\"",
-    "colspan=\"8\"",
-    "colspan=\"9\"",
-    "rowspan=\"1\"",
-    "rowspan=\"2\"",
-    "rowspan=\"3\"",
-    "rowspan=\"4\"",
-    "rowspan=\"5\"",
-    "rowspan=\"6\"",
-    "rowspan=\"7\"",
-    "rowspan=\"8\"",
-    "rowspan=\"9\"",
-    "rowspan=\"10\"",
-    "rowspan=\"11\"",
-    "rowspan=\"12\"",
-    "rowspan=\"13\"",
-    "rowspan=\"14\"",
-    "rowspan=\"15\"",
-    "rowspan=\"16\"",
-    "rowspan=\"17\"",
-    "rowspan=\"18\"",
-    "rowspan=\"19\"",
-    "rowspan=\"20\"",
-    "<b>",
-    "</b>",
-    "<s>",
-    "</s>",
-    "<u>",
-    "</u>",
-    "<strong>",
-    "</strong>",
-    "<em>",
-    "</em>",
 ];
 
 #[derive(Debug)]
@@ -115,6 +220,84 @@ pub struct StructureDecode {
     pub tokens: Vec<String>,
     /// Cells in token order.
     pub cells: Vec<StructureCell>,
+    /// Per-cell recognized text (parallel to `cells`; empty until
+    /// [`StructureDecode::fill_cells`] runs).
+    pub cell_texts: Vec<String>,
+}
+
+impl StructureDecode {
+    /// Recognizes text for every cell (crop each cell quad from the
+    /// original table crop) via the rec model.
+    ///
+    /// # Errors
+    ///
+    /// rec inference failures (an empty string is stored per failing cell).
+    pub fn fill_cells(
+        &mut self,
+        width: u32,
+        height: u32,
+        rgb8: &[u8],
+        rec: &mut rec::RecModel,
+    ) -> std::io::Result<()> {
+        self.cell_texts = Vec::with_capacity(self.cells.len());
+        for cell in &self.cells {
+            let mut xs = [0.0_f32; 4];
+            let mut ys = [0.0_f32; 4];
+            for (point, pair) in cell.quad_crop.chunks(2).enumerate() {
+                xs[point] = pair[0];
+                ys[point] = pair[1];
+            }
+            let x0 = (xs.iter().cloned().fold(f32::MAX, f32::min).max(0.0)) as u32;
+            let x1 = (xs.iter().cloned().fold(f32::MIN, f32::max) as u32)
+                .min(width.saturating_sub(1));
+            let y0 = (ys.iter().cloned().fold(f32::MAX, f32::min).max(0.0)) as u32;
+            let y1 = (ys.iter().cloned().fold(f32::MIN, f32::max) as u32)
+                .min(height.saturating_sub(1));
+            let text = if x1 > x0 + 1 && y1 > y0 + 1 {
+                let cw = x1 - x0 + 1;
+                let ch = y1 - y0 + 1;
+                let mut crop = vec![0_u8; (cw * ch * 3) as usize];
+                for row in 0..ch {
+                    let src = (((y0 + row) * width + x0) * 3) as usize;
+                    let dst = (row * cw * 3) as usize;
+                    let copy = (cw * 3) as usize;
+                    if src + copy <= rgb8.len() && dst + copy <= crop.len() {
+                        crop[dst..dst + copy].copy_from_slice(&rgb8[src..src + copy]);
+                    }
+                }
+                rec.recognize(cw, ch, &crop).unwrap_or_default()
+            } else {
+                String::new()
+            };
+            self.cell_texts.push(text);
+        }
+        Ok(())
+    }
+
+    /// Assembles the final HTML: walks the decoded tokens inserting each
+    /// cell's text right after its open tag closes (or after the
+    /// `<td></td>` single token).
+    #[must_use]
+    pub fn assemble_html(&self) -> String {
+        let mut out = String::new();
+        let mut cell_idx = 0_usize;
+        for (index, token) in self.tokens.iter().enumerate() {
+            out.push_str(token);
+            if token == "<td></td>" && cell_idx < self.cell_texts.len() {
+                out.push_str(self.cell_texts[cell_idx].trim());
+                cell_idx += 1;
+                continue;
+            }
+            if token == ">" {
+                let prev = self.tokens.get(index.saturating_sub(1)).map(|t| t.as_str());
+                if prev == Some("<td") && cell_idx < self.cell_texts.len() {
+                    out.push_str(self.cell_texts[cell_idx].trim());
+                    cell_idx += 1;
+                }
+            }
+        }
+        out
+    }
 }
 
 impl StructureModel {
@@ -126,9 +309,7 @@ impl StructureModel {
     ///
     /// ort environment/session failures.
     pub fn load(onnx: &PathBuf) -> Result<Self, StructureAssetsError> {
-        let environment = ort::environment::init()
-            .build()
-            .map_err(|error| assets_error("ort environment", error))?;
+        let environment = environment()?;
         let session = ort::session::Session::builder(&environment)
             .map_err(|error| assets_error("ort session builder", error.to_string()))?
             .with_optimization_level(ort::session::builder::GraphOptimizationLevel::All)
@@ -222,7 +403,7 @@ impl StructureModel {
             }
             tokens.push(token);
         }
-        Ok(StructureDecode { tokens, cells })
+        Ok(StructureDecode { tokens, cells, cell_texts: Vec::new() })
     }
 }
 
