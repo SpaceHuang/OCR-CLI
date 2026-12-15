@@ -1496,4 +1496,3 @@ exception_case_count: 0
                 "subset: equation_hard": 0.8526380124777183,
                 "subset: layout_hard": 0.8359450216450216,
                 "subset: table_hard": 0.9833000000000001,
-
