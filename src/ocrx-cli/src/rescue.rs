@@ -137,7 +137,11 @@ pub fn run_rescue_phase(
             command.arg("--offline");
         }
         let status = command.status()?;
-        if !status.success() {
+        // Exit 10 = partial: some requested pages rescued, others not —
+        // merge the successes and keep the failures in still_failed.
+        // Other non-zero codes (3/130) mean the subscan itself failed —
+        // skip the merge but keep the doc partial.
+        if !status.success() && status.code() != Some(10) {
             continue;
         }
         let merged_pages = merge_rescued_pages(

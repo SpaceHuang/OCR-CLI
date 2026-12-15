@@ -3281,6 +3281,67 @@ fn run_scan_via_application(options: ScanOptions) -> ! {
             Err(error) => eprintln!("warning: rescue phase failed: {error}"),
         }
     }
+    // BLOCK-5/R2: per-doc result.json refresh for rescued documents —
+    // counters recomputed from the merged checkpoints. Runs for BOTH
+    // single- and multi-input modes (before any summary serialization so
+    // the JSON stdout aggregate and the final exit code agree).
+    if let Some(report) = &rescue_report {
+        for doc in &report.docs {
+            if doc.merged_pages.is_empty() {
+                continue;
+            }
+            let Ok(counters) = crate::rescue::recount_document(&doc.output_dir) else {
+                continue;
+            };
+            let Some(document) = outcome.documents.iter().find(|d| d.input == doc.input) else {
+                continue;
+            };
+            let status =
+                if counters.failed == 0 && counters.truncated == 0 && counters.degenerated == 0 {
+                    "success"
+                } else {
+                    "partial"
+                };
+            let result_json = serialize_scan_result(&ScanResultFields {
+                model_identity: document.identity.as_ref(),
+                model_origin: if scan_is_custom { Some("custom") } else { None },
+                status,
+                input: &document.input,
+                markdown_path: document.markdown_path.as_deref(),
+                output_dir: &document.output_dir,
+                profile: &options.profile,
+                required_quality_tier: &options.quality_tier,
+                document_type: &document.document_type,
+                ocr_model_loaded: document.identity.is_some(),
+                backend: document.backend.as_deref().unwrap_or("cpu"),
+                total_pages: counters.total,
+                completed_pages: counters.completed,
+                failed_pages: counters.failed,
+                truncated_pages: counters.truncated,
+                degenerated_pages: counters.degenerated,
+                think_blocks_stripped_total: document.summary.think_blocks_stripped,
+                warnings: document.summary.warnings.clone(),
+                diagnostics: document.summary.diagnostics.clone(),
+                pdf_routing: document.pdf_routing.clone(),
+                routing_counts: app_counts(&document.routing_counts),
+                image_dir: &document.output_dir.join("images"),
+                image_count: document.images_count,
+                elapsed_ms: document.elapsed_ms,
+                reread_json: reread_result_identity(
+                    reread.as_ref(),
+                    &document.summary.structure_reread_json,
+                    document.summary.tables_reread_total,
+                    document.summary.replaced_total,
+                ),
+            });
+            if let Err(error) = ocrx_output::atomic_write(
+                document.output_dir.join("result.json"),
+                result_json.as_bytes(),
+            ) {
+                eprintln!("warning: result.json refresh failed: {error}");
+            }
+        }
+    }
     // Multi-input: scan-summary.json + aggregate exit (X1.3/X1.4).
     if multi {
         let documents: Vec<ScanSummaryDocument> = doc_results
@@ -3313,68 +3374,6 @@ fn run_scan_via_application(options: ScanOptions) -> ! {
             if report_format == ReportFormat::Json {
                 reporter.stdout.push_str(&summary);
                 reporter.stdout.push('\n');
-            }
-            // BLOCK-5: per-doc result.json refresh for rescued documents —
-            // counters recomputed from the merged checkpoints.
-            if let Some(report) = &rescue_report {
-                for doc in &report.docs {
-                    if doc.merged_pages.is_empty() {
-                        continue;
-                    }
-                    let Ok(counters) = crate::rescue::recount_document(&doc.output_dir) else {
-                        continue;
-                    };
-                    let Some(document) = outcome.documents.iter().find(|d| d.input == doc.input)
-                    else {
-                        continue;
-                    };
-                    let status = if counters.failed == 0
-                        && counters.truncated == 0
-                        && counters.degenerated == 0
-                    {
-                        "success"
-                    } else {
-                        "partial"
-                    };
-                    let result_json = serialize_scan_result(&ScanResultFields {
-                        model_identity: document.identity.as_ref(),
-                        model_origin: if scan_is_custom { Some("custom") } else { None },
-                        status,
-                        input: &document.input,
-                        markdown_path: document.markdown_path.as_deref(),
-                        output_dir: &document.output_dir,
-                        profile: &options.profile,
-                        required_quality_tier: &options.quality_tier,
-                        document_type: &document.document_type,
-                        ocr_model_loaded: document.identity.is_some(),
-                        backend: document.backend.as_deref().unwrap_or("cpu"),
-                        total_pages: counters.total,
-                        completed_pages: counters.completed,
-                        failed_pages: counters.failed,
-                        truncated_pages: counters.truncated,
-                        degenerated_pages: counters.degenerated,
-                        think_blocks_stripped_total: document.summary.think_blocks_stripped,
-                        warnings: document.summary.warnings.clone(),
-                        diagnostics: document.summary.diagnostics.clone(),
-                        pdf_routing: document.pdf_routing.clone(),
-                        routing_counts: app_counts(&document.routing_counts),
-                        image_dir: &document.output_dir.join("images"),
-                        image_count: document.images_count,
-                        elapsed_ms: document.elapsed_ms,
-                        reread_json: reread_result_identity(
-                            reread.as_ref(),
-                            &document.summary.structure_reread_json,
-                            document.summary.tables_reread_total,
-                            document.summary.replaced_total,
-                        ),
-                    });
-                    if let Err(error) = ocrx_output::atomic_write(
-                        document.output_dir.join("result.json"),
-                        result_json.as_bytes(),
-                    ) {
-                        eprintln!("warning: result.json refresh failed: {error}");
-                    }
-                }
             }
         }
     }
