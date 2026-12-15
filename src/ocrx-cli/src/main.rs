@@ -3371,6 +3371,12 @@ fn run_scan_via_application(options: ScanOptions) -> ! {
             if let Ok(mut value) = serde_json::from_str::<serde_json::Value>(&summary) {
                 value["rescue_pages_attempted"] = serde_json::Value::from(report.attempted);
                 value["rescue_pages_rescued"] = serde_json::Value::from(report.rescued);
+                let still: u32 = report
+                    .docs
+                    .iter()
+                    .map(|d| d.still_failed_pages.len() as u32)
+                    .sum();
+                value["rescue_pages_still_failed"] = serde_json::Value::from(still);
                 if let Some(model) = &options.rescue_model {
                     value["rescue_model"] = serde_json::Value::String(model.clone());
                 }
