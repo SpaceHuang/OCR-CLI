@@ -43,3 +43,5 @@ plugins/*/.devhost/
 
 # model-integration spikes (downloads, scratch binaries, outputs)
 /spike/
+target-c/
+target-v6/
