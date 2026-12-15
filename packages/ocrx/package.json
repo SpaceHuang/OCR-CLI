@@ -1,5 +1,5 @@
 {
-  "name": "ocrx",
+  "name": "@ocrx/ocrx",
   "version": "0.2.0",
   "description": "Agent-native, local-first PDF OCR CLI: turn PDFs into Markdown with formulas, tables and figures, entirely on your machine. Installs the ocrx command.",
   "license": "Apache-2.0",

@@ -1,17 +1,17 @@
 # OCRX npm 主线安装需求 v0.3
 
-状态：草案。范围与前五项决策已于 2026-12-16 确认；主包启动器已实现（`packages/ocrx/`，未发布），待评审；第 6 项待定
+状态：草案。范围与前五项决策已于 2026-12-16 确认，决策 1（包名）同日修订为 `@ocrx/ocrx`；主包启动器已实现（`packages/ocrx/`，未发布），待评审；第 6 项待定
 日期：2026-12-16
 适用产品：`ocrx`：新增 npm 主包与启动器，调整 `@ocrx/dsh`，重写 Skill 与文档
 范围边界：只解决"能正常访问 GitHub 与 npm 的用户如何方便地安装"。国内网络适配与 GPU 加装见 `followup-china-network-and-gpu.md`。
 
 ## 1. 目标
 
-**两条命令、一句话拿到第一份 Markdown：`npm install -g ocrx`，`ocrx skill install`，然后对 Agent 说"把这个 PDF 转成 Markdown"。**
+**两条命令、一句话拿到第一份 Markdown：`npm install -g @ocrx/ocrx`，`ocrx skill install`，然后对 Agent 说"把这个 PDF 转成 Markdown"。**
 
 成功的标准：
 
-- 冷缓存、registry 为官方源时 `npm install -g ocrx` 成功，`ocrx version` 退出码 0（Windows x64、Apple 芯片 Mac 各一次）。
+- 冷缓存、registry 为官方源时 `npm install -g @ocrx/ocrx` 成功，`ocrx version` 退出码 0（Windows x64、Apple 芯片 Mac 各一次）。
 - `ocrx skill install` 后，重启 Claude Code 或 Codex 能加载 Skill。
 - 首次结果不超过 3 步人工动作、2 轮对话，不需要读文档。
 - 装不上时第一次运行就给出原因和解法，且非零退出。
@@ -20,7 +20,7 @@
 
 | # | 问题 | 根因 |
 | --- | --- | --- |
-| A1 | npm 上装不出 `ocrx` 命令 | `ocrx` 等名字 404；已发布的三个包都没有 `bin`；普通 npm 装插件报 `ETARGET` |
+| A1 | npm 上装不出 `ocrx` 命令 | 不带 scope 的 `ocrx` 查询为 404，但注册表拒绝注册它；已发布的三个包都没有 `bin`；普通 npm 装插件报 `ETARGET` |
 | A2 | README 的入口走不通 | 只写了 `ocrx skill install`，前提是已装好；归档里没有安装器 |
 | A3 | 装了用不了却没有提示 | 平台不匹配时平台包被静默跳过；插件的修复建议在不支持的平台上是死路 |
 | A4 | DSH 新版本拒装插件 | `engines.dsh` 停在 0.2.2 线，DSH `latest` 是 `0.3.0-rc.2` |
@@ -40,7 +40,7 @@
 | 步骤 | 用户 | 结果 |
 | --- | --- | --- |
 | 1 | 看 README 或 npm 页面 | 30 秒内看到效果示例和三步开始 |
-| 2 | `npm install -g ocrx` | 得到 `ocrx` 命令，下载量不到 10 MB |
+| 2 | `npm install -g @ocrx/ocrx` | 得到 `ocrx` 命令，下载量不到 10 MB |
 | 3 | `ocrx skill install` | 提示"重启 Agent 后直接说：把 xxx.pdf 转成 Markdown" |
 | 4 | 对 Agent 说需求 | Agent：`doctor` → `ocrx model install`（有进度，超过 2 分钟放后台）→ `ocrx scan … --offline` → 交付 `document.md` 并请人复核 |
 | 5 | 日常使用 | 长文档后台执行，中断后 `--resume` |
@@ -53,12 +53,12 @@ DSH 用户用法不变（`dsh plugin add @ocrx/dsh`），只修 A3、A4。
 
 | 包 | 作用 | 本期变化 |
 | --- | --- | --- |
-| `ocrx`（新） | Node 启动器，带 `bin` | 新增；源码在 `packages/ocrx/`，已通过单测与本机安装验证 |
+| `@ocrx/ocrx`（新） | Node 启动器，带 `bin`，命令名是 `ocrx` | 新增；源码在 `packages/ocrx/`，已通过单测与本机安装验证 |
 | `@ocrx/ocrx-win32-x64` | Windows x64 CPU 二进制 | 重发为 CI 产物（A8） |
 | `@ocrx/ocrx-darwin-arm64` | Apple 芯片 Mac，Metal 构建 | 不变（已核对与 CI 产物一致） |
 | `@ocrx/dsh` | DSH 插件 | 放宽版本窗口、改缺包提示 |
 
-主包约束：零运行时依赖；无安装脚本；不声明 `engines`（启动器只用 Node 12 就有的 API，不制造额外门槛）；`optionalDependencies` 精确钉两个平台包；不声明 `os` / `cpu`；版本与 workspace 同节奏；包内 README 即 npm 页面。`ocrx` 这个名字无法预留，发布前再确认未被占用（2026-12-16 复查仍为 404）。
+主包约束：零运行时依赖；无安装脚本；不声明 `engines`（启动器只用 Node 12 就有的 API，不制造额外门槛）；`optionalDependencies` 精确钉两个平台包；不声明 `os` / `cpu`；版本与 workspace 同节奏；包内 README 即 npm 页面。不带 scope 的 `ocrx` 无法预留：2026-12-16 实测查询为 404，但发布被注册表以"与已有包名过于相似"拒绝（见决策 1）。
 
 ### 5.2 启动器 `bin/ocrx.js`
 
@@ -75,7 +75,7 @@ DSH 用户用法不变（`dsh plugin add @ocrx/dsh`），只修 A3、A4。
 | 情形 | 提示要点 | 退出码 |
 | --- | --- | --- |
 | 平台不支持 | "暂不支持 `<key>`，当前支持 Windows x64 与 Apple 芯片 Mac"，附进度链接 | 78 |
-| 缺平台包 | "跳过了可选依赖 → `npm install -g ocrx --include=optional`；仍失败查 `npm config get omit`，不得含 `optional`" | 78 |
+| 缺平台包 | "跳过了可选依赖 → `npm install -g @ocrx/ocrx --include=optional`；仍失败查 `npm config get omit`，不得含 `optional`" | 78 |
 | 二进制无法启动 | "可能是安装不完整，请重新安装" | 78 |
 | 加载器失败（退出码不小于 `0xC0000000`） | "可能缺运行库或安装不完整，请重新安装" | 原样透传 |
 
@@ -126,14 +126,14 @@ DSH 用户用法不变（`dsh plugin add @ocrx/dsh`），只修 A3、A4。
 
 ### 5.9 发布流程
 
-顺序：预检 → 平台包 → `ocrx` → `@ocrx/dsh` → 验证 → 公告。预检中的"DSH `latest` 落在窗口内"只约束 `@ocrx/dsh`。
+顺序：预检 → 平台包 → `@ocrx/ocrx` → `@ocrx/dsh` → 验证 → 公告。预检中的"DSH `latest` 落在窗口内"只约束 `@ocrx/dsh`。
 
 平台包只能取 CI 产物，不从本机暂存目录打包（A8）。CI 发布改用 npm trusted publishing（OIDC）：需要 2FA 的账户用令牌发布会报 `EOTP`，而绕过 2FA 的令牌已不能做账户管理，并将在 2027 年初失去直接发布权限。
 
 公告前必须通过（干净环境、冷缓存、registry 为官方源）：
 
-1. `npm install -g ocrx@<版本>` 后 `ocrx version` 退出码 0，输出的版本号等于 `<版本>`，`ocrx doctor --report json` 可解析。
-2. `npx ocrx@<版本> version` 成功。
+1. `npm install -g @ocrx/ocrx@<版本>` 后 `ocrx version` 退出码 0，输出的版本号等于 `<版本>`，`ocrx doctor --report json` 可解析。
+2. `npx @ocrx/ocrx@<版本> version` 成功。
 3. 不支持的平台（Linux runner 或 `--os` / `--cpu` 覆盖）得到退出码 78 与提示。
 4. 窗口内的 DSH 版本上 `dsh plugin add` 冒烟通过。
 5. 空缓存完成一次 `ocrx model install` 和一次真实扫描。
@@ -159,14 +159,14 @@ DSH 用户用法不变（`dsh plugin add @ocrx/dsh`），只修 A3、A4。
 
 ## 8. 决策记录（2026-12-16）
 
-1. **主包名 `ocrx`。** 包名等于命令名。它是公共名字，首个版本发布前再确认未被占用。
+1. **主包名 `@ocrx/ocrx`，命令名 `ocrx`（2026-12-16 修订，原定 `ocrx`）。** 不带 scope 的 `ocrx` 被 npm 以"与已有包名 rx、ora、cpx、crc、docx 过于相似"拒绝注册，这是服务端的防抢注规则。带 scope 的名字不受该检查，又落在已有的 `@ocrx` 组织里，别人无法占用；只授权 `@ocrx` scope 的发布令牌也能用。想要回不带 scope 的名字只能向 npm Support 申诉，周期与结果都不可控，不作为计划内的路。首发时误发了 `@ocrx/cli@0.2.0`，内容与 `@ocrx/ocrx@0.2.0` 相同，只是包名与提示里的安装命令不同，需撤回或标记弃用。
 2. **启动器退出码 78。** 新增的专用值，写入 README 退出码表；真实 CLI 不会产生它。
 3. **`engines.dsh` 扩到 `>=0.2.2-rc.5 <0.4.0-0`。** 前提是在 DSH 0.3.0-rc.2 上通过装载冒烟。0.3 线里未验证的补丁版本由 DSH 版本跟踪任务（P1）兜底。
 4. **`scan` 保留自动下载。** 人类直接使用的行为不变；Agent 路径由 Skill 规定先装模型、再带 `--offline` 扫描。取消自动下载属于破坏性变更，下个版本单独评估。
 5. **首次使用的改动只留 N2 与 N4，N3 降到 P1。** N3 的能力暂由 `doctor` 的 `installed_profiles` 与现有的 `ocrx model recommend` 替代。
-6. **待定：首发是否先占用包名。**
-   - A：现在发布 `ocrx@0.2.0`。名字今天到手，命令行可直接使用。Windows 二进制自报 `0.1.0`（A8）与旧 Skill（A5）留给 0.2.1，与 GitHub Release v0.2.0 的现状相同；0.2.1 之前不公告。
-   - B：先重发平台包，再发 `ocrx@0.2.1`。首发即干净，但要多等 CI 改造与一次发布周期，名字在此期间可能被占。
+6. **待定：0.2.0 是否先发。** 包名已在 `@ocrx` 组织内，不存在被抢的问题，这不再是抢时间的事。
+   - A：现在发布 `@ocrx/ocrx@0.2.0`。npm 安装链路提前上线并得到验证；Windows 二进制自报 `0.1.0`（A8）与旧 Skill（A5）留给 0.2.1，与 GitHub Release v0.2.0 的现状相同；0.2.1 之前不公告。
+   - B：先重发平台包，再发 `@ocrx/ocrx@0.2.1`。只发一次，首发即干净，代价是 npm 渠道晚几天上线。
 
 ## 9. 依据
 
@@ -177,6 +177,7 @@ DSH 用户用法不变（`dsh plugin add @ocrx/dsh`），只修 A3、A4。
 - 启动器与真实扫描（2026-12-16，Windows 11，npm 10.9.2，Node 22.16，CPU）：`packages/ocrx` 单测 7 项通过；`npm pack` 只含 LICENSE、README.md、`bin/ocrx.js`、package.json（8.1 kB）；装入临时全局前缀后 `ocrx`、`ocrx.cmd`、`ocrx.ps1` 三个入口都能运行，`doctor --report json` 的 stdout 是单个 JSON 对象，中文加空格的路径原样到达，移除平台包后退出码 78。用 npm 上现有的平台包扫描一页中文带公式的 PDF：退出码 0，49 秒，`result.json` 为 1 页完成、0 截断、0 退化。`skill install` 指向临时项目目录可用，未改动真实的 `~/.claude` 与 `~/.codex`。macOS 与 Ctrl-C 行为未验证。
 - 平台包核对（2026-12-16）：CI 运行 46328460633 的 `publish npm packages` 作业在 15:15 UTC 因 `EOTP` 失败，三个包的 0.2.0 都在 15:26–15:34 UTC 发布。Windows 包里的 `ocrx.exe` 自报 `ocrx 0.1.0`，文件头时间戳为 11-27 09:06（+0800），早于 tag 提交（11-30 05:48）；它与 tag 的 Rust 差异共 147 行，除版本号外都是表格结构重读的修复，该功能需要 Python 边车。与 CI 构建的 v0.2.0 逐项对比，`doctor`、`model`、`skill` 各命令的输出只有 `version` 字段不同。macOS 包里的 `bin/ocrx` 与 CI 产物的 SHA-256 相同。
 - npm 包内 Skill：`skill install` 写出的 SKILL.md 标记 `version=0.1.0`，第 14 行要求 `--model ovisocr2`，第 2、5 条禁止下载模型并要求只用已安装的 OvisOCR2。它规定的命令在 npm 二进制上可运行（28 秒，退出码 0）。
-- npm 令牌政策：自 2026-07-31 起绕过 2FA 的令牌不能再做账户与包管理，直接发布权限随后取消；官方建议自动发布改用 trusted publishing（OIDC）或 staged publishing（`blog.github.com/changelog/2026-07-31-restricting-npm-bypass-2fa-granular-access-tokens/`）。
+- 首发凭据（2026-12-16 实测）：用本机 `.npmrc` 里的令牌发布 `ocrx`，`PUT https://registry.npmjs.org/ocrx` 返回 403 `You may not perform that action with these credentials`，没有进入两步验证。该令牌与账户上列出的可写令牌不是同一个，与 `docs/develop/dsh-plugin-npm-setup-guide-2026-11-26.md` 里只授权 `@ocrx` scope 的那一枚吻合；不带 scope 的 `ocrx` 不在其范围内。换成 All packages 的细粒度令牌后过了这一关，注册表随即以另一条理由拒绝：`Package name too similar to existing packages rx,ora,cpx,crc,docx`，并建议改成带 scope 的名字。可见"查询为 404"不等于"能注册"。创建新包需要对它有权限的凭据：交互式登录得到的凭据，或 Packages and scopes 选 All packages 的细粒度令牌；发到 `@ocrx` scope 下则原有的 scope 令牌即可。npm 10.9.2 的 `npm login` 会覆盖 `.npmrc` 中该源的令牌且不吊销旧令牌，`npm logout` 会请求吊销。
+- npm 令牌政策：自 2026-07-31 起绕过 2FA 的令牌不能再做账户与包管理，直接发布权限随后取消；官方建议自动发布改用 trusted publishing（OIDC）或 staged publishing（`blog.github.com/changelog/2026-07-31-restricting-npm-bypass-2fa-granular-access-tokens/`）。用令牌发布直接 403 也是一个未关闭的公开问题（`github.com/npm/cli/issues/9268`）。
 - 未验证：Codex 沙箱与 macOS 非登录 shell 的 PATH 是推断；中文与空格路径只在 Windows 11 验证。空缓存下的首次模型下载没有实测，这台机器连不上 huggingface.co。
 - 待确认：把 `OCRX_MODEL_CACHE` 指向空目录后，`doctor` 报 `installed_profiles` 为空，而 `scan --offline` 仍从默认缓存加载模型并成功。CI 构建的 v0.2.0 表现相同，不是 npm 打包造成的。

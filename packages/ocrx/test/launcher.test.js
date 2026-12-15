@@ -95,7 +95,7 @@ test('end to end: missing package writes to stderr only and exits 78', (t) => {
   // This test tree has no platform package installed.
   assert.equal(result.status, EXIT_CODE_UNAVAILABLE);
   assert.equal(result.stdout, '');
-  assert.match(result.stderr, /npm install -g ocrx --include=optional/);
+  assert.match(result.stderr, /npm install -g @ocrx\/ocrx --include=optional/);
 });
 
 test('end to end: unsupported platform writes to stderr only and exits 78', (t) => {

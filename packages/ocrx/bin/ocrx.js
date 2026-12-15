@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 
-// ocrx launcher: the `bin` entry of the `ocrx` npm package.
+// ocrx launcher: the `bin` entry of the `@ocrx/ocrx` npm package.
 //
 // npm installs the real binary through an optional platform package
 // (@ocrx/ocrx-<os>-<arch>). This file finds it, starts it with the caller's
@@ -42,8 +42,8 @@ function unsupportedPlatformLines(key) {
 function missingPackageLines(name) {
   return [
     `ocrx: the binary package for this platform is not installed / 未找到本机二进制包: ${name}`,
-    'It is an optional dependency of the ocrx package and was skipped or failed during install.',
-    'Fix / 修复: npm install -g ocrx --include=optional',
+    'It is an optional dependency of the @ocrx/ocrx package and was skipped or failed during install.',
+    'Fix / 修复: npm install -g @ocrx/ocrx --include=optional',
     'If it keeps happening, check / 仍然失败请检查: npm config get omit  (it must not list "optional").',
   ];
 }
@@ -51,14 +51,14 @@ function missingPackageLines(name) {
 function launchFailureLines(detail) {
   return [
     `ocrx: the binary could not start / 二进制未能启动: ${detail}`,
-    'Likely an incomplete install. Reinstall / 可能是安装不完整，请重新安装: npm install -g ocrx',
+    'Likely an incomplete install. Reinstall / 可能是安装不完整，请重新安装: npm install -g @ocrx/ocrx',
   ];
 }
 
 function loaderFailureLines(code) {
   return [
     `ocrx: the binary exited before doing any work / 二进制未能启动 (exit code ${code}, 0x${code.toString(16).toUpperCase()}).`,
-    'Likely a missing runtime library or an incomplete install. Reinstall / 可能缺运行库或安装不完整，请重新安装: npm install -g ocrx',
+    'Likely a missing runtime library or an incomplete install. Reinstall / 可能缺运行库或安装不完整，请重新安装: npm install -g @ocrx/ocrx',
   ];
 }
 

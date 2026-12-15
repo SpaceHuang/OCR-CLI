@@ -3359,12 +3359,24 @@ fn run_scan_via_application(options: ScanOptions) -> ! {
                 elapsed_ms: 0,
             })
             .collect();
-        let summary = scan_summary_json(
+        let mut summary = scan_summary_json(
             &resolved_inputs,
             output_root.as_deref().unwrap_or(Path::new(".")),
             &documents,
             started.elapsed().as_millis(),
         );
+        // BLOCK-5/R2: inject rescue counters (rescue.rs's internal refresh
+        // is subsumed by this post-rescue enrichment).
+        if let Some(report) = &rescue_report {
+            if let Ok(mut value) = serde_json::from_str::<serde_json::Value>(&summary) {
+                value["rescue_pages_attempted"] = serde_json::Value::from(report.attempted);
+                value["rescue_pages_rescued"] = serde_json::Value::from(report.rescued);
+                if let Some(model) = &options.rescue_model {
+                    value["rescue_model"] = serde_json::Value::String(model.clone());
+                }
+                summary = serde_json::to_string(&value).unwrap_or(summary);
+            }
+        }
         if let Some(root) = &output_root {
             if let Err(error) =
                 ocrx_output::atomic_write(root.join("scan-summary.json"), summary.as_bytes())

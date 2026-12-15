@@ -4,12 +4,14 @@
 
 **Agent 原生、本地优先的 PDF OCR。** 把 PDF 转成带公式、表格和插图的 Markdown，文档不出本机。
 
+The npm package is named `@ocrx/ocrx`; it installs the `ocrx` command. / npm 包名是 `@ocrx/ocrx`，安装后得到的命令是 `ocrx`。
+
 ## Install / 安装
 
 Requires Node.js and npm / 需要 Node.js 与 npm：
 
 ```bash
-npm install -g ocrx
+npm install -g @ocrx/ocrx
 ocrx doctor
 ```
 
@@ -42,7 +44,7 @@ OCR is probabilistic: review important results / OCR 结果需要人工复核。
 This npm package is a small launcher. The binary comes from a platform package (`@ocrx/ocrx-win32-x64` or `@ocrx/ocrx-darwin-arm64`) installed as an optional dependency. If it was skipped / 如果安装时被跳过：
 
 ```bash
-npm install -g ocrx --include=optional
+npm install -g @ocrx/ocrx --include=optional
 ```
 
 ## License
