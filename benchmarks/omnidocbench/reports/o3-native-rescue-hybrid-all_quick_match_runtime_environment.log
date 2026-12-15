@@ -7,7 +7,7 @@ python_prefix: /opt/miniconda310/envs/omnidocbench_v16_smoke_20260408_py310
 conda_env: omnidocbench_v16_smoke_20260408_py310
 conda_prefix: /opt/miniconda310/envs/omnidocbench_v16_smoke_20260408_py310
 libc: glibc 2.35
-uname: Linux 6337972e992b 5.15.167.4-microsoft-standard-WSL2 #1 SMP Tue Nov 5 00:21:55 UTC 2024 x86_64 x86_64
+uname: Linux 36d1ac6e4a27 5.15.167.4-microsoft-standard-WSL2 #1 SMP Tue Nov 5 00:21:55 UTC 2024 x86_64 x86_64
 os_release: {"BUG_REPORT_URL": "https://bugs.launchpad.net/ubuntu/", "HOME_URL": "https://www.ubuntu.com/", "ID": "ubuntu", "ID_LIKE": "debian", "NAME": "Ubuntu", "PRETTY_NAME": "Ubuntu 22.04.5 LTS", "PRIVACY_POLICY_URL": "https://www.ubuntu.com/legal/terms-and-policies/privacy-policy", "SUPPORT_URL": "https://help.ubuntu.com/", "UBUNTU_CODENAME": "jammy", "VERSION": "22.04.5 LTS (Jammy Jellyfish)", "VERSION_CODENAME": "jammy", "VERSION_ID": "22.04"}
 [system_packages]
 package_manager: dpkg-query
