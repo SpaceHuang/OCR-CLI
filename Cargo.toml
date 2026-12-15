@@ -14,6 +14,7 @@ members = [
     "src/ocrx-ovisocr3",
     "src/ocrx-paddleocrvl",
     "src/ocrx-layout",
+    "src/ocrx-table-structure",
     "src/ocrx-scan",
     "src/ocrx-eval",
     "src/ocrx-skill",
