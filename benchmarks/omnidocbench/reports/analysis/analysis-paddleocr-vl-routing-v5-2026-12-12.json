@@ -67,6 +67,11 @@
       "detail": "Zero-cost proxy: 71 o3 bad pages (62 partial + 9 extra silent drops) scanned with the paddle v5 rescue pipeline, hybrid-replaced into o3-full-cuda predictions, official all-split eval: Overall 94.80 (+3.03 over o3 91.77). text +0.0258, reading +0.0193, table TEDS +0.0560 (paddle table routing beats o3/M4.2 on newspaper pages), formula +0.0092 — every component up. The pages are rescuable and the machinery works on them; a full port = o3 RegionDecoder adapter (o3 whole-page prompt on region crops) replacing the paddle decoder in the same trigger framework.",
       "expected_port_gain": "~+3 needs o3 crop-decode quality ~= paddle (unproven); conservative floor +1.0 (62 partial pages alone, paddle-slope scaling)",
       "artifacts": "reports/o3-paddle-rescue-hybrid-*, scans/paddleocr-vl-o3-rescue-proxy/"
+    },
+    "o3_native_rescue_port": {
+      "verdict": "GO — +0.82 official",
+      "detail": "o3-native rescue (o3 whole-page prompt on region crops, no task tags, no sidecar) on the 71 bad pages, hybrid into o3-full-cuda: Overall 92.59 (+0.82). text 0.9592 (+0.0273), reading 0.8667 (+0.0169), formula 0.9723 (+0.0094), table 0.8462 (-0.0120 — the M4.2 SLANet sidecar degraded to off without OCRX_TABLE_ENGINE_CMD; restoring it is a separate lever worth ~+0.056 per the paddle proxy). 70/71 success, 31.1 min.",
+      "ops_notes": "o3 lives in the DEFAULT cache (AppData/Local/ocrx) not the vl18 spike cache — scans mixing paddle assets and o3 need the layout ONNX copied across or a shared cache root. Output dirs from failed runs are refused by the output policy (rm before relaunch). The M4.2 table arm requires OCRX_TABLE_ENGINE_CMD (python sidecar)."
     }
   },
   "artifacts": {
