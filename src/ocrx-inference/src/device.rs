@@ -64,6 +64,15 @@ impl DeviceManagerImpl {
     }
 }
 
+/// N8 (npm-primary-distribution v0.3 §5.6): `auto` may only choose Vulkan
+/// when at least one DISCRETE GPU is present. Any Vulkan device (an
+/// integrated GPU included) satisfies the loader availability probe, but
+/// offloading a 764 MiB model onto an iGPU is never the right default.
+#[must_use]
+pub fn vulkan_usable_for_auto(vulkan_available: bool, discrete_device_count: usize) -> bool {
+    vulkan_available && discrete_device_count > 0
+}
+
 impl Default for DeviceManagerImpl {
     fn default() -> Self {
         Self::new(
@@ -81,6 +90,10 @@ impl DeviceManager for DeviceManagerImpl {
         self.snapshot_with_probe(self.probe.as_ref())
     }
 
+    fn vulkan_discrete_indices(&self) -> Vec<u32> {
+        self.probe.vulkan_discrete_indices()
+    }
+
     /// Selects a device: explicit requests must be available (no silent
     /// reselection); `auto` follows the frozen priority
     /// `metal > cuda > vulkan > cpu` over the availability flags.
@@ -91,10 +104,16 @@ impl DeviceManager for DeviceManagerImpl {
     /// backend, [`InferenceError::InvalidTask`] for unknown names.
     fn select(&self, requested: &str) -> Result<BackendId, InferenceError> {
         let snapshot = self.snapshot();
+        // N8: under `auto` Vulkan additionally requires a discrete GPU;
+        // explicit requests keep the plain availability check.
+        let vulkan_usable = vulkan_usable_for_auto(
+            snapshot.vulkan_available,
+            self.probe.vulkan_discrete_indices().len(),
+        );
         let priority = [
             ("metal", snapshot.metal_available),
             ("cuda", snapshot.cuda_available),
-            ("vulkan", snapshot.vulkan_available),
+            ("vulkan", vulkan_usable),
             ("cpu", snapshot.cpu_available),
         ];
         match requested {
@@ -280,6 +299,7 @@ mod tests {
             metal_available: metal,
             cuda_available: cuda,
             vulkan_available: vulkan,
+            vulkan_discrete_indices: Vec::new(),
             cpu_available: cpu,
         }
     }
@@ -320,6 +340,64 @@ mod tests {
         let devices = manager(probe(16, false, false, false, true));
         let backends = devices.compiled_backends();
         assert!(backends.iter().any(|backend| backend.as_str() == "cpu"));
+    }
+
+    // --- N8 (npm-primary-distribution v0.3 §5.6): `auto` treats Vulkan as
+    // a discrete-GPU backend; an integrated-only host stays on CPU. ------
+
+    fn probe_with_discrete(memory: u64, vulkan: bool, discrete: Vec<u32>) -> FakeSystemProbe {
+        FakeSystemProbe {
+            memory_gb: Some(memory),
+            vulkan_available: vulkan,
+            vulkan_discrete_indices: discrete,
+            ..FakeSystemProbe::default()
+        }
+    }
+
+    #[test]
+    fn vulkan_usable_for_auto_requires_a_discrete_gpu() {
+        // The pure N8 rule: any Vulkan device satisfies the loader probe,
+        // but `auto` may only choose Vulkan when a DISCRETE one exists.
+        assert!(vulkan_usable_for_auto(true, 1));
+        assert!(vulkan_usable_for_auto(true, 2));
+        assert!(
+            !vulkan_usable_for_auto(true, 0),
+            "integrated-only must not enable Vulkan for auto"
+        );
+        assert!(!vulkan_usable_for_auto(false, 1));
+    }
+
+    #[test]
+    fn auto_skips_vulkan_when_only_integrated_gpus_report() {
+        let devices = manager(probe_with_discrete(16, true, Vec::new()));
+        // Without the vulkan feature the backend is unavailable anyway; with
+        // it, N8 must demote an integrated-only host to CPU.
+        assert_eq!(devices.select("auto").unwrap().as_str(), "cpu");
+    }
+
+    #[test]
+    fn auto_prefers_vulkan_when_a_discrete_gpu_is_present() {
+        let devices = manager(probe_with_discrete(16, true, vec![0]));
+        if Backend::Vulkan.is_compiled() {
+            assert_eq!(devices.select("auto").unwrap().as_str(), "vulkan");
+        } else {
+            // The rule only bites on vulkan builds; elsewhere cpu wins for
+            // the plain compiled-intersection reason.
+            assert_eq!(devices.select("auto").unwrap().as_str(), "cpu");
+        }
+    }
+
+    #[test]
+    fn explicit_vulkan_is_unaffected_by_the_discrete_requirement() {
+        let devices = manager(probe_with_discrete(16, true, Vec::new()));
+        if Backend::Vulkan.is_compiled() {
+            assert_eq!(devices.select("vulkan").unwrap().as_str(), "vulkan");
+        } else {
+            assert!(matches!(
+                devices.select("vulkan"),
+                Err(InferenceError::DeviceUnavailable(_))
+            ));
+        }
     }
 
     #[test]

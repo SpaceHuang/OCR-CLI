@@ -213,6 +213,13 @@ pub trait DeviceManager {
     /// Current memory/hardware/compiled-capability snapshot.
     fn snapshot(&self) -> ResourceSnapshot;
 
+    /// N8 (npm-primary-distribution v0.3 §5.6): indices of the DISCRETE
+    /// Vulkan physical devices in loader enumeration order (empty = none).
+    /// Hosts use it to pin `GGML_VK_VISIBLE_DEVICES` for the auto path.
+    fn vulkan_discrete_indices(&self) -> Vec<u32> {
+        Vec::new()
+    }
+
     /// Selects a device: an explicitly requested unavailable device is an
     /// error (no silent reselection); `auto` follows the frozen priority
     /// `metal > cuda > vulkan > cpu`.
