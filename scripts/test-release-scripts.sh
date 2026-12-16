@@ -100,24 +100,19 @@ grep -q 'Ninja' "$PKG" || { echo "package: cuda branch must reference the Ninja 
 grep -q 'vcvars64.bat' "$PKG" || { echo "package: cuda branch must initialize or demand the MSVC x64 env (vcvars64.bat)" >&2; exit 1; }
 grep -q 'CARGO_TARGET_DIR' "$PKG" || { echo "package: cuda branch must set/validate a short CARGO_TARGET_DIR (250-char nested-path limit)" >&2; exit 1; }
 grep -qEi 'clean|Remove-Item' "$PKG" || { echo "package: cuda branch must clean the dirty CMake cache before retry" >&2; exit 1; }
-# --- P2 T1.3: installer GPU variant priority chain (plan §5 T1.3). ---
-# Detection stays nvcuda → vulkan-1 → cpu; the promotion becomes a chain
-# cuda → vulkan → cpu with per-level launch verification and explicit
-# degrade logs.
+# --- Installer contract (decision 8/9, npm-primary-distribution v0.3 §5.9). ---
+# ONE executable — bin/ocrx.exe, the Vulkan build with the CPU backend —
+# plus the bundled loader; the promotion chain (ocrx-cuda/ocrx-vulkan
+# beside a CPU baseline) must stay gone.
 INST="$ROOT_DIR/scripts/install.ps1"
-grep -q 'ocrx-cuda.exe' "$INST" || { echo "install: no cuda chain candidate" >&2; exit 1; }
-grep -q 'ocrx-vulkan.exe' "$INST" || { echo "install: no vulkan chain candidate" >&2; exit 1; }
-grep -q 'nvcuda.dll' "$INST" || { echo "install: nvcuda detection missing" >&2; exit 1; }
-grep -q 'vulkan-1.dll' "$INST" || { echo "install: vulkan detection missing" >&2; exit 1; }
-grep -q "@('ocrx-cuda.exe', 'ocrx-vulkan.exe')" "$INST" \
-  || { echo "install: cuda must precede vulkan in the promotion chain" >&2; exit 1; }
-grep -qEi 'failed to launch|could not start|failed launch' "$INST" \
-  || { echo "install: chain levels must log explicit degrade reasons" >&2; exit 1; }
-# Functional smoke of the installer chain when a PowerShell is available:
-# {cuda+vulkan+cpu, vulkan+cpu, cpu-only} × {nvcuda, vulkan-only, none}.
+grep -q 'Decision 8' "$INST" || { echo "install: single-binary contract comment missing" >&2; exit 1; }
+if grep -q 'VariantOrder' "$INST"; then echo "install: the promotion chain must stay gone" >&2; exit 1; fi
+grep -q "'vulkan-1.dll'" "$INST" || { echo "install: the loader must be a managed name" >&2; exit 1; }
+# Functional smoke of the installer for the single-binary archive shape
+# (incl. the shared-bin foreign-file guarantee) when a PowerShell exists.
 if [[ -n "$PS" ]]; then
-  "$PS" -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$ROOT_DIR/scripts/test-install-chain.ps1" 2>/dev/null || echo "$ROOT_DIR/scripts/test-install-chain.ps1")" \
-    || { echo "install chain smoke matrix failed" >&2; exit 1; }
+  "$PS" -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$ROOT_DIR/scripts/test-install-smoke.ps1" 2>/dev/null || echo "$ROOT_DIR/scripts/test-install-smoke.ps1")" \
+    || { echo "install smoke failed" >&2; exit 1; }
 fi
 # validate-skill.py needs a real Python; on Windows `python3` may be a Store stub.
 PY=""
