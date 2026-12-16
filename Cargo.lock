@@ -731,6 +731,7 @@ name = "ocrx"
 version = "0.2.0"
 dependencies = [
  "ctrlc",
+ "libc",
  "ocrx-core",
  "ocrx-inference",
  "ocrx-inference-api",

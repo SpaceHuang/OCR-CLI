@@ -653,6 +653,19 @@ fn resolve_implicit_default_selection_or_exit(options: &ScanOptions) -> (String,
     }
 }
 
+/// N4 (npm-primary-distribution v0.3 §5.6): bare `model install` installs
+/// the recommended tier — the same frozen implicit (model, profile) pair
+/// the scan and the recommend face resolve (memory ladder; < 6 GiB is the
+/// floor error, surfaced with the exit-6 face).
+fn resolve_bare_install_selection(
+    memory_gb: u64,
+) -> Result<(String, String), ocrx_inference_api::InferenceError> {
+    match resolve_implicit_default_pair(false, "auto", memory_gb) {
+        Some(result) => result,
+        None => unreachable!("the bare-install face always requests the implicit pair"),
+    }
+}
+
 fn default_max_image_tokens(adapter: &str) -> u32 {
     if adapter == "ovisocr3" { 2048 } else { 1024 }
 }
@@ -1411,8 +1424,14 @@ fn parse_model_command(action: &str, args: &[&str]) -> Result<CliCommand, String
         }
         index += 1;
     }
-    if matches!(action, "install" | "remove" | "verify") && profile.is_none() {
+    if matches!(action, "remove" | "verify") && profile.is_none() {
         return Err(format!("model {action} requires a profile"));
+    }
+    // N4 (npm-primary-distribution v0.3 §5.6): bare `model install` installs
+    // the recommended tier, so the pair may both be absent; an explicit
+    // selector still requires a profile (frozen contract).
+    if action == "install" && profile.is_none() && model.is_some() {
+        return Err("model install requires a profile".to_owned());
     }
     Ok(CliCommand::Model {
         action: action.to_owned(),
@@ -1916,6 +1935,28 @@ fn main() {
                 eprintln!("model {action} does not support --assets");
                 std::process::exit(2);
             }
+            // D-14: the cache root resolves through the single entry
+            // (default_cache_root reads OCRX_MODEL_CACHE).
+            let cache_root = ocrx_inference::default_cache_root();
+            let mut composed = compose::compose(Some(cache_root.clone()));
+            // N4: bare `model install` = the recommended tier — the same
+            // implicit pair the scan would resolve. Failure takes the
+            // frozen exit-6 recommendation face.
+            let (model, profile) = if action == "install"
+                && model.is_none()
+                && profile.is_none()
+            {
+                let memory_gb = composed.inference.devices().snapshot().memory_gb;
+                match resolve_bare_install_selection(memory_gb) {
+                    Ok(pair) => (Some(pair.0), Some(pair.1)),
+                    Err(error) => {
+                        eprintln!("profile recommendation failed: {error:?}");
+                        std::process::exit(6);
+                    }
+                }
+            } else {
+                (model, profile)
+            };
             let Some(profile) = profile else {
                 eprintln!("model {action} requires a profile");
                 std::process::exit(2);
@@ -1923,10 +1964,6 @@ fn main() {
             // O3-T09: the selector defaults to the historical DEFAULT_MODEL
             // so the default success strings stay byte-identical.
             let selected = model.unwrap_or_else(|| DEFAULT_MODEL.to_owned());
-            // D-14: the cache root resolves through the single entry
-            // (default_cache_root reads OCRX_MODEL_CACHE).
-            let cache_root = ocrx_inference::default_cache_root();
-            let mut composed = compose::compose(Some(cache_root.clone()));
             match action.as_str() {
                 "verify" => {
                     // T072: verify = content + registry binding via the
@@ -3796,7 +3833,8 @@ mod tests {
         classify_install_error, current_platform, doctor_json_report, document_exit_code,
         final_scan_exit, injected_failure, output_dir_for_doc, parse_command,
         parse_injected_failure_page, parse_page_selection, parse_scan_args, planned_ocr_pages,
-        regions_cache_stale_reason, resolve_config, resolve_scan_inputs, scan_summary_json,
+        regions_cache_stale_reason, resolve_bare_install_selection, resolve_config,
+        resolve_scan_inputs, scan_summary_json,
     };
     use ocrx_core::{
         PageClassification, PageType, PdfReasonCode, ProcessingMethod, RouteConfidence,
@@ -5155,7 +5193,7 @@ mod tests {
 
     #[test]
     fn cli_model_profile_commands_require_a_profile() {
-        for action in ["install", "remove", "verify"] {
+        for action in ["remove", "verify"] {
             let output = run_cli(&["model", action]);
             assert_eq!(output.status.code(), Some(2), "model {action}");
             assert!(output.stdout.is_empty(), "model {action}");
@@ -5165,6 +5203,17 @@ mod tests {
                 "model {action}: {stderr}"
             );
         }
+        // N4 (npm-primary-distribution v0.3 §5.6): bare `model install` no
+        // longer asks for a profile — it installs the recommended tier. An
+        // explicit selector without one keeps the usage face (exit 2).
+        let output = run_cli(&["model", "install", "--model", "ovisocr3"]);
+        assert_eq!(output.status.code(), Some(2), "explicit selector, no profile");
+        assert!(output.stdout.is_empty());
+        let stderr = String::from_utf8(output.stderr).unwrap();
+        assert!(
+            stderr.contains("requires a profile"),
+            "model install --model: {stderr}"
+        );
     }
 
     #[test]
@@ -7341,7 +7390,9 @@ model=ok-ft
         assert!(parse_command(&["clean"]).is_err());
         assert!(parse_command(&["scan"]).is_err());
         assert!(parse_command(&["model", "unknown"]).is_err());
-        assert!(parse_command(&["model", "install"]).is_err());
+        // N4: bare install parses (recommended tier); remove/verify still
+        // demand a profile in every shape.
+        assert!(parse_command(&["model", "install"]).is_ok());
         assert!(parse_command(&["model", "remove"]).is_err());
         assert!(parse_command(&["model", "verify"]).is_err());
         assert!(parse_command(&["model", "remove", "compact", "--offline"]).is_err());
@@ -7703,5 +7754,66 @@ model=ok-ft
             Some(130),
             "the second SIGTERM must force-exit 130 — status {status:?}"
         );
+    }
+
+    // --- N4 (npm-primary-distribution v0.3 §5.6): bare `model install`
+    // installs the recommended tier. --------------------------------------
+
+    #[test]
+    fn bare_model_install_parses_without_model_or_profile() {
+        match parse_command(&["model", "install"]).unwrap() {
+            CliCommand::Model {
+                action,
+                model,
+                profile,
+                ..
+            } => {
+                assert_eq!(action, "install");
+                assert_eq!((model.as_deref(), profile.as_deref()), (None, None));
+            }
+            other => panic!("{other:?}"),
+        }
+        // The transaction flags still compose with the bare form.
+        match parse_command(&[
+            "model",
+            "install",
+            "--offline",
+            "--non-interactive",
+            "--license-accepted",
+        ])
+        .unwrap()
+        {
+            CliCommand::Model {
+                offline,
+                non_interactive,
+                license_accepted,
+                ..
+            } => assert!(offline && non_interactive && license_accepted),
+            other => panic!("{other:?}"),
+        }
+        // An explicit selector still requires a profile (frozen contract).
+        let error = parse_command(&["model", "install", "--model", "ovisocr3"]).unwrap_err();
+        assert_eq!(error, "model install requires a profile");
+        // remove/verify keep requiring a profile in every shape.
+        for action in ["remove", "verify"] {
+            let error = parse_command(&["model", action]).unwrap_err();
+            assert_eq!(error, format!("model {action} requires a profile"));
+        }
+    }
+
+    #[test]
+    fn bare_model_install_resolves_the_frozen_recommended_pair() {
+        // The same ladder the scan and the recommend face use: >= 8 GiB
+        // ovisocr3/quality, 6-7 GiB ovisocr2/balanced, < 6 GiB the floor
+        // error (exit-6 face).
+        assert_eq!(
+            resolve_bare_install_selection(16).unwrap(),
+            ("ovisocr3".to_owned(), "quality".to_owned())
+        );
+        assert_eq!(
+            resolve_bare_install_selection(7).unwrap(),
+            ("ovisocr2".to_owned(), "balanced".to_owned())
+        );
+        assert!(resolve_bare_install_selection(5).is_err());
     }
 }
