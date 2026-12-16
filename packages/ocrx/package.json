@@ -1,0 +1,41 @@
+{
+  "name": "@ocrx/ocrx",
+  "version": "0.2.0",
+  "description": "Agent-native, local-first PDF OCR CLI: turn PDFs into Markdown with formulas, tables and figures, entirely on your machine. Installs the ocrx command.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SpaceHuang/OCR-CLI.git",
+    "directory": "packages/ocrx"
+  },
+  "homepage": "https://github.com/SpaceHuang/OCR-CLI#readme",
+  "bugs": "https://github.com/SpaceHuang/OCR-CLI/issues",
+  "keywords": [
+    "ocrx",
+    "ocr",
+    "pdf-to-markdown",
+    "pdf",
+    "claude-code",
+    "codex",
+    "agent",
+    "local",
+    "offline"
+  ],
+  "bin": {
+    "ocrx": "bin/ocrx.js"
+  },
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "public"
+  },
+  "files": [
+    "bin/"
+  ],
+  "scripts": {
+    "test": "node --test \"test/*.test.js\""
+  },
+  "optionalDependencies": {
+    "@ocrx/ocrx-win32-x64": "0.2.0",
+    "@ocrx/ocrx-darwin-arm64": "0.2.0"
+  }
+}
