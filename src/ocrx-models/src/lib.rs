@@ -70,6 +70,14 @@ pub struct ModelManagerImpl {
     /// Free bytes on the cache volume (probe injectable; `None` skips the
     /// install preflight).
     available_bytes: Option<u64>,
+    /// N2 (npm-primary-distribution v0.3 §5.6): process-wide install
+    /// progress printer. The scan-triggered auto-install goes through the
+    /// [`ocrx_inference_api::ModelManager::install`] trait face, which has
+    /// no observer parameter — the host attaches a printer here instead and
+    /// every transaction (this face and `install_reported` without an
+    /// explicit observer) streams its events to it.
+    install_progress_printer:
+        Option<Box<dyn for<'event> Fn(&install::InstallEvent<'event>) + Send + Sync>>,
 }
 
 impl ModelManagerImpl {
@@ -86,7 +94,17 @@ impl ModelManagerImpl {
             binding_verifier,
             transport,
             available_bytes,
+            install_progress_printer: None,
         }
+    }
+
+    /// N2: attaches the install progress printer (see the field docs).
+    /// Pass `None` to detach.
+    pub fn set_install_progress_printer(
+        &mut self,
+        printer: Option<Box<dyn for<'event> Fn(&install::InstallEvent<'event>) + Send + Sync>>,
+    ) {
+        self.install_progress_printer = printer;
     }
 
     #[must_use]
@@ -224,6 +242,12 @@ impl ModelManagerImpl {
         observer: Option<install::InstallObserver<'_>>,
     ) -> Result<install::InstallRunReport, ocrx_inference_api::InferenceError> {
         let manifest = self.manifest(model, profile)?;
+        // N2: no explicit observer falls back to the host-attached printer.
+        let observer = observer.or_else(|| {
+            self.install_progress_printer
+                .as_ref()
+                .map(|boxed| &**boxed as install::InstallObserver<'_>)
+        });
         let policy = ocrx_inference_api::InstallPolicy {
             offline,
             non_interactive,
@@ -266,6 +290,12 @@ impl ModelManagerImpl {
             non_interactive,
             license_accepted,
         };
+        // N2: no explicit observer falls back to the host-attached printer.
+        let observer = observer.or_else(|| {
+            self.install_progress_printer
+                .as_ref()
+                .map(|boxed| &**boxed as install::InstallObserver<'_>)
+        });
         install::install_with_report(install::InstallContext {
             manifest,
             cache_root: &self.cache_root,
@@ -485,6 +515,8 @@ impl ocrx_inference_api::ModelManager for ModelManagerImpl {
         license_accepted: bool,
         interaction: &mut dyn ocrx_inference_api::InstallInteraction,
     ) -> Result<ocrx_inference_api::InstallReceipt, ocrx_inference_api::InferenceError> {
+        // N2: the trait face has no observer parameter; install_reported
+        // falls back to the host-attached progress printer (see below).
         self.install_reported(
             model,
             profile,
@@ -838,5 +870,82 @@ mod tests {
                 .is_err()
         );
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn install_progress_printer_receives_events_from_both_install_faces() {
+        // N2 (npm-primary-distribution v0.3 §5.6): the scan-triggered
+        // auto-install goes through the trait `install` face, which has no
+        // observer parameter — the host-attached printer must carry the
+        // progress events for it, and `install_reported` without an
+        // explicit observer falls back to the same printer. The transport
+        // always fails, which keeps the test offline; `lock-acquired` and
+        // `download-start` are emitted before the first transfer attempt,
+        // so a failed install still proves the stream is wired.
+        use std::sync::{Arc, Mutex};
+
+        struct AcceptingInteraction;
+        impl ocrx_inference_api::InstallInteraction for AcceptingInteraction {
+            fn confirm_download(
+                &mut self,
+                _proposals: &[ocrx_inference_api::DownloadProposal],
+            ) -> Result<bool, InferenceError> {
+                Ok(true)
+            }
+        }
+
+        let root =
+            std::env::temp_dir().join(format!("ocrx-manager-n2-{}", std::process::id()));
+        std::fs::create_dir_all(&root).expect("temp cache root");
+        let mut manager = ModelManagerImpl::new(
+            root.clone(),
+            Box::new(AcceptAllVerifier),
+            Box::new(crate::transport::FakeTransport::new()),
+            None,
+        );
+        let stages: Arc<Mutex<Vec<&'static str>>> = Arc::new(Mutex::new(Vec::new()));
+        let sink = Arc::clone(&stages);
+        manager.set_install_progress_printer(Some(Box::new(move |event| {
+            sink.lock().unwrap().push(event.stage_name());
+        })));
+
+        // Face 1: the trait face (the scan auto-install path).
+        let mut interaction = AcceptingInteraction;
+        let trait_result = manager.install(
+            &ocrx_inference_api::ModelId::new("ovisocr2").unwrap(),
+            &ocrx_inference_api::ProfileId::new("compact").unwrap(),
+            false,
+            true,
+            true,
+            &mut interaction,
+        );
+        assert!(trait_result.is_err(), "the fake transport always fails");
+        {
+            let seen = stages.lock().unwrap();
+            assert!(
+                seen.contains(&"lock-acquired") && seen.contains(&"download-start"),
+                "trait face must stream events to the printer: {seen:?}"
+            );
+        }
+
+        // Face 2: install_reported without an explicit observer.
+        stages.lock().unwrap().clear();
+        let mut interaction = AcceptingInteraction;
+        let reported_result = manager.install_reported(
+            &ocrx_inference_api::ModelId::new("ovisocr2").unwrap(),
+            &ocrx_inference_api::ProfileId::new("compact").unwrap(),
+            false,
+            true,
+            true,
+            &mut interaction,
+            None,
+        );
+        assert!(reported_result.is_err(), "the fake transport always fails");
+        let seen = stages.lock().unwrap();
+        assert!(
+            seen.contains(&"lock-acquired") && seen.contains(&"download-start"),
+            "install_reported(None) must fall back to the printer: {seen:?}"
+        );
+        let _ = std::fs::remove_dir_all(root);
     }
 }

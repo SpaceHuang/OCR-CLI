@@ -2036,15 +2036,15 @@ fn main() {
                         let progress_closure = |event: &ocrx_models::install::InstallEvent<'_>| {
                             eprint_install_progress(event);
                         };
-                        let observer: Option<ocrx_models::install::InstallObserver<'_>> =
-                            if report_json {
-                                let observer: &(
-                                     dyn Fn(&ocrx_models::install::InstallEvent<'_>) + Send + Sync
-                                 ) = &progress_closure;
-                                Some(observer)
-                            } else {
-                                None
-                            };
+                        // N2 (npm-primary-distribution v0.3 §5.6): both faces
+                        // stream the stderr progress lines; stdout stays
+                        // reserved for the machine-readable report (json).
+                        let observer: Option<ocrx_models::install::InstallObserver<'_>> = {
+                            let observer: &(
+                                 dyn Fn(&ocrx_models::install::InstallEvent<'_>) + Send + Sync
+                             ) = &progress_closure;
+                            Some(observer)
+                        };
                         match composed
                             .inference
                             .manager_mut()
@@ -2102,14 +2102,13 @@ fn main() {
                     let progress_closure = |event: &ocrx_models::install::InstallEvent<'_>| {
                         eprint_install_progress(event);
                     };
-                    let observer: Option<ocrx_models::install::InstallObserver<'_>> = if report_json
-                    {
+                    // N2: both faces stream the stderr progress lines; stdout
+                    // stays reserved for the machine-readable report (json).
+                    let observer: Option<ocrx_models::install::InstallObserver<'_>> = {
                         let observer: &(
                              dyn Fn(&ocrx_models::install::InstallEvent<'_>) + Send + Sync
                          ) = &progress_closure;
                         Some(observer)
-                    } else {
-                        None
                     };
                     match composed.inference.manager_mut().install_reported(
                         &model,
@@ -2957,6 +2956,14 @@ fn run_scan_via_application(options: ScanOptions) -> ! {
     let renderer = pdf_access.renderer(commit_recorder.clone());
     let mut renderer_box: Box<dyn ocrx_scan::window::PageRenderer> = Box::new(renderer);
     let events = std::cell::RefCell::new(Vec::new());
+    // N2 (npm-primary-distribution v0.3 §5.6): a scan-triggered auto-install
+    // streams the same stderr progress lines as the `model install` face.
+    composed
+        .inference
+        .manager_mut()
+        .set_install_progress_printer(Some(Box::new(|event| {
+            eprint_install_progress(event);
+        })));
     let outcome = composed.scan.run(
         &resolved_inputs,
         &output_for,
