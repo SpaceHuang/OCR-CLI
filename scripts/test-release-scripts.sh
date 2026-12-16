@@ -147,8 +147,10 @@ PACK_FIXTURE=$(node -e "console.log(require('node:fs').mkdtempSync(require('node
 cleanup_trap() { rm -rf "$PACK_FIXTURE"; }
 trap cleanup_trap EXIT
 mkdir -p "$PACK_FIXTURE/stage/bin" "$PACK_FIXTURE/stage/licenses/pdfium" \
-  "$PACK_FIXTURE/stage/licenses/llama.cpp" "$PACK_FIXTURE/stage/licenses/ms-vc-runtime"
+  "$PACK_FIXTURE/stage/licenses/llama.cpp" "$PACK_FIXTURE/stage/licenses/ms-vc-runtime" \
+  "$PACK_FIXTURE/stage/licenses/vulkan-loader"
 printf 'fake ocrx binary' > "$PACK_FIXTURE/stage/bin/ocrx.exe"
+printf 'loader' > "$PACK_FIXTURE/stage/bin/vulkan-1.dll"
 printf 'pdfium' > "$PACK_FIXTURE/stage/bin/pdfium.dll"
 printf 'crt1' > "$PACK_FIXTURE/stage/bin/msvcp140.dll"
 printf 'crt2' > "$PACK_FIXTURE/stage/bin/vcruntime140.dll"
@@ -158,6 +160,7 @@ printf 'notices' > "$PACK_FIXTURE/stage/THIRD_PARTY_NOTICES.md"
 printf 'pdfium license' > "$PACK_FIXTURE/stage/licenses/pdfium/pdfium.txt"
 printf 'llama license' > "$PACK_FIXTURE/stage/licenses/llama.cpp/LICENSE"
 printf 'vc notice' > "$PACK_FIXTURE/stage/licenses/ms-vc-runtime/README.txt"
+printf 'loader license' > "$PACK_FIXTURE/stage/licenses/vulkan-loader/LICENSE"
 ( cd "$PACK_FIXTURE/stage" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS )
 TGZ=$(node "$NPM_BUILDER" --platform win32-x64 --stage "$PACK_FIXTURE/stage" \
   --version 0.0.0-test --out-dir "$PACK_FIXTURE/out" | tail -1)
