@@ -1,96 +1,112 @@
 {
-  "schema_version": 1,
-  "analysis_id": "paddleocr-vl-routing-v5",
-  "date": "2026-12-12",
-  "question": "Where does the remaining gap to the same-harness ovisocr3 run (91.77) and to the official PaddleOCR-VL pipeline claims live, and which parts are pipeline-fixable?",
-  "verdict": "v5 (thin-output rescue) GO: Overall 88.67 official (+0.53 over v4's 88.14), en 90.34, zh 84.88, partial 0/1651, 117 min. Experiments A (math-notation normalization) and B (oversized-table guard) both NO-GO with archived evidence — the pipeline-side lever list is now empty; the residual gap is model-level (diffuse transcription quality, reading order, formula recognition).",
-  "method": "Page-level attribution against the local ovisocr3 full run (o3-full-cuda, same harness, 91.77): per-page text/reading edit diffs + per-sample formula CDM diffs, bucketed by dataset category. Surfaced a fifth failure shape invisible to every ladder/degeneration signal: early-EOS under-generation (whole-page decode finishes cleanly on sparse/illustrated pages with almost no text — handwriting notes reduced to the page number '98'). Trigger: <250 non-whitespace markdown chars fires the region fallback in ThinOutput mode (replacement gated on the assembly carrying strictly more text).",
-  "arms": {
-    "v4_full_baseline": {
-      "overall": 88.14,
-      "en": 90.7,
-      "zh": 83.17,
-      "text": 0.8894,
-      "reading": 0.7989,
-      "table_teds": 0.8588,
-      "formula_cdm": 0.8959,
-      "partial_docs": 0
-    },
-    "v5_hybrid_gate": {
-      "note": "199 thin pages replaced (105 actually replaced, 94 guard-kept)",
-      "overall": 88.58,
-      "en": 90.7,
-      "zh": 84.01,
-      "text": 0.9028,
-      "reading": 0.8088
-    },
-    "v5_full_final": {
-      "overall": 88.67,
-      "en": 90.34,
-      "zh": 84.88,
-      "partial_docs": 0,
-      "elapsed_min": 117.0,
-      "note": "slightly above the hybrid per split — the in-place rescue lands marginally differently than the standalone rescue scan; the rescue class is the whole delta"
-    }
+ "schema_version": 1,
+ "analysis_id": "paddleocr-vl-routing-v5",
+ "date": "2026-12-12",
+ "question": "Where does the remaining gap to the same-harness ovisocr3 run (91.77) and to the official PaddleOCR-VL pipeline claims live, and which parts are pipeline-fixable?",
+ "verdict": "v5 (thin-output rescue) GO: Overall 88.67 official (+0.53 over v4's 88.14), en 90.34, zh 84.88, partial 0/1651, 117 min. Experiments A (math-notation normalization) and B (oversized-table guard) both NO-GO with archived evidence — the pipeline-side lever list is now empty; the residual gap is model-level (diffuse transcription quality, reading order, formula recognition).",
+ "method": "Page-level attribution against the local ovisocr3 full run (o3-full-cuda, same harness, 91.77): per-page text/reading edit diffs + per-sample formula CDM diffs, bucketed by dataset category. Surfaced a fifth failure shape invisible to every ladder/degeneration signal: early-EOS under-generation (whole-page decode finishes cleanly on sparse/illustrated pages with almost no text — handwriting notes reduced to the page number '98'). Trigger: <250 non-whitespace markdown chars fires the region fallback in ThinOutput mode (replacement gated on the assembly carrying strictly more text).",
+ "arms": {
+  "v4_full_baseline": {
+   "overall": 88.14,
+   "en": 90.7,
+   "zh": 83.17,
+   "text": 0.8894,
+   "reading": 0.7989,
+   "table_teds": 0.8588,
+   "formula_cdm": 0.8959,
+   "partial_docs": 0
   },
-  "gap_attribution_vs_ovisocr3_91_77": {
-    "reading_order": "net ~84 edit mass (0.051 page-avg) — largest single component; implicit ordering quality of the whole-page decode",
-    "diffuse_text": "531 losing pages, ~50 net edit mass (0.043) — successful-but-mediocre whole-page transcription",
-    "formula_cdm": "0.8959 vs 0.9629 (-0.067); 284 samples worse — recognition quality, NOT notation style (experiment A proved delimiters are not the issue)",
-    "silent_drops": "~200 pages, ~17 edit mass — fixed by v5",
-    "table": "0.8588 ahead of the 0.848 SLANeXt reference"
+  "v5_hybrid_gate": {
+   "note": "199 thin pages replaced (105 actually replaced, 94 guard-kept)",
+   "overall": 88.58,
+   "en": 90.7,
+   "zh": 84.01,
+   "text": 0.9028,
+   "reading": 0.8088
   },
-  "experiments": {
-    "A_math_notation_normalization": {
-      "verdict": "NO-GO",
-      "detail": "\\(...\\)->$...$ + subscript bracing applied to the v5-hybrid predictions: Overall 88.56 (-0.02), CDM -0.0010 with the display-formula sample pool reshuffled 1538 -> 2352. The evaluator's notation tolerance is higher than assumed.",
-      "commit": "8642dbd9"
-    },
-    "B_oversized_table_guard": {
-      "verdict": "NO-GO",
-      "detail": "Skipping the 83/477 routed pages with >=40%-area table boxes (no white-out, no splice): table TEDS 0.8588 -> 0.6969 (-0.162), text -0.0002, reading -0.0013, Overall -5.40. The swallowed-prose class (a ~58%-area table box deleting its analysis paragraphs) is real but rare; the whole-page decode's prose inside table-heavy pages scores nothing. OVERSIZED_TABLE_GUARD_ENABLED=false, pipeline version reverts to table-routing-v5 (byte-identical).",
-      "commit": "66cf3fe8"
-    },
-    "C_forced_region_wise_sample": {
-      "verdict": "NO-GO",
-      "detail": "100 stratified healthy pages, forced region-wise decode (OCRX_REGION_FORCE, unconditional XY-cut assembly), hybrid into v5-full: Overall 87.04 (-1.63). text +0.0034 (region crops recover a little), reading -0.0013 (XY-cut ~= whole-page implicit order on healthy pages), formula CDM 0.8294 (-0.067 COLLAPSE — region-crop inline-math decoding is far worse than whole-page inline rendering). The official pipeline advantage is trained-in (region-native model + reading-order head + dedicated components), not reachable by switching decode mode. v5 whole-page + failure-triggered region rescue is this integration ceiling.",
-      "cost_note": "forced region decode costs only 4.8 s/page (132 min full-set equivalent) — cost is NOT the barrier; quality is.",
-      "commit": "this archive"
-    },
-    "D_fetch_name_1_reading_order": {
-      "verdict": "DEAD-PREMISE",
-      "detail": "ALL SIX outputs empirically characterized (probe_all_outputs.py + sorted-correlation test): fetch_0 = boxes (in use); fetch_1 = constant 300 capacity counter; fetch_2 = int64 internal index permutation — sorting boxes by it yields positionally random order (y: 1841,641,1951,638,514...), NOT reading order; fetch_3/4 = internal 300x300 float fields (mask/deformation channels); fetch_5 = 5 per-page scalars (internal regression echo). The pinned PP-DocLayoutV4 ONNX carries NO reading-order output anywhere — the official reading order is a PaddleX post-processing algorithm, of which XY-cut is the same class. No unused lever exists.",
-      "probe": "spike/vl18-load/scripts/probe_fetch1.py"
-    },
-    "o3_rescue_port_proxy": {
-      "verdict": "GO — decisive",
-      "detail": "Zero-cost proxy: 71 o3 bad pages (62 partial + 9 extra silent drops) scanned with the paddle v5 rescue pipeline, hybrid-replaced into o3-full-cuda predictions, official all-split eval: Overall 94.80 (+3.03 over o3 91.77). text +0.0258, reading +0.0193, table TEDS +0.0560 (paddle table routing beats o3/M4.2 on newspaper pages), formula +0.0092 — every component up. The pages are rescuable and the machinery works on them; a full port = o3 RegionDecoder adapter (o3 whole-page prompt on region crops) replacing the paddle decoder in the same trigger framework.",
-      "expected_port_gain": "~+3 needs o3 crop-decode quality ~= paddle (unproven); conservative floor +1.0 (62 partial pages alone, paddle-slope scaling)",
-      "artifacts": "reports/o3-paddle-rescue-hybrid-*, scans/paddleocr-vl-o3-rescue-proxy/"
-    },
-    "o3_native_rescue_port": {
-      "verdict": "GO — +0.82 official",
-      "detail": "o3-native rescue (o3 whole-page prompt on region crops, no task tags, no sidecar) on the 71 bad pages, hybrid into o3-full-cuda: Overall 92.59 (+0.82). text 0.9592 (+0.0273), reading 0.8667 (+0.0169), formula 0.9723 (+0.0094), table 0.8462 (-0.0120 — the M4.2 SLANet sidecar degraded to off without OCRX_TABLE_ENGINE_CMD; restoring it is a separate lever worth ~+0.056 per the paddle proxy). 70/71 success, 31.1 min.",
-      "ops_notes": "o3 lives in the DEFAULT cache (AppData/Local/ocrx) not the vl18 spike cache — scans mixing paddle assets and o3 need the layout ONNX copied across or a shared cache root. Output dirs from failed runs are refused by the output policy (rm before relaunch). The M4.2 table arm requires OCRX_TABLE_ENGINE_CMD (python sidecar).",
-      "g1_gate": "原设 ≥94.5（paddle 代理上限），实测 92.59 未达——Phase A o3 原生救援消费失败信号，Phase B 无页可救（触发语义天花板）。2026-12-16 评审决议：暂时接受 92.59，难版式双模型竞选立项为下一阶段。"
-    },
-    "table_crop_html_prompt": {
-      "verdict": "NO-CHANGE — premise dead",
-      "detail": "Focused HTML-table crop instruction (OVIS_TABLE_CROP_V1) + <table>-element extraction: byte-identical eval to the previous round (92.59, all components equal to 4dp). The o3 whole-page prompt already demanded tables-as-HTML and crops complied — output format was never the binding constraint. The 2.21-point gap to the paddle proxy is table STRUCTURE decode quality on dense newspaper tables: PaddleOCR-VL trains a dedicated Table Recognition head, o3 reading the same crops mis-recognizes cells/spans regardless of prompt. Recoverable only via a dedicated table structure engine (SLANet sidecar restore = immediate; SLANeXt ONNX->ort port = the Rust-native path). OVIS_TABLE_CROP_V1 + extraction kept: harmless and hardens table-body extraction."
-    },
-    "pp_doclayout_v2_recall_probe": {
-      "verdict": "NO-CHANGE — same blocker as V4",
-      "detail": "PP-DocLayoutV2-ONNX (alex-dinh community export, 214MB, same RT-DETR contract, 25 classes incl vertical_text/vision_footnote) probed on 10 newspaper bad pages: ZERO table detections on every page (V4 also 0/60). Newspaper borderless/thin-line tables are not recalled as table regions by the PaddleOCR 3.x layout family at all — the SLANet channel upstream blocker is detector-family-wide, not V4-specific. scihub control page: V2 finds the known table at [143,235,1381,1353] (matches V4). Probe: spike/table-structure-rust/assets/probe_v2.py + PP-DocLayoutV2.onnx."
-    }
-  },
-  "artifacts": {
-    "v5_scan": "scans/paddleocr-vl-v5-full/",
-    "v5_predictions": "predictions/paddleocr-vl-v5-full/",
-    "v5_reports": "reports/paddleocr-vl-v5-full-{all,en,zh}_quick_match_*",
-    "v5_hybrid": "reports/paddleocr-vl-v5-hybrid-*",
-    "v5_mathnorm_nogo": "reports/paddleocr-vl-v5-mathnorm-all_*",
-    "v6_guard_nogo": "reports/paddleocr-vl-v6-hybrid-* + scans/paddleocr-vl-v6-routed/",
-    "gap_attribution": "spike/vl18-load/scripts/{gap_attribution,silent_drops,thin_threshold,drop_mechanism,diff_healthy}.py",
-    "output_probe": "spike/vl18-load/scripts/probe_all_outputs.py"
+  "v5_full_final": {
+   "overall": 88.67,
+   "en": 90.34,
+   "zh": 84.88,
+   "partial_docs": 0,
+   "elapsed_min": 117.0,
+   "note": "slightly above the hybrid per split — the in-place rescue lands marginally differently than the standalone rescue scan; the rescue class is the whole delta"
   }
+ },
+ "gap_attribution_vs_ovisocr3_91_77": {
+  "reading_order": "net ~84 edit mass (0.051 page-avg) — largest single component; implicit ordering quality of the whole-page decode",
+  "diffuse_text": "531 losing pages, ~50 net edit mass (0.043) — successful-but-mediocre whole-page transcription",
+  "formula_cdm": "0.8959 vs 0.9629 (-0.067); 284 samples worse — recognition quality, NOT notation style (experiment A proved delimiters are not the issue)",
+  "silent_drops": "~200 pages, ~17 edit mass — fixed by v5",
+  "table": "0.8588 ahead of the 0.848 SLANeXt reference"
+ },
+ "experiments": {
+  "A_math_notation_normalization": {
+   "verdict": "NO-GO",
+   "detail": "\\(...\\)->$...$ + subscript bracing applied to the v5-hybrid predictions: Overall 88.56 (-0.02), CDM -0.0010 with the display-formula sample pool reshuffled 1538 -> 2352. The evaluator's notation tolerance is higher than assumed.",
+   "commit": "8642dbd9"
+  },
+  "B_oversized_table_guard": {
+   "verdict": "NO-GO",
+   "detail": "Skipping the 83/477 routed pages with >=40%-area table boxes (no white-out, no splice): table TEDS 0.8588 -> 0.6969 (-0.162), text -0.0002, reading -0.0013, Overall -5.40. The swallowed-prose class (a ~58%-area table box deleting its analysis paragraphs) is real but rare; the whole-page decode's prose inside table-heavy pages scores nothing. OVERSIZED_TABLE_GUARD_ENABLED=false, pipeline version reverts to table-routing-v5 (byte-identical).",
+   "commit": "66cf3fe8"
+  },
+  "C_forced_region_wise_sample": {
+   "verdict": "NO-GO",
+   "detail": "100 stratified healthy pages, forced region-wise decode (OCRX_REGION_FORCE, unconditional XY-cut assembly), hybrid into v5-full: Overall 87.04 (-1.63). text +0.0034 (region crops recover a little), reading -0.0013 (XY-cut ~= whole-page implicit order on healthy pages), formula CDM 0.8294 (-0.067 COLLAPSE — region-crop inline-math decoding is far worse than whole-page inline rendering). The official pipeline advantage is trained-in (region-native model + reading-order head + dedicated components), not reachable by switching decode mode. v5 whole-page + failure-triggered region rescue is this integration ceiling.",
+   "cost_note": "forced region decode costs only 4.8 s/page (132 min full-set equivalent) — cost is NOT the barrier; quality is.",
+   "commit": "this archive"
+  },
+  "D_fetch_name_1_reading_order": {
+   "verdict": "DEAD-PREMISE",
+   "detail": "ALL SIX outputs empirically characterized (probe_all_outputs.py + sorted-correlation test): fetch_0 = boxes (in use); fetch_1 = constant 300 capacity counter; fetch_2 = int64 internal index permutation — sorting boxes by it yields positionally random order (y: 1841,641,1951,638,514...), NOT reading order; fetch_3/4 = internal 300x300 float fields (mask/deformation channels); fetch_5 = 5 per-page scalars (internal regression echo). The pinned PP-DocLayoutV4 ONNX carries NO reading-order output anywhere — the official reading order is a PaddleX post-processing algorithm, of which XY-cut is the same class. No unused lever exists.",
+   "probe": "spike/vl18-load/scripts/probe_fetch1.py"
+  },
+  "o3_rescue_port_proxy": {
+   "verdict": "GO — decisive",
+   "detail": "Zero-cost proxy: 71 o3 bad pages (62 partial + 9 extra silent drops) scanned with the paddle v5 rescue pipeline, hybrid-replaced into o3-full-cuda predictions, official all-split eval: Overall 94.80 (+3.03 over o3 91.77). text +0.0258, reading +0.0193, table TEDS +0.0560 (paddle table routing beats o3/M4.2 on newspaper pages), formula +0.0092 — every component up. The pages are rescuable and the machinery works on them; a full port = o3 RegionDecoder adapter (o3 whole-page prompt on region crops) replacing the paddle decoder in the same trigger framework.",
+   "expected_port_gain": "~+3 needs o3 crop-decode quality ~= paddle (unproven); conservative floor +1.0 (62 partial pages alone, paddle-slope scaling)",
+   "artifacts": "reports/o3-paddle-rescue-hybrid-*, scans/paddleocr-vl-o3-rescue-proxy/"
+  },
+  "o3_native_rescue_port": {
+   "verdict": "GO — +0.82 official",
+   "detail": "o3-native rescue (o3 whole-page prompt on region crops, no task tags, no sidecar) on the 71 bad pages, hybrid into o3-full-cuda: Overall 92.59 (+0.82). text 0.9592 (+0.0273), reading 0.8667 (+0.0169), formula 0.9723 (+0.0094), table 0.8462 (-0.0120 — the M4.2 SLANet sidecar degraded to off without OCRX_TABLE_ENGINE_CMD; restoring it is a separate lever worth ~+0.056 per the paddle proxy). 70/71 success, 31.1 min.",
+   "ops_notes": "o3 lives in the DEFAULT cache (AppData/Local/ocrx) not the vl18 spike cache — scans mixing paddle assets and o3 need the layout ONNX copied across or a shared cache root. Output dirs from failed runs are refused by the output policy (rm before relaunch). The M4.2 table arm requires OCRX_TABLE_ENGINE_CMD (python sidecar).",
+   "g1_gate": "原设 ≥94.5（paddle 代理上限），实测 92.59 未达——Phase A o3 原生救援消费失败信号，Phase B 无页可救（触发语义天花板）。2026-12-16 评审决议：暂时接受 92.59，难版式双模型竞选立项为下一阶段。"
+  },
+  "table_crop_html_prompt": {
+   "verdict": "NO-CHANGE — premise dead",
+   "detail": "Focused HTML-table crop instruction (OVIS_TABLE_CROP_V1) + <table>-element extraction: byte-identical eval to the previous round (92.59, all components equal to 4dp). The o3 whole-page prompt already demanded tables-as-HTML and crops complied — output format was never the binding constraint. The 2.21-point gap to the paddle proxy is table STRUCTURE decode quality on dense newspaper tables: PaddleOCR-VL trains a dedicated Table Recognition head, o3 reading the same crops mis-recognizes cells/spans regardless of prompt. Recoverable only via a dedicated table structure engine (SLANet sidecar restore = immediate; SLANeXt ONNX->ort port = the Rust-native path). OVIS_TABLE_CROP_V1 + extraction kept: harmless and hardens table-body extraction."
+  },
+  "pp_doclayout_v2_recall_probe": {
+   "verdict": "NO-CHANGE — same blocker as V4",
+   "detail": "PP-DocLayoutV2-ONNX (alex-dinh community export, 214MB, same RT-DETR contract, 25 classes incl vertical_text/vision_footnote) probed on 10 newspaper bad pages: ZERO table detections on every page (V4 also 0/60). Newspaper borderless/thin-line tables are not recalled as table regions by the PaddleOCR 3.x layout family at all — the SLANet channel upstream blocker is detector-family-wide, not V4-specific. scihub control page: V2 finds the known table at [143,235,1381,1353] (matches V4). Probe: spike/table-structure-rust/assets/probe_v2.py + PP-DocLayoutV2.onnx."
+  }
+ },
+ "artifacts": {
+  "v5_scan": "scans/paddleocr-vl-v5-full/",
+  "v5_predictions": "predictions/paddleocr-vl-v5-full/",
+  "v5_reports": "reports/paddleocr-vl-v5-full-{all,en,zh}_quick_match_*",
+  "v5_hybrid": "reports/paddleocr-vl-v5-hybrid-*",
+  "v5_mathnorm_nogo": "reports/paddleocr-vl-v5-mathnorm-all_*",
+  "v6_guard_nogo": "reports/paddleocr-vl-v6-hybrid-* + scans/paddleocr-vl-v6-routed/",
+  "gap_attribution": "spike/vl18-load/scripts/{gap_attribution,silent_drops,thin_threshold,drop_mechanism,diff_healthy}.py",
+  "output_probe": "spike/vl18-load/scripts/probe_all_outputs.py"
+ },
+ "live_runs": [
+  {
+   "date": "2026-12-17",
+   "arm": "o3-g1-crossmodel-live (LIVE cross-model orchestration)",
+   "config": "Phase A: ovisocr3 quality cuda dpi300 --table-routing off (62 degenerated-after-ladder pages survive flagged). Phase B: --rescue-model paddleocr-vl, per-failed-doc subscan.",
+   "detail": "Phase B fired for real: attempted 62, rescued 62, still_failed 0, final exit 0, scan wall 114.5 min. Predictions rebuilt from the MERGED artifacts (62 pages carry paddle output, rescued_by stamped paddleocr-vl@region-rescue-v1). Official all quick_match: Overall 94.3533 — text edit 0.04636, reading edit 0.13343, table TEDS 0.90761 (+0.0614 over the o3-native-rescue arm's 0.8462, confirming the '+0.056 table lever' attribution from the sidecar analysis), formula CDM 0.96934. vs o3-native-rescue 92.5910 = +1.76; vs the Phase-A-equivalent 91.77 baseline = +2.58; 0.45 below the 94.80 paddle-proxy ceiling. G1 gate >=92.0 PASS.",
+   "gates": "G1 pass (94.35 >= 92.0). G2 pass (1651/1651 success, exit 0, summary counters attempted/rescued/still_failed = 62/62/0) + real-CLI fault-injection E2E (rescue_orchestration_e2e.rs 2/2: full-rescue exit-0/success/rescued_by; mixed+hard-fail stays 10/partial consistent). Publication-authority + page-name-parser + pre-commit-visibility fixes in commit 9b9c1cd were prerequisites — without the parser fix Phase B would have merged 0 pages.",
+   "artifacts": [
+    "manifest-o3-g1-crossmodel-live.json",
+    "reports/o3-g1-crossmodel-live-all_quick_match_run_summary.json",
+    "reports/o3-g1-crossmodel-live-all_rescued_by_audit.json",
+    "scans/g1-crossmodel-live (untracked runtime dir)",
+    "src/ocrx-cli/tests/rescue_orchestration_e2e.rs"
+   ]
+  }
+ ]
 }

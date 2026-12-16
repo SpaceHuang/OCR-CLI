@@ -91,7 +91,8 @@ ocrx scan <inputs> -o <root> --model ovisocr3 --rescue-model paddleocr-vl
 ## 4. 验证计划（验收门）
 
 - **G1 质量**：71 坏页端到端编排运行 → 合并 → 官方 all 评测 **≥ 92.0**。原设 94.5（= paddle 代理上限 94.80 − 0.3 折损），实测 92.59 未达——根因：Phase A 的 o3 原生区域救援已把 71 页中 70 页救回并清除失败标记，Phase B 无页可救（触发语义天花板，非 bug）。2026-12-16 评审决议：暂时接受 92.59 为本阶段结果，难版式双模型竞选立项为下一阶段。
-- **G2 状态机**：71 页 merge 后全部 `success`、exit 0、`document.md` 无 incomplete 标记；1 页救援失败场景（人为构造）→ 保持 partial、exit 10。
+  **2026-12-17 实弹演示（评审 R8BLK-2 验收）**：Phase A = o3 全量 `--table-routing off`（62 个梯次后仍退化的页以失败标记存活），Phase B = paddleocr-vl 对 62 个失败文档逐个子扫描——**attempted 62 / rescued 62 / still_failed 0，最终 exit 0**。合并产物重建预测，官方 all 重评 **Overall 94.353**（text edit 0.0464 / reading edit 0.1334 / table TEDS 0.9076 / formula CDM 0.9693）：较 o3 原生救援臂 92.591 **+1.76**，较 Phase A 等价基线 91.77 **+2.58**，距 paddle 代理上限 94.80 仅 0.45；table 分量 0.9076 较原生救援 0.8462 **+0.061**（验证了"+0.056 表格杠杆"的归因假设）。门槛 ≥92.0 **PASS**。审计：`reports/o3-g1-crossmodel-live-all_rescued_by_audit.json`（62/1651 页带 `paddleocr-vl@region-rescue-v1` 溯源，0 残留失败标记）；manifest `manifest-o3-g1-crossmodel-live.json`。
+- **G2 状态机**：71 页 merge 后全部 `success`、exit 0、`document.md` 无 incomplete 标记；1 页救援失败场景（人为构造）→ 保持 partial、exit 10。**实弹 + 真实 CLI E2E 已覆盖**：全量编排 62/62 全救回 exit 0（`scan-summary rescue_pages_*` 三计数齐全）；故障注入混合场景（1 页救援成功 + 硬失败子扫描）保持 exit 10/partial/计数一致（`rescue_orchestration_e2e.rs`，2/2 通过）。
 - **G3 resume**：合并后 resume 全跳过（0 重处理）；对 `rescued_by` 页 `--overwrite` 单页重扫正常。
 - **G4 确定性**：同输入双跑 merge 产物逐字节一致。
 - **G5 回归**：`--rescue-model` 缺省时全链与现状逐字节一致（off 路径零侵入）；全 workspace 测试绿、clippy 清零。

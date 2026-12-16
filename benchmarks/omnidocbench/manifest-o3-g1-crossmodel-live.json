@@ -1,0 +1,75 @@
+{
+ "schema_version": 1,
+ "set_id": "o3-g1-crossmodel-live",
+ "purpose": "LIVE cross-model rescue demonstration (review R8BLK-2): Phase A = ovisocr3 full corpus with --table-routing off (62 degenerated pages survive as flagged partials), Phase B = paddleocr-vl subscan per failed document (attempted 62, rescued 62, still_failed 0, final exit 0). Predictions rebuilt from the MERGED artifacts; official all re-eval Overall 94.3533 (+1.76 over the o3-native-rescue 92.5910 arm, +2.58 over the 91.77 Phase-A-equivalent baseline, 0.45 below the 94.80 paddle-proxy upper bound). G1 gate >=92.0 PASS; original 94.5 target effectively reached within 0.15. rescued_by audit: 62/1651 pages stamped paddleocr-vl@region-rescue-v1, zero flagged pages remain.",
+ "benchmark": {
+  "name": "OmniDocBench",
+  "version": "v1.6 (main branch, 2026-10-29)",
+  "dataset_revision": "aa1ee96d106dbe53d0ae59474d75c6e6d9b53fec",
+  "gt_pages": 1651,
+  "eval_toolkit_version": "1.6.0",
+  "eval_match_method": "quick_match"
+ },
+ "pipeline": {
+  "repo_head": "c34cab9",
+  "backend": "cuda",
+  "gpu": "RTX 4090D 24GB",
+  "primary_model": "ovisocr3",
+  "rescue_model": "paddleocr-vl",
+  "binary_note": "target/release/ocrx.exe rebuilt at 2026-12-17 00:29 with --features cuda (rescue publication-authority + page-name-parser + pre-commit failure-visibility fixes, commit 9b9c1cd)"
+ },
+ "scan": {
+  "command": "ocrx scan pdfs -o scans/g1-crossmodel-live --model ovisocr3 --model-profile quality --device cuda --dpi 300 --table-routing off --rescue-model paddleocr-vl --offline --non-interactive --progress off --log-level warn",
+  "wall_min": 114.5,
+  "documents": 1651,
+  "statuses": {
+   "success": 1651,
+   "partial": 0
+  },
+  "rescue": {
+   "attempted": 62,
+   "rescued": 62,
+   "still_failed": 0
+  },
+  "scan_summary": "scans/g1-crossmodel-live/scan-summary.json",
+  "audit": "reports/o3-g1-crossmodel-live-all_rescued_by_audit.json"
+ },
+ "prediction_export": {
+  "command": "scripts/export-omnidocbench-predictions.py --scans scans/g1-crossmodel-live --mapping pdfs/mapping.json --out predictions/g1-crossmodel-live",
+  "note": "rebuilt from the MERGED page artifacts (62 pages carry paddleocr-vl output)"
+ },
+ "evaluation": {
+  "command": "scripts/run-omnidocbench-eval.py --benchmark-root . --gt dataset/OmniDocBench.json --predictions predictions/g1-crossmodel-live --name o3-g1-crossmodel-live-all --workers 8",
+  "overall": 94.35327958319918,
+  "text_block_edit": 0.04635895998722879,
+  "display_formula_cdm": 0.969344598244269,
+  "table_teds": 0.9076127492389354,
+  "reading_order_edit": 0.13342626857434922,
+  "comparison": {
+   "o3_phase_a_equivalent_91_77": {
+    "text": 0.9319,
+    "reading": 0.8499,
+    "table": 0.8582,
+    "formula": 0.9629
+   },
+   "o3_native_rescue_92_59": {
+    "text": 0.9592,
+    "reading": 0.8667,
+    "table": 0.8462,
+    "formula": 0.9723
+   },
+   "paddle_proxy_ceiling_94_80": {
+    "text": 0.9578,
+    "reading": 0.8692,
+    "table": 0.9142,
+    "formula": 0.9721
+   },
+   "this_run_94_35": {
+    "text": 0.9536,
+    "reading": 0.8666,
+    "table": 0.9076,
+    "formula": 0.9693
+   }
+  }
+ }
+}
