@@ -3145,6 +3145,12 @@ fn run_scan_via_application(options: ScanOptions) -> ! {
     };
     let cancelled = outcome.cancelled;
     let mut doc_results: Vec<(PathBuf, i32)> = Vec::new();
+    // R5-1: byte offset of the single-input JSON result entry in
+    // reporter.stdout. The cross-model rescue phase can rewrite a
+    // document's counters after this entry was pushed, so the entry is
+    // truncated away and re-pushed post-rescue (error entries pushed
+    // earlier stay untouched).
+    let mut result_entry_offset: Option<usize> = None;
     for document in &outcome.documents {
         if let Some(failure) = &document.failure {
             // Document-level failure: an Err VALUE (the orchestrator skips
@@ -3220,8 +3226,8 @@ fn run_scan_via_application(options: ScanOptions) -> ! {
         }
         if report_format == ReportFormat::Json {
             if !multi {
-                reporter.stdout.push_str(&result_json);
-                reporter.stdout.push('\n');
+                result_entry_offset = Some(reporter.stdout.len());
+                replace_stdout_result_entry(&mut reporter.stdout, None, &result_json);
             }
         } else {
             reporter.stdout.push_str(&format!(
@@ -3339,6 +3345,18 @@ fn run_scan_via_application(options: ScanOptions) -> ! {
                 result_json.as_bytes(),
             ) {
                 eprintln!("warning: result.json refresh failed: {error}");
+            }
+            // R5-1: single-input JSON stdout still carries the pre-rescue
+            // result entry pushed before this phase — replace it so the
+            // emitted aggregate matches the refreshed result.json. Multi
+            // mode emits scan-summary.json instead, which serializes after
+            // this phase and is already post-rescue.
+            if !multi && report_format == ReportFormat::Json {
+                replace_stdout_result_entry(
+                    &mut reporter.stdout,
+                    result_entry_offset.take(),
+                    &result_json,
+                );
             }
         }
     }
@@ -3646,6 +3664,20 @@ struct ScanResultFields<'a> {
     /// key; a second `reread` would shadow the identity in last-wins
     /// parsers).
     reread_json: String,
+}
+
+/// R5-1: replaces the single-input JSON result entry (pushed before the
+/// cross-model rescue phase) with the post-rescue entry. `offset` is the
+/// byte position the original entry was pushed at; truncating there drops
+/// exactly that entry and keeps any earlier stdout content (e.g. single-
+/// input JSON error reports) intact. With no offset the entry simply
+/// appends (no original entry was emitted).
+fn replace_stdout_result_entry(stdout: &mut String, offset: Option<usize>, entry: &str) {
+    if let Some(offset) = offset {
+        stdout.truncate(offset);
+    }
+    stdout.push_str(entry);
+    stdout.push('\n');
 }
 
 fn serialize_scan_result(fields: &ScanResultFields<'_>) -> String {
@@ -7794,6 +7826,36 @@ model=ok-ft
         assert_eq!(final_scan_exit(false, false, &[2]), 2);
         assert_eq!(final_scan_exit(false, false, &[10]), 10);
         assert_eq!(final_scan_exit(false, false, &[]), 0);
+    }
+
+    #[test]
+    fn replace_stdout_result_entry_truncates_only_the_result_entry() {
+        // R5-1: single-input JSON stdout can hold earlier error entries
+        // (json_errors_on_stderr is false for single input). The refresh
+        // must drop exactly the result entry pushed pre-rescue, keeping
+        // those errors intact.
+        let mut stdout = String::new();
+        stdout.push_str("{\"error\":\"doc-failure\"}\n");
+        let offset = stdout.len();
+        stdout.push_str("{\"status\":\"partial\",\"failed_pages\":2}\n");
+        super::replace_stdout_result_entry(
+            &mut stdout,
+            Some(offset),
+            "{\"status\":\"success\",\"failed_pages\":0}",
+        );
+        assert_eq!(
+            stdout,
+            "{\"error\":\"doc-failure\"}\n{\"status\":\"success\",\"failed_pages\":0}\n"
+        );
+    }
+
+    #[test]
+    fn replace_stdout_result_entry_appends_without_offset() {
+        // No original entry was emitted (e.g. the pre-rescue push never
+        // ran): the refreshed entry simply appends.
+        let mut stdout = String::new();
+        super::replace_stdout_result_entry(&mut stdout, None, "{\"status\":\"success\"}");
+        assert_eq!(stdout, "{\"status\":\"success\"}\n");
     }
 
     #[test]
