@@ -1,0 +1,21 @@
+Vulkan loader (vulkan-1.dll) redistribution notice
+==================================================
+
+The Vulkan loader shipped next to ocrx.exe (bin/vulkan-1.dll) is the
+official Khronos loader, licensed under the Apache License, Version 2.0
+(see LICENSE in this directory, copyright The Khronos Group Inc.; the
+loader source lives at https://github.com/KhronosGroup/Vulkan-Loader).
+
+Windows does not ship the loader; it normally arrives with a GPU driver
+or the LunarG "Vulkan Runtime" installer. ocrx bundles it so the binary
+also starts on machines without a Vulkan runtime (requirement
+npm-primary-distribution v0.3, decision 9 / A10).
+
+Provenance policy (requirement §5.9): the loader file is fetched by CI
+from a pinned official source at packaging time — it is never committed
+to this repository. The exact version, source URL, and SHA-256 of the
+shipped file are recorded in the release notes and in the package's
+SHA256SUMS. The bundled loader takes precedence over any system copy
+(Windows DLL search starts in the application directory), so every
+release repackages the then-current loader instead of reusing an old
+file.

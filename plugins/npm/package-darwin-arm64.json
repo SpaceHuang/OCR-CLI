@@ -5,10 +5,10 @@
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ocrx/OCR-CLI.git"
+    "url": "git+https://github.com/SpaceHuang/OCR-CLI.git"
   },
-  "homepage": "https://github.com/ocrx/OCR-CLI#readme",
-  "bugs": "https://github.com/ocrx/OCR-CLI/issues",
+  "homepage": "https://github.com/SpaceHuang/OCR-CLI#readme",
+  "bugs": "https://github.com/SpaceHuang/OCR-CLI/issues",
   "keywords": [
     "ocrx",
     "ocr",

@@ -11,9 +11,10 @@
 //     --stage <dist staging dir> --version <semver> --out-dir <dir>
 //
 // Assertions (requirement §5.1, plan stage 8):
-//   - exact file set per platform (Windows: exe + pdfium + three CRT DLLs +
-//     licenses incl. ms-vc-runtime; macOS: bin/ocrx + lib/libpdfium.dylib +
-//     licenses)
+//   - exact file set per platform (Windows: the single ocrx.exe (the
+//     Vulkan build) + pdfium + the bundled vulkan-1.dll loader + three CRT
+//     DLLs + licenses incl. ms-vc-runtime and vulkan-loader; macOS:
+//     bin/ocrx + lib/libpdfium.dylib + licenses)
 //   - the packaged SHA256SUMS matches a fresh hash of every staged file
 //     (same-source proof against the Release archive)
 //   - packed tarball <= 64 MiB
@@ -22,7 +23,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const MAX_PACKAGE_BYTES = 64 * 1024 * 1024;
@@ -77,14 +78,21 @@ function fail(message) {
   process.exit(1);
 }
 
-const FILE_SETS = {
+export const FILE_SETS = {
   'win32-x64': {
     template: 'package-win32-x64.json',
     package: '@ocrx/ocrx-win32-x64',
     os: ['win32'],
     cpu: ['x64'],
+    // A10 / decision 8/9 (npm-primary-distribution v0.3 §5.1/§5.9): the
+    // Windows package ships ONE executable (bin/ocrx.exe, the Vulkan
+    // build) plus the bundled Vulkan loader bin/vulkan-1.dll and its
+    // licenses/vulkan-loader directory. A second executable
+    // (bin/ocrx-vulkan.exe etc.) is a packaging bug the assert below
+    // rejects — the launcher would keep running a stale CPU binary.
     requiredFiles: [
       'bin/ocrx.exe',
+      'bin/vulkan-1.dll',
       'bin/pdfium.dll',
       'bin/msvcp140.dll',
       'bin/vcruntime140.dll',
@@ -93,7 +101,12 @@ const FILE_SETS = {
       'THIRD_PARTY_NOTICES.md',
       'SHA256SUMS',
     ],
-    requiredDirs: ['licenses/pdfium', 'licenses/llama.cpp', 'licenses/ms-vc-runtime'],
+    requiredDirs: [
+      'licenses/pdfium',
+      'licenses/llama.cpp',
+      'licenses/ms-vc-runtime',
+      'licenses/vulkan-loader',
+    ],
   },
   'darwin-arm64': {
     template: 'package-darwin-arm64.json',
@@ -111,24 +124,42 @@ const FILE_SETS = {
   },
 };
 
-function assertFileSet(platform, stage) {
+export function assertFileSet(platform, stage) {
   const spec = FILE_SETS[platform];
   for (const relative of spec.requiredFiles) {
     const full = path.join(stage, relative);
     if (!existsSync(full) || !statSync(full).isFile()) {
-      fail(`staged file missing: ${relative}`);
+      throw new Error(`staged file missing: ${relative}`);
     }
   }
   for (const relative of spec.requiredDirs) {
     const full = path.join(stage, relative);
     if (!existsSync(full) || !statSync(full).isDirectory()) {
-      fail(`staged directory missing: ${relative}`);
+      throw new Error(`staged directory missing: ${relative}`);
     }
   }
 }
 
+/** A10 gate: bin/ carries EXACTLY one ocrx executable, under the
+ * platform's canonical name — never a second (ocrx-vulkan.exe …) and
+ * never a stale CPU binary occupying the canonical name while the real
+ * build sits under another name. Throws; tests assert the throw. */
+export function assertSingleExecutable(platform, stage) {
+  const spec = FILE_SETS[platform];
+  const expected = spec.requiredFiles.find((relative) => /^bin\/ocrx(\.exe)?$/.test(relative));
+  const binDir = path.join(stage, 'bin');
+  const executables = existsSync(binDir)
+    ? readdirSync(binDir).filter((name) => /^ocrx(\.exe)?$/.test(name) || /^ocrx-.*\.exe$/.test(name))
+    : [];
+  if (executables.length !== 1 || executables[0] !== path.basename(expected)) {
+    throw new Error(
+      `bin/ must contain exactly the one executable ${path.basename(expected)}; found: ${executables.join(', ') || '<none>'}`,
+    );
+  }
+}
+
 /** Same-source proof: every staged file's hash must equal SHA256SUMS. */
-function assertSha256Sums(stage) {
+export function assertSha256Sums(stage) {
   const sumsPath = path.join(stage, 'SHA256SUMS');
   const lines = readFileSync(sumsPath, 'utf8')
     .split(/\r?\n/)
@@ -136,7 +167,7 @@ function assertSha256Sums(stage) {
   const recorded = new Map();
   for (const line of lines) {
     const match = /^([0-9a-f]{64}) [ *](.+)$/.exec(line);
-    if (!match) fail(`SHA256SUMS line unparsable: ${line}`);
+    if (!match) throw new Error(`SHA256SUMS line unparsable: ${line}`);
     // Both packagers generate sums via `find .`, so entries carry a `./`
     // prefix; normalize keys to the walker's relative spelling.
     const name = match[2].startsWith('./') ? match[2].slice(2) : match[2];
@@ -149,16 +180,16 @@ function assertSha256Sums(stage) {
     const actual = createHash('sha256').update(readFileSync(full)).digest('hex');
     const expected = recorded.get(relative);
     if (expected === undefined) {
-      fail(`SHA256SUMS does not cover staged file: ${relative}`);
+      throw new Error(`SHA256SUMS does not cover staged file: ${relative}`);
     }
     if (expected !== actual) {
-      fail(`SHA256SUMS mismatch for ${relative}: sums=${expected} actual=${actual}`);
+      throw new Error(`SHA256SUMS mismatch for ${relative}: sums=${expected} actual=${actual}`);
     }
     covered += 1;
   });
   const extra = [...recorded.keys()].filter((name) => !existsSync(path.join(stage, name)));
   if (extra.length > 0) {
-    fail(`SHA256SUMS lists missing files: ${extra.join(', ')}`);
+    throw new Error(`SHA256SUMS lists missing files: ${extra.join(', ')}`);
   }
   console.log(`sha256 ok: ${covered} staged files match SHA256SUMS`);
 }
@@ -176,7 +207,7 @@ function walk(dir, base = '') {
 function assertNoBuildScripts(packageJson) {
   for (const key of ['preinstall', 'install', 'postinstall', 'prepack', 'postpack', 'prepare']) {
     if (packageJson.scripts && packageJson.scripts[key] !== undefined) {
-      fail(`package.json must not declare a "${key}" script (pnpm allowBuilds policy)`);
+      throw new Error(`package.json must not declare a "${key}" script (pnpm allowBuilds policy)`);
     }
   }
 }
@@ -195,8 +226,13 @@ function main() {
   if (!outDir) fail('--out-dir must be the tgz destination');
   const spec = FILE_SETS[platform];
 
-  assertFileSet(platform, stage);
-  assertSha256Sums(stage);
+  try {
+    assertFileSet(platform, stage);
+    assertSingleExecutable(platform, stage);
+    assertSha256Sums(stage);
+  } catch (error) {
+    fail(error.message);
+  }
 
   const template = JSON.parse(readFileSync(path.join(HERE, spec.template), 'utf8'));
   if (template.name !== spec.package) fail(`template name mismatch: ${template.name}`);
@@ -253,5 +289,8 @@ function main() {
   return tgzPath;
 }
 
-const produced = main();
-console.log(produced);
+// CLI guard: importing this module (the node --test suite) must not pack.
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  const produced = main();
+  console.log(produced);
+}
