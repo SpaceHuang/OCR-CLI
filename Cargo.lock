@@ -728,7 +728,7 @@ dependencies = [
 
 [[package]]
 name = "ocrx"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "ctrlc",
  "libc",
@@ -746,7 +746,7 @@ dependencies = [
 
 [[package]]
 name = "ocrx-core"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "ocrx-primitives",
  "serde",
@@ -755,7 +755,7 @@ dependencies = [
 
 [[package]]
 name = "ocrx-eval"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "image",
  "ocrx-core",
@@ -769,7 +769,7 @@ dependencies = [
 
 [[package]]
 name = "ocrx-inference"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "ocrx-inference-api",
  "ocrx-models",
@@ -784,7 +784,7 @@ dependencies = [
 
 [[package]]
 name = "ocrx-inference-api"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "ocrx-primitives",
  "serde",
@@ -793,7 +793,7 @@ dependencies = [
 
 [[package]]
 name = "ocrx-models"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "ctrlc",
  "ocrx-core",
@@ -805,7 +805,7 @@ dependencies = [
 
 [[package]]
 name = "ocrx-output"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "ocrx-core",
  "ocrx-inference-api",
@@ -817,14 +817,14 @@ dependencies = [
 
 [[package]]
 name = "ocrx-ovisocr2"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "ocrx-inference-api",
 ]
 
 [[package]]
 name = "ocrx-ovisocr3"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "ocrx-inference-api",
  "ocrx-ovisocr2",
@@ -832,7 +832,7 @@ dependencies = [
 
 [[package]]
 name = "ocrx-pdf"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "image",
  "ocrx-core",
@@ -841,11 +841,11 @@ dependencies = [
 
 [[package]]
 name = "ocrx-primitives"
-version = "0.2.0"
+version = "0.2.1"
 
 [[package]]
 name = "ocrx-runtime"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "image",
  "llama-cpp-2",
@@ -861,7 +861,7 @@ dependencies = [
 
 [[package]]
 name = "ocrx-scan"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "image",
  "ocrx-core",
@@ -876,7 +876,7 @@ dependencies = [
 
 [[package]]
 name = "ocrx-skill"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "ocrx-core",
 ]

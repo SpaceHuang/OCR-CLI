@@ -1,6 +1,6 @@
 {
   "name": "@ocrx/ocrx",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Agent-native, local-first PDF OCR CLI: turn PDFs into Markdown with formulas, tables and figures, entirely on your machine. Installs the ocrx command.",
   "license": "Apache-2.0",
   "repository": {
@@ -35,7 +35,7 @@
     "test": "node --test \"test/*.test.js\""
   },
   "optionalDependencies": {
-    "@ocrx/ocrx-win32-x64": "0.2.0",
-    "@ocrx/ocrx-darwin-arm64": "0.2.0"
+    "@ocrx/ocrx-win32-x64": "0.2.1",
+    "@ocrx/ocrx-darwin-arm64": "0.2.1"
   }
 }
