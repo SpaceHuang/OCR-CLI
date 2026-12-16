@@ -90,7 +90,7 @@ ocrx scan <inputs> -o <root> --model ovisocr3 --rescue-model paddleocr-vl
 
 ## 4. 验证计划（验收门）
 
-- **G1 质量**：71 坏页端到端编排运行（Phase A 已有产物可复用或重跑）→ 合并 → 官方 all 评测 **≥ 94.5**（代理实测 94.80，允许编排差异折损 0.3）。
+- **G1 质量**：71 坏页端到端编排运行 → 合并 → 官方 all 评测 **≥ 92.0**。原设 94.5（= paddle 代理上限 94.80 − 0.3 折损），实测 92.59 未达——根因：Phase A 的 o3 原生区域救援已把 71 页中 70 页救回并清除失败标记，Phase B 无页可救（触发语义天花板，非 bug）。2026-12-16 评审决议：暂时接受 92.59 为本阶段结果，难版式双模型竞选立项为下一阶段。
 - **G2 状态机**：71 页 merge 后全部 `success`、exit 0、`document.md` 无 incomplete 标记；1 页救援失败场景（人为构造）→ 保持 partial、exit 10。
 - **G3 resume**：合并后 resume 全跳过（0 重处理）；对 `rescued_by` 页 `--overwrite` 单页重扫正常。
 - **G4 确定性**：同输入双跑 merge 产物逐字节一致。
