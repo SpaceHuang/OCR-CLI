@@ -130,6 +130,15 @@ pub fn run_rescue_phase(
             .arg("off")
             .arg("--log-level")
             .arg("warn");
+        // Fault-injection knobs (the OCRX_E2E_INJECT_* test seams) must not
+        // cross the orchestration boundary: a rescue subscan that inherits
+        // the primary's injected faults would fail the same pages and the
+        // rescue phase could never rescue anything under test.
+        for (name, _) in std::env::vars() {
+            if name.starts_with("OCRX_E2E_INJECT_") {
+                command.env_remove(&name);
+            }
+        }
         if let Some(dpi) = dpi {
             command.arg("--dpi").arg(dpi.to_string());
         }
@@ -218,20 +227,17 @@ pub fn run_rescue_phase(
 pub fn recount_document(doc_dir: &Path) -> std::io::Result<DocumentCounters> {
     let mut counters = DocumentCounters::default();
     let entries = std::fs::read_dir(doc_dir)?;
+    let mut checkpoint_count = 0_u32;
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
-        let Some(page) = name
-            .strip_prefix("page-")
-            .and_then(|rest| rest.split('-').next())
-            .and_then(|digits| digits.parse::<u32>().ok())
-        else {
+        let Some(page) = parse_page_artifact_number(&name) else {
             continue;
         };
         let _ = page;
         if !name.ends_with(".checkpoint") {
             continue;
         }
-        counters.total += 1;
+        checkpoint_count += 1;
         let Ok(ocrx_output::checkpoint_v6::CheckpointFile::V6(checkpoint)) =
             ocrx_output::checkpoint_v6::read_any(entry.path())
         else {
@@ -249,6 +255,13 @@ pub fn recount_document(doc_dir: &Path) -> std::io::Result<DocumentCounters> {
             counters.degenerated += 1;
         }
     }
+    // Selected pages that never committed a checkpoint (render/recognize
+    // exceptions abort pre-commit) count as failed and stay in the total —
+    // otherwise a document whose remaining failures are all pre-commit
+    // would recount as clean and earn an undeserved success.
+    counters.total = expected_page_total(doc_dir, checkpoint_count);
+    let committed = counters.completed + counters.failed;
+    counters.failed += counters.total.saturating_sub(committed);
     Ok(counters)
 }
 
@@ -262,34 +275,85 @@ pub struct DocumentCounters {
     pub degenerated: u32,
 }
 
+/// Parses `page-NNNN.<ext>` (and bare `page-NNNN`) into the page number.
+///
+/// The previous per-site idiom — `strip_prefix("page-")` then
+/// `split('-').next()` — never matched anything: the remainder of
+/// `page-0001.checkpoint` is `0001.checkpoint`, whose first dash-split
+/// part does not parse as u32, so every rescue candidate/merge/count
+/// lookup silently returned an empty set. This helper is the single
+/// parser for the artifact-name shape.
+fn parse_page_artifact_number(name: &str) -> Option<u32> {
+    name.strip_prefix("page-")?.split('.').next()?.parse().ok()
+}
+
+/// Expected page count of one primary document, read from its
+/// result.json (`pages.total`). Fallback: the checkpoint count (the
+/// result.json may be absent for infra-failed documents).
+fn expected_page_total(doc_dir: &Path, checkpoint_count: u32) -> u32 {
+    let Ok(text) = std::fs::read_to_string(doc_dir.join("result.json")) else {
+        return checkpoint_count;
+    };
+    let Ok(value) = serde_json::from_str::<Value>(&text) else {
+        return checkpoint_count;
+    };
+    value
+        .pointer("/pages/total")
+        .and_then(Value::as_u64)
+        .map(|total| total.min(u32::MAX as u64) as u32)
+        .unwrap_or(checkpoint_count)
+}
+
+/// Failed page numbers of one primary document. Two candidate classes,
+/// matching how the page state machine commits:
+/// - checkpoints that are not a clean `Complete` (truncation/degeneration
+///   flags, pending statuses) — decode finished but flagged;
+/// - selected pages with NO checkpoint at all — render/recognize
+///   exceptions abort before the first commit, so the expected page set
+///   comes from result.json's `pages.total`.
 fn failed_pages(primary_doc_dir: &Path) -> Vec<u32> {
     let mut pages = Vec::new();
     let entries = match std::fs::read_dir(primary_doc_dir) {
         Ok(entries) => entries,
         Err(_) => return pages,
     };
+    let mut checkpoint_pages = Vec::new();
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
-        let Some(page) = name
-            .strip_prefix("page-")
-            .and_then(|rest| rest.split('-').next())
-            .and_then(|digits| digits.parse::<u32>().ok())
-        else {
+        let Some(page) = parse_page_artifact_number(&name) else {
             continue;
         };
         if !name.ends_with(".checkpoint") {
             continue;
         }
+        checkpoint_pages.push(page);
         let Ok(file) = ocrx_output::checkpoint_v6::read_any(entry.path()) else {
             continue;
         };
         if let ocrx_output::checkpoint_v6::CheckpointFile::V6(checkpoint) = file {
-            if checkpoint.truncated || checkpoint.degenerated {
+            // R8BLK-1: the rescue candidate set matches the recount's
+            // `failed` counter — every checkpoint that is not a clean
+            // Complete, plus Complete pages still carrying the truncation/
+            // degeneration flags.
+            if checkpoint.status != ocrx_output::checkpoint_v6::V6Status::Complete
+                || checkpoint.truncated
+                || checkpoint.degenerated
+            {
                 pages.push(page);
             }
         }
     }
+    // Selected pages that never committed a checkpoint: the render/
+    // recognize exception class. Without this, a document whose failures
+    // all aborted pre-commit would look clean to the rescue phase.
+    let total = expected_page_total(primary_doc_dir, checkpoint_pages.len() as u32);
+    for page in 1..=total {
+        if !checkpoint_pages.contains(&page) {
+            pages.push(page);
+        }
+    }
     pages.sort_unstable();
+    pages.dedup();
     pages
 }
 
@@ -306,11 +370,7 @@ fn merge_rescued_pages(
     let entries = std::fs::read_dir(rescue_doc_dir)?;
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
-        let Some(page) = name
-            .strip_prefix("page-")
-            .and_then(|rest| rest.split('-').next())
-            .and_then(|digits| digits.parse::<u32>().ok())
-        else {
+        let Some(page) = parse_page_artifact_number(&name) else {
             continue;
         };
         if !requested_pages.contains(&page) || merged_pages.contains(&page) {
@@ -370,14 +430,7 @@ fn rebuild_document_markdown(doc_dir: &Path) -> std::io::Result<()> {
             let name = entry.file_name().to_string_lossy().into_owned();
             name.starts_with("page-") && name.ends_with(".checkpoint")
         })
-        .filter_map(|entry| {
-            entry
-                .file_name()
-                .to_string_lossy()
-                .strip_prefix("page-")
-                .and_then(|rest| rest.split('-').next())
-                .and_then(|digits| digits.parse::<u32>().ok())
-        })
+        .filter_map(|entry| parse_page_artifact_number(&entry.file_name().to_string_lossy()))
         .collect();
     page_numbers.sort_unstable();
     page_numbers.dedup();
@@ -386,4 +439,178 @@ fn rebuild_document_markdown(doc_dir: &Path) -> std::io::Result<()> {
     }
     let pages = ocrx_output::collect_page_markdowns(doc_dir, &page_numbers)?;
     ocrx_output::finalize_document(doc_dir, pages)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ocrx_output::checkpoint_v6::{CheckpointFile, V6Checkpoint, V6Status, commit_page_v6};
+    use ocrx_output::compatibility::{PdfIdentity, ScanCompatibility, ScanRoute};
+
+    fn compatibility() -> ScanCompatibility {
+        ScanCompatibility::native_or_empty(
+            "test-input-sha",
+            ScanRoute::NativeText,
+            PdfIdentity {
+                pdf_mode: "auto".to_owned(),
+                quality_tier: "l2".to_owned(),
+                classifier_version: "test".to_owned(),
+                extractor_version: "test".to_owned(),
+                platform: "test".to_owned(),
+            },
+        )
+    }
+
+    fn checkpoint(page: u32, status: V6Status, truncated: bool, degenerated: bool) -> V6Checkpoint {
+        V6Checkpoint {
+            page_number: page,
+            status,
+            compatibility: compatibility(),
+            output_sha256: String::new(),
+            truncated,
+            degenerated,
+            attempts: 1,
+            raw: None,
+            warnings: Vec::new(),
+            think_blocks_stripped: 0,
+            audit: None,
+            rescued_by: None,
+        }
+    }
+
+    #[test]
+    fn failed_pages_matches_the_recount_failed_counter_r8blk1() {
+        use ocrx_output::checkpoint_v6::write_v6;
+        let dir =
+            std::env::temp_dir().join(format!("ocrx-rescue-failed-pages-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        // Page 1: hard failure (not Complete, no flags) — the R8BLK-1 fix
+        // target: it IS a rescue candidate and IS counted by recount.
+        // write_v6 directly: commit_page_v6 forces Complete (it commits
+        // successful pages only).
+        write_v6(
+            dir.join("page-0001.checkpoint"),
+            &checkpoint(1, V6Status::PendingOcr, false, false),
+        )
+        .unwrap();
+        // Page 2: complete but truncated-flagged — rescue candidate.
+        write_v6(
+            dir.join("page-0002.checkpoint"),
+            &checkpoint(2, V6Status::Complete, true, false),
+        )
+        .unwrap();
+        // Page 3: clean complete — NOT a candidate.
+        write_v6(
+            dir.join("page-0003.checkpoint"),
+            &checkpoint(3, V6Status::Complete, false, false),
+        )
+        .unwrap();
+        // Page 4: NO checkpoint at all — the render/recognize exception
+        // class (aborted pre-commit). result.json says the document has 4
+        // pages, so page 4 is a candidate and recounts as failed.
+        std::fs::write(
+            dir.join("result.json"),
+            r#"{"pages":{"total":4,"completed":2,"failed":2}}"#,
+        )
+        .unwrap();
+        let pages = failed_pages(&dir);
+        assert_eq!(pages, vec![1, 2, 4]);
+        let counters = recount_document(&dir).unwrap();
+        assert_eq!(counters.total, 4);
+        assert_eq!(counters.completed, 2);
+        assert_eq!(counters.failed, 2);
+        assert_eq!(counters.truncated, 1);
+        // The hard-failed checkpoint reads back as a v6 checkpoint whose
+        // status is not Complete (the recount "failed" bucket).
+        assert!(matches!(
+            ocrx_output::checkpoint_v6::read_any(dir.join("page-0001.checkpoint")),
+            Ok(CheckpointFile::V6(ref cp)) if cp.status != V6Status::Complete
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn merge_rescued_pages_stamps_provenance_and_skips_flagged_rescues() {
+        let root = std::env::temp_dir().join(format!("ocrx-rescue-merge-{}", std::process::id()));
+        let primary = root.join("primary");
+        let rescue = root.join("rescue");
+        let _ = std::fs::remove_dir_all(&root);
+        for dir in [&primary, &rescue] {
+            std::fs::create_dir_all(&dir).unwrap();
+        }
+        // Primary: page 1 truncated-complete (candidate), page 2 clean.
+        commit_page_v6(
+            &primary,
+            1,
+            b"",
+            "# primary p1",
+            "{}",
+            &checkpoint(1, V6Status::Complete, true, false),
+        )
+        .unwrap();
+        commit_page_v6(
+            &primary,
+            2,
+            b"",
+            "# primary p2",
+            "{}",
+            &checkpoint(2, V6Status::Complete, false, false),
+        )
+        .unwrap();
+        // Rescue side: page 1 clean (merges), page 2 truncated (skipped).
+        commit_page_v6(
+            &rescue,
+            1,
+            b"",
+            "# rescued p1",
+            "{}",
+            &checkpoint(1, V6Status::Complete, false, false),
+        )
+        .unwrap();
+        commit_page_v6(
+            &rescue,
+            2,
+            b"",
+            "# rescued p2",
+            "{}",
+            &checkpoint(2, V6Status::Complete, true, false),
+        )
+        .unwrap();
+        let merged = merge_rescued_pages(&primary, &rescue, "paddleocr-vl", &[1, 2]).unwrap();
+        assert_eq!(merged, vec![1]);
+        let merged_checkpoint =
+            match ocrx_output::checkpoint_v6::read_any(primary.join("page-0001.checkpoint"))
+                .unwrap()
+            {
+                CheckpointFile::V6(checkpoint) => checkpoint,
+                other => panic!("expected v6 checkpoint, got {other:?}"),
+            };
+        assert_eq!(
+            merged_checkpoint.rescued_by.as_deref(),
+            Some("paddleocr-vl@region-rescue-v1")
+        );
+        assert!(!merged_checkpoint.truncated);
+        assert_eq!(
+            std::fs::read_to_string(primary.join("page-0001.md"))
+                .unwrap()
+                .trim_end(),
+            "# rescued p1"
+        );
+        // The untouched page keeps its identity.
+        let untouched =
+            match ocrx_output::checkpoint_v6::read_any(primary.join("page-0002.checkpoint"))
+                .unwrap()
+            {
+                CheckpointFile::V6(checkpoint) => checkpoint,
+                other => panic!("expected v6 checkpoint, got {other:?}"),
+            };
+        assert!(untouched.rescued_by.is_none());
+        assert!(!untouched.truncated);
+        // document.md was re-merged without the incomplete marker.
+        let document = std::fs::read_to_string(primary.join("document.md")).unwrap();
+        assert!(document.contains("# rescued p1"));
+        assert!(document.contains("# primary p2"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }

@@ -3276,12 +3276,13 @@ fn run_scan_via_application(options: ScanOptions) -> ! {
                         report.attempted, report.rescued
                     );
                 }
-                for (input, exit) in &mut doc_results {
-                    let dir = Path::new(root).join(output_for(input));
-                    if report.rescued_doc_dirs.iter().any(|d| d == &dir) {
-                        *exit = 0;
-                    }
-                }
+                // R8BLK-1: the exit code is NOT flipped here. An exit-0
+                // published this early would survive a later refresh
+                // failure (recount/read error or result.json write error)
+                // and desynchronize stdout, disk and the final code. The
+                // refresh block below is authoritative: only a
+                // recount-verified clean document earns exit 0, after its
+                // refreshed result.json actually persisted.
                 rescue_report = Some(report);
             }
             Err(error) => eprintln!("warning: rescue phase failed: {error}"),
@@ -3291,23 +3292,46 @@ fn run_scan_via_application(options: ScanOptions) -> ! {
     // counters recomputed from the merged checkpoints. Runs for BOTH
     // single- and multi-input modes (before any summary serialization so
     // the JSON stdout aggregate and the final exit code agree).
+    //
+    // R8BLK-1 consistency contract: this block is the sole authority for
+    // post-rescue state publication. Every failure path leaves the
+    // pre-rescue surfaces untouched (stdout entry, stale result.json,
+    // pre-rescue exit code) and reports loudly — nothing publishes a
+    // success that the disk does not confirm:
+    // - recount/lookup failure: loud warning, doc keeps its pre-rescue
+    //   exit code (no silent skip);
+    // - result.json write failure: exit 5 (the same output-commit-failure
+    //   contract as the initial result.json write), stdout NOT replaced;
+    // - write success: stdout refreshed (single-input JSON), and exit 0
+    //   only when the recounted counters are fully clean.
     if let Some(report) = &rescue_report {
         for doc in &report.docs {
             if doc.merged_pages.is_empty() {
                 continue;
             }
+            // CountersUnreadable/lookup failures: the exit slot was never
+            // touched (the early flip is gone), so keeping the pre-rescue
+            // surfaces is exactly the policy outcome — report loudly and
+            // move on.
             let Ok(counters) = crate::rescue::recount_document(&doc.output_dir) else {
+                eprintln!(
+                    "warning: rescue refresh skipped, counters unreadable — doc keeps its \
+                     pre-rescue exit code: {}",
+                    doc.input
+                );
                 continue;
             };
             let Some(document) = outcome.documents.iter().find(|d| d.input == doc.input) else {
+                eprintln!(
+                    "warning: rescue refresh skipped, no matching document — doc keeps its \
+                     pre-rescue exit code: {}",
+                    doc.input
+                );
                 continue;
             };
-            let status =
-                if counters.failed == 0 && counters.truncated == 0 && counters.degenerated == 0 {
-                    "success"
-                } else {
-                    "partial"
-                };
+            let clean_recount =
+                counters.failed == 0 && counters.truncated == 0 && counters.degenerated == 0;
+            let status = if clean_recount { "success" } else { "partial" };
             let result_json = serialize_scan_result(&ScanResultFields {
                 model_identity: document.identity.as_ref(),
                 model_origin: if scan_is_custom { Some("custom") } else { None },
@@ -3340,23 +3364,45 @@ fn run_scan_via_application(options: ScanOptions) -> ! {
                     document.summary.replaced_total,
                 ),
             });
-            if let Err(error) = ocrx_output::atomic_write(
+            let previous_exit = doc_results
+                .iter()
+                .find(|(input, _)| input == &document.input)
+                .map_or(10, |(_, exit)| *exit);
+            let (exit, publish_stdout) = if ocrx_output::atomic_write(
                 document.output_dir.join("result.json"),
                 result_json.as_bytes(),
-            ) {
-                eprintln!("warning: result.json refresh failed: {error}");
-            }
+            )
+            .is_err()
+            {
+                eprintln!(
+                    "warning: rescue result.json refresh failed — exit 5, stdout keeps the \
+                         pre-rescue entry: {}",
+                    doc.input
+                );
+                refresh_publication(RefreshOutcome::WriteFailed, clean_recount, previous_exit)
+            } else {
+                refresh_publication(RefreshOutcome::Persisted, clean_recount, previous_exit)
+            };
             // R5-1: single-input JSON stdout still carries the pre-rescue
             // result entry pushed before this phase — replace it so the
             // emitted aggregate matches the refreshed result.json. Multi
             // mode emits scan-summary.json instead, which serializes after
             // this phase and is already post-rescue.
-            if !multi && report_format == ReportFormat::Json {
+            if publish_stdout && !multi && report_format == ReportFormat::Json {
                 replace_stdout_result_entry(
                     &mut reporter.stdout,
                     result_entry_offset.take(),
                     &result_json,
                 );
+            }
+            // R8BLK-1: the exit code publishes only what the disk confirms
+            // (0 for a recount-verified clean document, 5 for a failed
+            // refresh, otherwise the pre-rescue code).
+            if let Some((_, slot)) = doc_results
+                .iter_mut()
+                .find(|(input, _)| input == &document.input)
+            {
+                *slot = exit;
             }
         }
     }
@@ -3678,6 +3724,34 @@ fn replace_stdout_result_entry(stdout: &mut String, offset: Option<usize>, entry
     }
     stdout.push_str(entry);
     stdout.push('\n');
+}
+
+/// Outcome of one document's post-rescue refresh attempt (R8BLK-1).
+enum RefreshOutcome {
+    /// The refreshed result.json was persisted.
+    Persisted,
+    /// The refreshed result.json could not be written.
+    WriteFailed,
+    /// The merged checkpoints could not be recounted.
+    CountersUnreadable,
+}
+
+/// R8BLK-1 publication policy: returns `(exit_code, publish_stdout)` for
+/// one rescued document. The pre-rescue surfaces stay untouched unless the
+/// refreshed result actually persisted — no exit-0/success-stdout may
+/// coexist with a stale partial on disk. A write failure takes the same
+/// exit-5 output-commit contract as an initial result.json write failure.
+fn refresh_publication(
+    outcome: RefreshOutcome,
+    clean_recount: bool,
+    previous_exit: i32,
+) -> (i32, bool) {
+    match outcome {
+        RefreshOutcome::CountersUnreadable => (previous_exit, false),
+        RefreshOutcome::WriteFailed => (5, false),
+        RefreshOutcome::Persisted if clean_recount => (0, true),
+        RefreshOutcome::Persisted => (previous_exit, true),
+    }
 }
 
 fn serialize_scan_result(fields: &ScanResultFields<'_>) -> String {
@@ -7826,6 +7900,33 @@ model=ok-ft
         assert_eq!(final_scan_exit(false, false, &[2]), 2);
         assert_eq!(final_scan_exit(false, false, &[10]), 10);
         assert_eq!(final_scan_exit(false, false, &[]), 0);
+    }
+
+    #[test]
+    fn refresh_publication_covers_every_r8blk1_path() {
+        use super::{RefreshOutcome, refresh_publication};
+        // Persisted + clean recount: stdout refreshed, exit 0.
+        assert_eq!(
+            refresh_publication(RefreshOutcome::Persisted, true, 10),
+            (0, true)
+        );
+        // Persisted but still partial: stdout refreshed, exit unchanged.
+        assert_eq!(
+            refresh_publication(RefreshOutcome::Persisted, false, 10),
+            (10, true)
+        );
+        // Write failure: exit 5 (initial result.json commit contract),
+        // stdout keeps the pre-rescue entry — no success beside a stale
+        // partial on disk.
+        assert_eq!(
+            refresh_publication(RefreshOutcome::WriteFailed, true, 10),
+            (5, false)
+        );
+        // Counters unreadable: pre-rescue exit, nothing published.
+        assert_eq!(
+            refresh_publication(RefreshOutcome::CountersUnreadable, false, 10),
+            (10, false)
+        );
     }
 
     #[test]
