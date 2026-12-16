@@ -1,6 +1,6 @@
 {
   "name": "@ocrx/dsh",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "OvisOCR (ocrx) tools for DeepSeek Harness: offline PDF\u2192Markdown scanning, diagnostics, model queries and a consent-gated model installer.",
   "license": "SEE LICENSE IN LICENSE",
   "keywords": [
