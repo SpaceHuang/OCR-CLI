@@ -1,0 +1,43 @@
+{
+ "schema_version": 1,
+ "artifact": "o3-escape-spike-s3-record",
+ "date": "2026-12-08",
+ "plan": "docs/develop/o3-degeneration-escape-spike-plan-2026-12-03.md (v3)",
+ "candidate": "C3a:ratio_1_2 (the only config passing every applicable frozen gate in S2-1)",
+ "product_integration": {
+  "commit": "e574b4bb (feat/o3-degeneration-escape)",
+  "change": "OVISOCR3_DEGENERATION_RETRY_LADDER rung-2 swap: self-documented no-op 2048-grid rung -> DegenerationRetryStep::perturbed(1, 2); ladder stays 3 rungs / effective attempts cap 4; ovisocr2 frozen ladder untouched; window retry path already consumed rung.perturbed (window.rs:841)",
+  "tests": "ocrx-scan 214/214 (boundary-order test now pins the perturbed render marker via an observable FakeRenderer override), ocrx-runtime lib 46/46, harness units 5/5, fmt+clippy clean"
+ },
+
+ "g0_determinism": {
+  "byte_gate": "FALSIFIED as frozen — replicate-2 differs at byte level on degeneration-boundary pages (GPU numeric drift; consistent with the recorded product fact 'byte-exact is not a GPU-era guarantee', commit 41e84dd8). Normal pages remain byte-stable (see G3).",
+  "quality_stability_proposed": "PASS perfectly — C3a:ratio_1_2 r1 vs r2: all 6 pages' 10-key dTEDS sums identical to 3 decimals (mean +0.4299 both rounds, delta 0.0000); dpi200 and antiempty equally exact",
+  "review_decision_pending": "accept G0' = per-page 10-key dTEDS stability |delta| <= 0.05 across replicates"
+ },
+
+ "g1_committed_semantics": {
+  "method": "Python port of degenerate_tail_crop (parser.rs:385, consts LINE_MIN_BYTES=8 / INLINE period 8..512 / >=3 repeats) applied to r1 raws; committed = cropped output",
+  "result": "4/6 pages produce non-empty table-bearing committed output (docstructbench +0.500, jiaocai +2.908 page-sum, BostonGlobe +0.002, c99421f9 +1.659); Guardian and yanbaoppt commit empty at this rung (their givebacks recorded in G2)",
+  "frozen_bar": ">= 4/6 — PASS",
+  "strict_raw_eos_reading": "1/6 (the known pre-crop undercount; per S2-0 caveats ledger the committed/scoring side is definitive for S3)"
+ },
+
+ "g2": "PASS +0.4299 mean dTEDS over the frozen 10 keys (S2-1 record)",
+ "g4": "PASS 1.44 paired median ratio (S2-1 record)",
+
+ "g3_gold_set": {
+  "result": "PASS — 30/30 frozen normal pages, 0 byte-diffs across page-0001.md / page-0001.json / document.md",
+  "pre_change_reference": "benchmarks/omnidocbench/scans/o3-vulkan-tr (main @ 51079499, vulkan, no sidecar — manifest-o3-vulkan-tr.json, post-merge re-verification)",
+  "post_change_run": "D:/t/o3esc/gold30-run (branch binary e574b4bb build, same scan flags, reread degrades off — sidecar unconfigured, matching the reference)",
+  "gold_list": "D:/t/o3esc/gold30.json (success + zero degenerated/truncated/warnings docs from the reference run)"
+ },
+
+ "s4": {
+  "design": "full 1651-page scan with the swapped rung, reread off (sidecar unconfigured) — the exact o3-vulkan-tr configuration, so the comparison isolates the ladder change",
+  "baseline": "90.8698 / text 0.9344 / cdm 0.9772 / teds 0.8145 (manifest-o3-vulkan-tr.json)",
+  "gates": "Overall >= baseline; CDM/TEDS giveback <= 0.05pt (m2 lesson: components re-verified on the full corpus)",
+  "expected_upside_bound": "10-key rescue sum +4.299 TEDS pts / 665 = +0.65 TEDS pts ~= +0.22 Overall upper bound for this page class; other degenerated pages reaching the new rung may add or give back — that is what S4 measures",
+  "status": "RUNNING at record time (D:/t/o3esc/s4-chain.log; expected ~110 min scan + eval)"
+ }
+}

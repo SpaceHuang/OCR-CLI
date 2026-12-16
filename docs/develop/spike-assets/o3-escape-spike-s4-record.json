@@ -1,0 +1,40 @@
+{
+ "schema_version": 1,
+ "artifact": "o3-escape-spike-s4-record",
+ "date": "2026-12-08",
+ "plan": "docs/develop/o3-degeneration-escape-spike-plan-2026-12-03.md (v3)",
+ "branch_state": "feat/o3-degeneration-escape @ e574b4bb (rung swap shipped in the binary)",
+
+ "s4_full_corpus": {
+  "scan": "1651/1651 documents (D:/t/o3esc/s4-scan), export 1651 emitted / 12 empty predictions, vulkan, dpi300, reread off (sidecar unconfigured) — the exact o3-vulkan-tr configuration so the comparison isolates the ladder change",
+  "official_eval": "docker toolkit 1.6.0, quick_match, reports/o3-escape-s4_quick_match_*",
+  "result": {
+   "overall": 91.0683, "text": 0.9355, "cdm": 0.9772, "teds": 0.8194,
+   "baseline_main_51079499": {"overall": 90.8698, "text": 0.9344, "cdm": 0.9772, "teds": 0.8145},
+   "delta": {"overall": "+0.1985", "text": "+0.0011", "cdm": "-0.0000", "teds": "+0.0049"}
+  },
+  "gates": {
+   "overall_ge_baseline": "PASS (+0.1985)",
+   "giveback_le_0_05pt": "PASS — ZERO giveback; every component at-or-above baseline"
+  }
+ },
+
+ "a_class_decomposition": {
+  "realized": "+1.666 of the +4.299 harness promise (39%)",
+  "landed": "page-c99421f9 [0] +0.835 / [1] +0.831 — the rescue reproduced end-to-end in the product path (this page escaped eos-clean twice in S2-1 too; robustly off the decode boundary)",
+  "missed": "jiaocai 3 keys stayed 0.000 — the S4 run consumed all 4 attempts (attempts=4, degenerated=true, empty_ocr_output): the new ratio rung fired at attempt-3 but did not rescue THIS roll",
+  "unchanged": "docstructbench / Guardian / BostonGlobe / yanbaoppt keys +-0.000",
+  "miss_analysis": "product and harness ratio paths are pixel-equivalent (render_direct = resample of the dpi300 raster via compose_rendered_page Triangle, same 2880^2 budget fit; verified in code). The harness escaped jiaocai 2/2 standalone rolls; the product's attempt-3 roll failed. Working hypotheses (flagged, not falsified tonight): (H1) GPU run-to-run drift — the jiaocai ratio decode sits on the decision boundary and each roll lands differently (same instability G0 exposed); (H2) long-session slot/KV state from attempts 1-2 biasing the attempt-3 decode. Either way the rescue for this page class is REAL but boundary-unstable run-to-run."
+ },
+
+ "verdict": {
+  "frozen_gates": "ALL PASS — Overall +0.1985 with zero component giveback; the rung swap ships net-positive",
+  "character": "the mechanism is real and landed where it was robustly off-boundary (c99421f9 class); the jiaocai class is boundary-unstable and needs stabilization follow-up (ratio variants e.g. 2/3, or rung-order experiments) before its harness promise can be banked",
+  "ship_note": "default-config (sidecar-on) number NOT re-measured — this S4 isolates the decode-ladder change against the no-sidecar baseline; the shipped default's number moves with the same delta mechanism and should be captured at the next scheduled full run"
+ },
+
+ "incidents": [
+  "eval step initially failed rc=127: the wrapper only supports the docker toolkit runner and Docker Desktop was not running — launched, engine ready, rerun clean (no product implication)",
+  "s4-chain log contains GBK console noise from subprocess capture — cosmetic"
+ ]
+}

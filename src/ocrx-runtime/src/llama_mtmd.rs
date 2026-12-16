@@ -1376,11 +1376,15 @@ impl LlamaMtmdRuntime {
 }
 
 /// Legacy bridge (temporary until T087): converts the legacy page-keyed
-/// request into a slot-keyed worker task carrying the frozen prompt.
+/// request into a slot-keyed worker task carrying the frozen prompt (plus
+/// the spike C4 suffix when present: base bytes, one `0x0A`, suffix bytes).
 fn legacy_task(slot: u32, request: &InferenceRequest) -> WorkerTask {
     WorkerTask {
         slot,
-        prompt: LEGACY_PROMPT.to_owned(),
+        prompt: match &request.prompt_suffix {
+            Some(suffix) => format!("{LEGACY_PROMPT}\n{suffix}"),
+            None => LEGACY_PROMPT.to_owned(),
+        },
         width: request.width,
         height: request.height,
         image_rgb8: request.image_rgb8.clone(),

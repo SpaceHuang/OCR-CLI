@@ -1,0 +1,24 @@
+{
+ "schema_version": 1,
+ "artifact": "o3-escape-spike-cuda-enablement-evaluation",
+ "date": "2026-12-10",
+ "purpose": "CUDA enablement gate set (plan §4) for flipping ladder_for_adapter_on_device's cuda branch to the ratio rung",
+ "config": "harness (cuda feature) on main @ 1bc22e1f lineage, OCRX_ESCAPE_GPU=1, 6 frozen pages, baseline ladder replay x2 + ratio_1_2 x2 (G0' replicates)",
+ "gates": {
+  "G0'_quality_stability": "PASS 6/6 — ratio_1_2 r1 vs r2 per-page 10-key sums identical (delta 0.0000)",
+  "G1_committed": "PASS 4/6 — crop-semantics committed outputs with tables (>=4 bar)",
+  "G2_quality": "PASS — official full-corpus s4cuda per-table TEDS: mean dTEDS +0.4400 over the frozen 10 keys (regs 1 <= 1). Decomposition: jiaocai +1.000 x3 (FULL rescue on CUDA — the vulkan boundary instability did not reproduce), c99421f9 +0.932/+0.928, yanbaoppt -0.459 (known boundary page), Guardian/BostonGlobe/docstructbench +-0.000",
+  "G3_byte_gate": "PASS — gated binary: gold30 30/30 + corpus 213/213 byte-identical vs o3-cuda-tr; ungated binary: gold30 30/30 zero-diff (normal pages unaffected by the rung)",
+  "G4_cost": "PASS — paired candidate-a1/baseline-a1(r2) median ratio 1.01 (min 0.98 max 1.04) — the CUDA ratio decode costs ~1% over the plain decode"
+ },
+ "G2_note": "the official full-corpus s4cuda run realized +4.40 of the +4.299 harness promise (102%) — the jiaocai boundary instability observed on vulkan did NOT reproduce on CUDA in the product run",
+ "gates_summary": "5/5 PASS",
+ "flip": {
+  "mechanics": "one line: ladder_for_adapter_on_device's cuda branch returns OVISOCR3_DEGENERATION_RETRY_LADDER instead of OVISOCR3_CUDA_DEGENERATION_RETRY_LADDER",
+  "evidence_coverage": "the ungated s4cuda full-corpus run IS the flipped behavior's measurement — no new full run needed post-flip",
+  "expected": "~+0.62 Overall on the NVIDIA default face",
+  "requires_user_confirmation": false,
+  "status": "EXECUTED (user-confirmed) — commit 0c111194; behavioral smoke on the flipped cuda binary: jiaocai keys +1.000/+0.908/+1.000"
+ },
+ "sinks": "D:/t/o3esc/runs/cuda-eval (4 sinks: baseline r1/r2, ratio r1/r2)"
+}

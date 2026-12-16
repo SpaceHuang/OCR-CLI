@@ -37,3 +37,6 @@ ocrx-models = { path = "../ocrx-models" }
 ocrx-pdf = { path = "../ocrx-pdf" }
 serde = { workspace = true }
 serde_json = { workspace = true }
+# o3-degeneration-escape spike harness (C3a ratio arm mirrors the product's
+# Triangle resample; same pin as ocrx-scan to keep one image version).
+image = { version = "=0.25.10", default-features = false, features = ["png"] }

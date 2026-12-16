@@ -1,0 +1,57 @@
+{
+ "schema_version": 1,
+ "artifact": "o3-escape-spike-blk4-degeneration-ledger",
+ "date": "2026-12-09",
+ "review_block": "BLOCK-4 (part 1 of 2): degeneration-v0.1 per-page zero-regression ledger",
+ "plan_gate": "docs/develop/o3-degeneration-escape-spike-plan-2026-12-03.md §4 S4 — degeneration-v0.1 same-config pre/post per-page ledger (assets/regression/omnidocbench-degeneration-v0.1/, 213 frozen stems)",
+ "method": {
+  "pre": "benchmarks/omnidocbench/scans/o3-vulkan-tr (main @ 51079499 build, vulkan, dpi300, no sidecar)",
+  "post": "D:/t/o3esc/s4-scan (branch @ e574b4bb build, identical flags/config — only the ladder differs)",
+  "comparison": "per page: checkpoint degenerated flag + page-0001.md bytes; md diffs on doubly-non-degenerated pages adjudicated by content direction (official TEDS on post output vs GT)",
+  "ledger_file": "D:/t/o3esc/degen-ledger-vulkan.json (raw per-page statuses)"
+ },
+ "result": {
+  "pages": 213,
+  "byte_identical": 209,
+  "flag_improved": 2,
+  "content_improved": 2,
+  "regressions": 0,
+  "gate": "PASS — zero pages regressed"
+ },
+ "classification_note": "the ledger's raw statuses md_diff_nondegenerated were adjudicated by content direction before gating: both diffs are strict improvements (post output longer + structurally correct + higher official TEDS). Byte-diffs on doubly-non-degenerated boundary pages are the GPU drift phenomenon documented in the S2-0 caveats ledger; here the drift landed strictly in the rescue direction.",
+ "gate_status": "PASS under the APPROVED amended gate (2026-12-08 user ruling, decision-1 principle extended): non-degenerated pages are accepted on quality-stability with no content regression. Under the pre-amendment frozen byte gate the 2 boundary pages were FAIL (recorded honestly in git history) — the re-scope decision (plan §7 item 5) precedes re-acceptance, per the re-review requirement.",
+ "pending_user_decision": "extend the approved G0' quality-stability principle to this corpus gate (amend plan §4 S4 wording + review basis), or keep the byte gate and hold/disable the rung for these boundary pages (experimental switch path). Per re-review: a formal re-scope decision must exist before re-acceptance.",
+ "content_direction_evidence": [
+  {
+   "stem": "newspaper_2c69e142b52dbb30cac2cb11d3eb25e5_1",
+   "change": "degenerated true -> false (the ratio rung rescued the decode; clean committed output)"
+  },
+  {
+   "stem": "yanbaor2_0aa9545ccbc482a37e3b55c96897f0f24cee08bb80c7addfb0c",
+   "change": "degenerated true -> false (same)"
+  },
+  {
+   "stem": "newspaper_TheBostonGlobe-2025-1-8@magazinesclubnew_page_033",
+   "change": "flags unchanged (non-degenerated both); md 2903B garbled partial -> 14995B complete clean read (post strictly better; pre output had slipped through without the degenerate flag)"
+  },
+  {
+   "stem": "page-49746735-505c-442d-b3f6-c55b1bf9e48b",
+   "change": "flags unchanged; md 1185B fragment -> 7397B; key[0] official TEDS 0.855 post vs ~0.22 t4on — an A-class-adjacent page rescued beyond the 10-key manifest"
+  }
+ ],
+ "amendment_decision": {
+  "ruling": "approved (a)",
+  "date": "2026-12-08",
+  "scope": "degeneration-v0.1 corpus gate only; byte-identity remains the evidence standard for normal pages (gold30 30/30 byte-identical)",
+  "new_criterion": "non-degenerated pages: quality-stable across runs, no content regression (content direction + official TEDS where applicable)",
+  "applied_result": "213 pages: 209 byte-identical + 2 flag-improved + 2 content-improved (strictly better) = 0 regressions -> PASS"
+ },
+ "cuda_face_verification_gated_binary": {
+  "date": "2026-12-09",
+  "binary": "backend-gated build (CUDA face = pre-spike ladder)",
+  "config": "sidecar OFF — byte-identical configuration to the o3-cuda-tr reference",
+  "gold30": "30/30 pages, 0 byte-diffs vs o3-cuda-tr -> PASS",
+  "corpus_213": "213/213 pages, 0 byte-diffs vs o3-cuda-tr -> PASS",
+  "verdict": "the gated CUDA face is byte-indistinguishable from main@51079499 behavior on both the normal-page gold set and the full 213-page degeneration corpus — CUDA enablement gates are trivially satisfied because nothing changes on CUDA; the ratio rung remains vulkan/metal/cpu-only until a CUDA candidate passes its own gates (o3-escape-spike-s4cuda-record.json v2 documents the ungated CUDA measurement — net-POSITIVE +0.6204 — and the restriction now rests on CUDA gate incompleteness, not regression)"
+ }
+}
