@@ -160,11 +160,16 @@ fn detect_vulkan_discrete_indices() -> Vec<u32> {
     instance
         .enumerate_physical_devices()
         .map(|devices| {
+            // The iterator yields devices in the loader's raw enumeration
+            // order, so the POSITION is the index llama.cpp's
+            // GGML_VK_VISIBLE_DEVICES expects (vulkano 0.35 exposes no
+            // index accessor).
             devices
-                .filter(|device| {
+                .enumerate()
+                .filter(|(_, device)| {
                     device.properties().device_type == PhysicalDeviceType::DiscreteGpu
                 })
-                .map(PhysicalDevice::index)
+                .map(|(index, _)| index as u32)
                 .collect()
         })
         .unwrap_or_default()
