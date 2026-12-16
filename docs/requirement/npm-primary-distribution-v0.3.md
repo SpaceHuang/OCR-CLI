@@ -121,12 +121,12 @@ Windows 一列已实测。macOS 一列均未实测：Ctrl-C 与强杀两行按�
 | N3 | `doctor` 增加 `model_installed`、`recommended_selection`、`binary_source`，文本模式给出下一步 | P1 |
 | N6 | 扫描进度实时输出；每页耗时预估等有实测数据再做 | P1 |
 | N7 | 在 `src/ocrx-cli/Cargo.toml` 里为 `ctrlc` 依赖启用 `termination` feature，让 `SIGTERM` 与 `SIGHUP` 进入现有的取消处理器：第一次请求取消，第二次退出 130。现在只处理 `SIGINT`，`SIGTERM` 会由系统直接终止进程。启用后，下载过程的清理守卫也会收到 `SIGTERM`，清理 `.part` 文件并以 130 退出，实现时确认 | P0 |
-| N8 | `--device auto` 只在存在独立显卡时选 Vulkan。现在 `vulkan_available` 只要求存在一个 Vulkan 物理设备，集显也算，`auto` 会把模型卸载到集显上（`src/ocrx-inference/src/probe.rs:56-68`）；llama.cpp 默认还会把独显与集显一起用上。改为：没有独立显卡时用 CPU；同时有独显与集显时只用独显（后者未验证）。显式 `--device vulkan` 时不加这条限制 | P0 |
+| N8 | `--device auto` 只在存在独立显卡时选 Vulkan。现在 `vulkan_available` 只要求存在一个 Vulkan 物理设备，集显也算，`auto` 会把模型卸载到集显上（`src/ocrx-inference/src/probe.rs:56-68`）。改为：没有独立显卡时用 CPU。显式 `--device vulkan` 时不加这条限制。**2026-12-17 修订（缩减）**：原稿还要求"同时有独显与集显时只用独显"，该限制不实现——llama.cpp 默认会把层摊到所有 Vulkan 卡上，模型小到摊分买不来容量、但"摊分拖速/集显分配失败"都只是推测，没有双卡真机作证；为推测去写环境变量（edition 2024 的 `set_var` 是 unsafe，工作区禁用）不成比例。双卡行为按上游默认发布，如实记录 | P0 |
 | N9 | `--device auto` 下显卡初始化或模型加载失败时，自动改用 CPU 并在 stderr 说明，而不是直接报错退出。显式指定设备时保持现状（退出码 6） | P0 |
 
 N8 与 N9 来自决策 8。平台包换成 Vulkan 构建之后，所有 Windows 用户都会走这条新路径，所以降级规则必须与平台包同批上线。它们的前提是进程能启动，见 A10 与决策 9。
 
-N8 与 N9 都要有不依赖硬件的测试：用假的探测结果覆盖设备选择（有独显、只有集显、没有设备、同时有独显与集显），用故障注入覆盖显卡路径失败后改用 CPU。真机矩阵作为发布证据，没有相应硬件时记为未验证。
+N8 与 N9 都要有不依赖硬件的测试：用假的探测结果覆盖设备选择（有独显、只有集显、没有设备），用故障注入覆盖显卡路径失败后改用 CPU。真机矩阵作为发布证据，没有相应硬件时记为未验证。
 
 ### 5.7 Skill（替换 `assets/skills/ocrx/SKILL.md`）
 
@@ -199,7 +199,7 @@ N8 与 N9 都要有不依赖硬件的测试：用假的探测结果覆盖设备�
 - 有 loader、没有可用设备（`VK_ICD_FILENAMES` 指向不存在的文件）：`--device auto` 用 CPU 完成扫描，`--device vulkan` 退出码 6。
 - 没有 loader 的干净 Windows：`ocrx version` 退出码 0，`ocrx doctor` 选 CPU，完成一次真实扫描；`vulkan-1.dll` 位于平台包的 `bin/` 目录，与 `ocrx.exe` 同级。
 - 包的内容：`bin/ocrx.exe` 的导入表含 `vulkan-1.dll`，`bin/vulkan-1.dll` 的版本与 SHA-256 有记录，`licenses/vulkan-loader/` 存在，没有第二个可执行文件。
-- N8 与 N9 有不依赖硬件的测试通过（假的探测结果与故障注入）。只有集成显卡的机器、同时有独显与集显的机器、显卡路径失败时的真机表现，有硬件就验证，没有就记为未验证。
+- N8 与 N9 有不依赖硬件的测试通过（假的探测结果与故障注入）。只有集成显卡的机器、双卡机器（摊分行为与速度）、显卡路径失败时的真机表现，有硬件就验证，没有就记为未验证。
 - DSH 0.3.0-rc.2 上 `dsh plugin add @ocrx/dsh` 成功并注册四个工具。
 - macOS 真机确认 npm 安装的二进制不被 Gatekeeper 拦截。
 - 测试：启动器单测用 Node 自身冒充二进制，覆盖参数、stdio 与退出码透传，二进制无法启动，Windows 上启动器死亡后二进制终止，类 Unix 上 `SIGTERM` 转发；另有 CLI 集成与 Skill 断言；CI 覆盖 PowerShell、cmd、Git Bash、zsh。

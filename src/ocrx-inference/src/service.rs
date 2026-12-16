@@ -89,32 +89,6 @@ impl InferenceServiceImpl {
     }
 }
 
-/// N8 (npm-primary-distribution v0.3 §5.6): auto + vulkan pins llama.cpp to
-/// the DISCRETE devices via `GGML_VK_VISIBLE_DEVICES` (comma-separated
-/// indices in loader enumeration order); explicit `--device vulkan` keeps
-/// llama.cpp's default (all discrete + integrated GPUs). Returns the value
-/// to set, if any.
-#[must_use]
-fn vulkan_visible_devices_for_auto(
-    requested_device: &str,
-    selected_backend: &BackendId,
-    discrete_indices: &[u32],
-) -> Option<String> {
-    if requested_device != "auto"
-        || selected_backend.as_str() != "vulkan"
-        || discrete_indices.is_empty()
-    {
-        return None;
-    }
-    Some(
-        discrete_indices
-            .iter()
-            .map(u32::to_string)
-            .collect::<Vec<_>>()
-            .join(","),
-    )
-}
-
 /// N9 (npm-primary-distribution v0.3 §5.6): the GPU→CPU load-failure
 /// fallback applies ONLY to the auto path. An explicitly requested device
 /// keeps its loud failure — the CLI surfaces it as a diagnosable error (the
@@ -158,17 +132,15 @@ impl InferenceService for InferenceServiceImpl {
         // 3. Device selection: explicit-unavailable fails here, before any
         // asset work.
         let requested_backend = self.devices.select(&request.requested_device)?;
-        // N8 (npm-primary-distribution v0.3 §5.6): the auto path now
-        // REQUIRES a discrete GPU (the select gate), so the common case —
-        // discrete-only or no-GPU hosts — needs no device pinning. The
-        // mixed discrete+iGPU pin (`GGML_VK_VISIBLE_DEVICES`, see
-        // `vulkan_visible_devices_for_auto`) is NOT wired: writing the
-        // variable needs `std::env::set_var`, which is unsafe in edition
-        // 2024 and the workspace forbids unsafe code. It lands when
-        // llama.cpp grows a device-selection API we can call, or as a
-        // launcher-level decision; until then a mixed host splits layers
-        // across both GPUs (functional, potentially slower — unverified).
-        // The pure decision stays implemented and unit-tested above.
+        // N8 (npm-primary-distribution v0.3 §5.6, 2026-12-17 revision): the
+        // auto path REQUIRES a discrete GPU (the select gate). A mixed
+        // discrete+iGPU host keeps llama.cpp's DEFAULT behavior — layers
+        // split across every Vulkan device — deliberately: the model is
+        // small enough that splitting buys no capacity, and "splitting
+        // slows it down / iGPU allocation fails" are both untested guesses,
+        // so no `GGML_VK_VISIBLE_DEVICES` pin. Revisit only with real
+        // dual-GPU hardware evidence (the discrete probe in probe.rs already
+        // yields loader-order indices if a pin ever needs wiring).
         // 4. Asset readiness: content check → install if missing per the
         // policy. Already-verified assets never download (idempotent).
         let installed = self.manager.verify_content_only(&manifest).is_ok();
@@ -578,7 +550,7 @@ mod tests {
         }
     }
 
-        #[test]
+    #[test]
     fn gpu_load_failure_fallback_is_an_auto_path_only() {
         // N9 (npm-primary-distribution v0.3 §5.6): a GPU initialization
         // failure falls back to CPU only when the user asked for `auto`;
@@ -586,30 +558,15 @@ mod tests {
         let vulkan = BackendId::new("vulkan").unwrap();
         let cpu = BackendId::new("cpu").unwrap();
         assert!(fallback_to_cpu_allowed("auto", &vulkan));
-        assert!(!fallback_to_cpu_allowed("auto", &cpu), "cpu never falls back");
+        assert!(
+            !fallback_to_cpu_allowed("auto", &cpu),
+            "cpu never falls back"
+        );
         assert!(
             !fallback_to_cpu_allowed("vulkan", &vulkan),
             "an explicit device keeps the diagnosable failure (N9)"
         );
         assert!(!fallback_to_cpu_allowed("cuda", &vulkan));
-    }
-
-    #[test]
-    fn vulkan_visible_devices_pin_discrete_only_for_auto() {
-        // N8 (npm-primary-distribution v0.3 §5.6): auto + vulkan pins
-        // llama.cpp to the discrete devices; explicit --device vulkan keeps
-        // llama.cpp's default (all discrete + integrated).
-        let vulkan = BackendId::new("vulkan").unwrap();
-        let cpu = BackendId::new("cpu").unwrap();
-        assert_eq!(
-            vulkan_visible_devices_for_auto("auto", &vulkan, &[1, 0]).as_deref(),
-            Some("1,0"),
-            "loader enumeration order must be preserved"
-        );
-        assert_eq!(vulkan_visible_devices_for_auto("vulkan", &vulkan, &[1]), None);
-        assert_eq!(vulkan_visible_devices_for_auto("cpu", &cpu, &[]), None);
-        assert_eq!(vulkan_visible_devices_for_auto("auto", &cpu, &[1]), None);
-        assert_eq!(vulkan_visible_devices_for_auto("auto", &vulkan, &[]), None);
     }
 
     #[test]

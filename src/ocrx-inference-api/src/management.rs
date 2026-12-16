@@ -213,9 +213,10 @@ pub trait DeviceManager {
     /// Current memory/hardware/compiled-capability snapshot.
     fn snapshot(&self) -> ResourceSnapshot;
 
-    /// N8 (npm-primary-distribution v0.3 §5.6): indices of the DISCRETE
-    /// Vulkan physical devices in loader enumeration order (empty = none).
-    /// Hosts use it to pin `GGML_VK_VISIBLE_DEVICES` for the auto path.
+    /// N8 (npm-primary-distribution v0.3 §5.6, 2026-12-17 revision): the
+    /// count answers "does a DISCRETE Vulkan GPU exist" — `auto` requires
+    /// one. The indices stay in loader enumeration order (the order any
+    /// future device selection would use).
     fn vulkan_discrete_indices(&self) -> Vec<u32> {
         Vec::new()
     }

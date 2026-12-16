@@ -15,11 +15,11 @@ pub trait SystemProbe {
     fn metal_available(&self) -> bool;
     fn cuda_available(&self) -> bool;
     fn vulkan_available(&self) -> bool;
-    /// N8 (npm-primary-distribution v0.3 §5.6): indices of the DISCRETE
-    /// Vulkan physical devices, in loader enumeration order (the same order
-    /// llama.cpp indexes `GGML_VK_VISIBLE_DEVICES`). Empty means "no
-    /// discrete GPU" — `auto` must then keep the CPU even when an
-    /// integrated GPU satisfies [`Self::vulkan_available`].
+    /// N8 (npm-primary-distribution v0.3 §5.6, 2026-12-17 revision): the
+    /// DISCRETE Vulkan physical devices, in loader enumeration order. Empty
+    /// means "no discrete GPU" — `auto` must then keep the CPU even when an
+    /// integrated GPU satisfies [`Self::vulkan_available`]. A mixed host
+    /// keeps llama.cpp's default (layers split across all Vulkan devices).
     fn vulkan_discrete_indices(&self) -> Vec<u32> {
         Vec::new()
     }
@@ -143,8 +143,8 @@ fn system_dll_present(name: &str) -> bool {
 }
 
 /// Indices of the DISCRETE Vulkan physical devices (N8). The enumeration
-/// order matches the loader's `vkEnumeratePhysicalDevices` — the same order
-/// llama.cpp uses to index `GGML_VK_VISIBLE_DEVICES`.
+/// order matches the loader's `vkEnumeratePhysicalDevices` — the order any
+/// downstream device selection would use.
 #[cfg(all(target_os = "windows", feature = "vulkan"))]
 fn detect_vulkan_discrete_indices() -> Vec<u32> {
     use vulkano::VulkanLibrary;
@@ -161,9 +161,8 @@ fn detect_vulkan_discrete_indices() -> Vec<u32> {
         .enumerate_physical_devices()
         .map(|devices| {
             // The iterator yields devices in the loader's raw enumeration
-            // order, so the POSITION is the index llama.cpp's
-            // GGML_VK_VISIBLE_DEVICES expects (vulkano 0.35 exposes no
-            // index accessor).
+            // order, so the POSITION is the raw device index (vulkano 0.35
+            // exposes no index accessor).
             devices
                 .enumerate()
                 .filter(|(_, device)| {
