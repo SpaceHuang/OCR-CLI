@@ -99,7 +99,7 @@ Windows 一列已实测。macOS 一列均未实测：Ctrl-C 与强杀两行按�
 
 ### 5.4 `@ocrx/dsh`
 
-- 在 DSH 0.3.0-rc.2 上通过装载冒烟后扩窗到 `>=0.2.2-rc.5 <0.4.0-0`（已决策）。
+- 在 DSH 0.3.0-rc.2 上通过装载冒烟后扩窗到 `>=0.2.2-rc.5 <0.4.0-0`（已决策；**冒烟已于 2026-12-17 通过**，见第 9 节）。
 - `binary_not_found` 先判断平台是否支持：不支持就直说，支持再给重装与 `Config.command`。
 - 依赖关系不变，仍用 `optionalDependencies`。发布单独受 DSH 窗口门禁约束。
 
@@ -213,7 +213,7 @@ N8 与 N9 都要有不依赖硬件的测试：用假的探测结果覆盖设备�
 
 1. **主包名 `@ocrx/ocrx`，命令名 `ocrx`（2026-12-16 修订，原定 `ocrx`）。** 不带 scope 的 `ocrx` 被 npm 以"与已有包名 rx、ora、cpx、crc、docx 过于相似"拒绝注册，这是服务端的防抢注规则。带 scope 的名字不受该检查，又落在已有的 `@ocrx` 组织里，别人无法占用；只授权 `@ocrx` scope 的发布令牌也能用。想要回不带 scope 的名字只能向 npm Support 申诉，周期与结果都不可控，不作为计划内的路。过程中曾误发 `@ocrx/cli@0.2.0`，当天已删除，官方源查询为 404。
 2. **启动器退出码 78。** 新增的专用值，写入 README 退出码表；真实 CLI 不会产生它。
-3. **`engines.dsh` 扩到 `>=0.2.2-rc.5 <0.4.0-0`。** 前提是在 DSH 0.3.0-rc.2 上通过装载冒烟。0.3 线里未验证的补丁版本由 DSH 版本跟踪任务（P1）兜底。
+3. **`engines.dsh` 扩到 `>=0.2.2-rc.5 <0.4.0-0`。** 前提是在 DSH 0.3.0-rc.2 上通过装载冒烟——**2026-12-17 已通过**（隔离环境：node 24.9.0 便携版 + dsh 0.3.0-rc.2 + pnpm 11，`dsh plugin add` 成功、四个工具与命令/Skill 提供者注册、Config 校验、卸载无残留，证据见第 9 节）。0.3 线里未验证的补丁版本由 DSH 版本跟踪任务（P1）兜底。
 4. **`scan` 保留自动下载。** 人类直接使用的行为不变；Agent 路径由 Skill 规定先装模型、再带 `--offline` 扫描。取消自动下载属于破坏性变更，下个版本单独评估。
 5. **首次使用的改动只留 N2 与 N4，N3 降到 P1。** N3 的能力暂由 `doctor` 的 `installed_profiles` 与现有的 `ocrx model recommend` 替代。
 6. **首发即 0.2.1（2026-12-16 评审后修订）。** 原先的"先发 0.2.0"被否决：它违反第 7 节"Skill 重写必须与主包同批上线"，而且不公告也挡不住用户从 `latest` 装到带旧 Skill 的版本。包名已在 `@ocrx` 组织内，不存在被抢的问题，没有抢发布的理由。`@ocrx/ocrx` 的首个公开版本就是 0.2.1，首发按 5.9 的引导步骤执行。
@@ -247,3 +247,4 @@ N8 与 N9 都要有不依赖硬件的测试：用假的探测结果覆盖设备�
 - Vulkan loader 硬依赖（2026-12-17 实测与源码核对）：`dumpbin -dependents` 显示探测构建的 `ocrx.exe` 在普通导入表里列出 `vulkan-1.dll`，共导入 4 个函数：`vkGetInstanceProcAddr`、`vkGetDeviceProcAddr`、`vkGetPhysicalDeviceFeatures2`、`vkCmdCopyBuffer`。前三个在 `ggml-vulkan.cpp` 里被直接调用，第四个在 `ggml-vulkan-buffers.cpp:402,685`。链接指令是 `llama-cpp-sys-2` 的 `build.rs:1041-1043`（`cargo:rustc-link-lib=vulkan-1`），CMake 里另有 `target_link_libraries(ggml-vulkan PRIVATE Vulkan::Vulkan)`。Rust 侧不是来源：`Cargo.lock` 里 `ash` 依赖 `libloading`，即启用了运行时加载。已发布的 CPU 版 `ocrx.exe` 只导入 `advapi32`、`bcryptprimitives` 与三个 VC++ 运行库。Windows 本体不带 loader：本机 `System32\vulkan-1.dll` 是 1,730,096 字节、版本 1.4.341，由 Microsoft Windows Hardware Compatibility Publisher 签名，创建日期与显卡驱动的安装日期一致。
 - 无 loader 模拟（2026-12-17，在探测构建的副本上进行）：把副本里的 `vulkan-1.dll` 字样改成系统里不存在的 `vulkan-X.dll`，不改任何系统文件。找不到任何 loader 时，`version` 的退出码是 `0xC0000135`，stdout 为空，`main` 没有执行。在副本旁放一份改名为 `vulkan-X.dll` 的 loader 后：`version` 退出码 0；驱动可达时 `doctor` 报 `Vulkan`；再用 `VK_ICD_FILENAMES` 屏蔽设备，`doctor` 报 `Cpu`，显式 `--device vulkan` 退出码 6。这证明随包提供 loader 在当前二进制上可行，但不能代替 5.9 第 9 项的真机验收。
 - 体积（2026-12-17 重算）：Vulkan 构建的 `ocrx.exe` 是 78,254,592 字节，`gzip -9` 后 25,183,121 字节。已发布的 CPU 平台包是 7,487,138 字节，其中 `ocrx.exe` 压缩后约 3.5 MB，`pdfium.dll` 约 3.7 MB。按同口径估算，换成 Vulkan 构建并加入 loader（压缩后 475,167 字节）后约 30 MB。
+- DSH 0.3.0-rc.2 装载冒烟（2026-12-17，隔离环境）：node 24.9.0 便携版（npmmirror 二进制）+ `npm install -g @deepseek-ai/dsh@0.3.0-rc.2 pnpm@11`（装入临时前缀，`dsh --version` 报 0.3.0-rc.2），`DSH_HOME` 指向临时目录；`npm pack` 出 `ocrx-dsh-0.2.1.tgz`，`npm_config_ignore_workspace_root_check=true dsh plugin --profile ci add <绝对路径>` 装载成功（pnpm 11.29.1）；`dsh-loading-smoke.mjs` 通过（四工具 + /ocrx 命令 + Skill 提供者注册、enableModelInstall=false 不注册安装工具、非法 Config 抛错、manifest 对放宽窗口的断言），随后 remove + `--verify-removed` 无残留。脚本中要求拒绝 `0.2.3-alpha.1` 的旧断言随决策 3 一并修正（现在断言接受 0.3.0-rc.2、拒绝 0.4 线）。冒烟里 locateBinary 报 `bundled`（本机 pnpm store 有缓存的平台包），not-found 分支由 CI runner 与单测覆盖。
