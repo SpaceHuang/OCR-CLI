@@ -2,13 +2,13 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { spawnSync } = require('child_process');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
+const { spawn, spawnSync } = require('child_process');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 
 const LAUNCHER = path.join(__dirname, '..', 'bin', 'ocrx.js');
-const { EXIT_CODE_UNAVAILABLE, main, resolveLaunch } = require(LAUNCHER);
+const { EXIT_CODE_UNAVAILABLE, PLATFORM_PACKAGES, isLoaderFailure, main, resolveLaunch } = require(LAUNCHER);
 
 // Runs the launcher in a child process on a fake platform, by preloading a
 // module that overrides process.platform / process.arch.
@@ -122,4 +122,130 @@ test('main() returns 78 without starting anything on an unsupported platform', (
   const result = spawnSync(process.execPath, [script], { encoding: 'utf8' });
   assert.equal(result.status, EXIT_CODE_UNAVAILABLE);
   assert.equal(result.stdout, '');
+});
+
+test('loader failure is an NTSTATUS exit code: at or above 0xC0000000, nothing else', () => {
+  assert.equal(isLoaderFailure(0xc0000135), true); // DLL not found
+  assert.equal(isLoaderFailure(0xc0000000), true);
+  assert.equal(isLoaderFailure(0xbfffffff), false);
+  assert.equal(isLoaderFailure(130), false);
+  assert.equal(isLoaderFailure(78), false);
+  assert.equal(isLoaderFailure(0), false);
+  assert.equal(isLoaderFailure(null), false);
+});
+
+function waitFor(predicate, timeoutMs) {
+  const limit = Date.now() + (timeoutMs || 15000);
+  return new Promise((resolve, reject) => {
+    const poll = () => {
+      if (predicate()) return resolve();
+      if (Date.now() > limit) return reject(new Error('timed out waiting'));
+      setTimeout(poll, 100);
+    };
+    poll();
+  });
+}
+
+function isRunning(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error.code !== 'ESRCH';
+  }
+}
+
+// Makes `file` a runnable copy of the Node running the tests, so a test can
+// script whatever the real binary would do. A hard link when possible: the
+// Node image is tens of megabytes.
+function linkNode(file) {
+  try {
+    fs.linkSync(process.execPath, file);
+  } catch (error) {
+    fs.copyFileSync(process.execPath, file);
+  }
+}
+
+// A launcher tree for the real platform: the launcher plus a platform package
+// whose binary is `binary` (not created; the test decides what it is).
+function makeLauncherTree(t) {
+  const dir = makeTempDir(t);
+  const name = PLATFORM_PACKAGES[`${process.platform}-${process.arch}`];
+  const binDir = path.join(dir, 'launcher', 'bin');
+  fs.mkdirSync(binDir, { recursive: true });
+  fs.copyFileSync(LAUNCHER, path.join(binDir, 'ocrx.js'));
+  const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
+  delete pkg.optionalDependencies;
+  fs.writeFileSync(path.join(dir, 'launcher', 'package.json'), JSON.stringify(pkg));
+  const packageDir = path.join(dir, 'launcher', 'node_modules', name);
+  fs.mkdirSync(path.join(packageDir, 'bin'), { recursive: true });
+  fs.writeFileSync(path.join(packageDir, 'package.json'), JSON.stringify({ name, version: pkg.version }));
+  return { dir, launcher: path.join(binDir, 'ocrx.js'), binary: path.join(packageDir, 'bin', process.platform === 'win32' ? 'ocrx.exe' : 'ocrx') };
+}
+
+// Starts the fake binary, which records its PID and then idles. `onSignal` is
+// JS the binary runs when it receives SIGTERM; null leaves the signal at its
+// default, so the binary dies from it.
+function startIdlingBinary(t, launcher, binary, pidFile, onSignal) {
+  linkNode(binary);
+  const script =
+    'require(\'fs\').writeFileSync(' + JSON.stringify(pidFile) + ', String(process.pid));' +
+    (onSignal ? 'process.on(\'SIGTERM\', function () { ' + onSignal + ' });' : '') +
+    'setInterval(function () {}, 1000);';
+  const child = spawn(process.execPath, [launcher, '-e', script], { stdio: 'ignore' });
+  t.after(() => child.kill('SIGKILL'));
+  return waitFor(() => fs.existsSync(pidFile)).then(() => ({ child, pid: Number(fs.readFileSync(pidFile, 'utf8')) }));
+}
+
+test('argv, stdio and the exit code pass through untouched', (t) => {
+  const { launcher, binary } = makeLauncherTree(t);
+  linkNode(binary);
+  const result = spawnSync(
+    process.execPath,
+    [launcher, '-e', "process.stdout.write('out'); process.stderr.write('err'); process.exit(130)"],
+    { encoding: 'utf8' },
+  );
+  assert.equal(result.status, 130);
+  assert.equal(result.stdout, 'out');
+  assert.equal(result.stderr, 'err');
+});
+
+test('a binary that cannot be started exits 78 with a reinstall hint', (t) => {
+  const { launcher, binary } = makeLauncherTree(t);
+  fs.writeFileSync(binary, 'this file is not an executable\n');
+  const result = spawnSync(process.execPath, [launcher, 'version'], { encoding: 'utf8' });
+  assert.equal(result.status, EXIT_CODE_UNAVAILABLE);
+  assert.equal(result.stdout, '');
+  assert.match(result.stderr, /npm install -g @ocrx\/ocrx/);
+});
+
+test('Windows: the launcher dying for any reason ends the binary too', { skip: process.platform !== 'win32' }, async (t) => {
+  const { dir, launcher, binary } = makeLauncherTree(t);
+  const pidFile = path.join(dir, 'binary.pid');
+  const { child, pid } = await startIdlingBinary(t, launcher, binary, pidFile, '');
+  assert.equal(isRunning(pid), true);
+  // The hardest kill there is: no signal handler in the launcher can run.
+  child.kill('SIGKILL');
+  await waitFor(() => !isRunning(pid));
+});
+
+// These two cover the launcher's forwarding only. The real ocrx is covered
+// by the macOS scan test in the requirement, not by this fake.
+test('POSIX: SIGTERM sent to the launcher alone reaches the binary, whose exit code is passed through', { skip: process.platform === 'win32' }, async (t) => {
+  const { dir, launcher, binary } = makeLauncherTree(t);
+  const pidFile = path.join(dir, 'binary.pid');
+  // What ocrx does once SIGTERM takes its cancel path: exit 130.
+  const { child } = await startIdlingBinary(t, launcher, binary, pidFile, 'process.exit(130);');
+  const closed = new Promise((resolve) => child.on('close', (code) => resolve(code)));
+  child.kill('SIGTERM');
+  assert.equal(await closed, 130);
+});
+
+test('POSIX: a binary that dies from the forwarded SIGTERM makes the launcher exit 143', { skip: process.platform === 'win32' }, async (t) => {
+  const { dir, launcher, binary } = makeLauncherTree(t);
+  const pidFile = path.join(dir, 'binary.pid');
+  const { child } = await startIdlingBinary(t, launcher, binary, pidFile, null);
+  const closed = new Promise((resolve) => child.on('close', (code) => resolve(code)));
+  child.kill('SIGTERM');
+  assert.equal(await closed, 143);
 });

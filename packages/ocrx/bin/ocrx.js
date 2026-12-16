@@ -125,9 +125,23 @@ function signalExitCode(signal) {
   return number ? 128 + number : 1;
 }
 
-// Starts the binary and exits with its exit code once it is done.
+// The process died inside the loader, before reaching main.
+function isLoaderFailure(code) {
+  return code !== null && code >= NTSTATUS_FAILURE;
+}
+
+// Starts the binary. Returns undefined once it is running (the exit code
+// arrives later), or EXIT_CODE_UNAVAILABLE if it could not be started at all.
 function run(binary, argv) {
-  const child = spawn(binary, argv, { stdio: 'inherit' });
+  let child;
+  try {
+    child = spawn(binary, argv, { stdio: 'inherit' });
+  } catch (error) {
+    // Node throws from spawn() for some failures (on Windows: the file is not
+    // a runnable image); the others arrive later as an 'error' event.
+    emit(launchFailureLines(error.message));
+    return EXIT_CODE_UNAVAILABLE;
+  }
 
   // Stay alive until the child has exited, so its exit code is the one the
   // caller sees and a Ctrl-C still lets ocrx shut down gracefully.
@@ -136,7 +150,11 @@ function run(binary, argv) {
   //   "force quit", so the launcher must never repeat those signals.
   // - SIGTERM from a supervisor reaches the launcher alone, so it is
   //   forwarded. On Windows Node can only terminate a child outright, which
-  //   would skip the graceful path, so nothing is forwarded there.
+  //   would skip the graceful path, so nothing is forwarded there. Windows
+  //   needs no cleanup of its own: libuv puts a non-detached child in a job
+  //   object that is killed when this process goes away, for any exit.
+  // - Nothing can run after a forced kill. On Windows the job object still
+  //   ends the child; on POSIX the child is left running.
   process.on('SIGINT', () => {});
   process.on('SIGHUP', () => {});
   process.on('SIGTERM', () => {
@@ -152,7 +170,7 @@ function run(binary, argv) {
     process.exit(EXIT_CODE_UNAVAILABLE);
   });
   child.on('close', (code, signal) => {
-    if (!reported && code !== null && code >= NTSTATUS_FAILURE) {
+    if (!reported && isLoaderFailure(code)) {
       emit(loaderFailureLines(code));
     }
     process.exit(code !== null ? code : signalExitCode(signal));
@@ -173,11 +191,10 @@ function main(argv) {
     return launch.code;
   }
   emit(launch.lines);
-  run(launch.binary, argv || process.argv.slice(2));
-  return undefined;
+  return run(launch.binary, argv || process.argv.slice(2));
 }
 
-module.exports = { EXIT_CODE_UNAVAILABLE, PLATFORM_PACKAGES, main, resolveLaunch };
+module.exports = { EXIT_CODE_UNAVAILABLE, PLATFORM_PACKAGES, isLoaderFailure, main, resolveLaunch };
 
 if (require.main === module) {
   const code = main();
