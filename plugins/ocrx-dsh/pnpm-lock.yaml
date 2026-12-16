@@ -7,6 +7,13 @@ settings:
 importers:
 
   .:
+    optionalDependencies:
+      '@ocrx/ocrx-darwin-arm64':
+        specifier: 0.2.0
+        version: 0.2.0
+      '@ocrx/ocrx-win32-x64':
+        specifier: 0.2.0
+        version: 0.2.0
     devDependencies:
       '@types/node':
         specifier: ^22.9.0
@@ -16,6 +23,16 @@ importers:
         version: 5.9.3
 
 packages:
+
+  '@ocrx/ocrx-darwin-arm64@0.2.0':
+    resolution: {integrity: sha512-VnkLisPIDvp9qcqRBVH+VfR7kqxYbqWcVD+2XRT4i7lA+ErNtSOrEEsMPioWpCEt+iwMj248g0x/0e38hE0ILw==}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@ocrx/ocrx-win32-x64@0.2.0':
+    resolution: {integrity: sha512-nIPQTWaMgPBYOsCwjRM0y4P5ZS/Lu0igv9VUZ0k9rpn4l4uQeHLEZ5OR+M2dvbv7OG93Xg5foWJBRl8G3DFaSw==, tarball: https://registry.npmjs.org/@ocrx/ocrx-win32-x64/-/ocrx-win32-x64-0.2.0.tgz}
+    cpu: [x64]
+    os: [win32]
 
   '@types/node@22.20.7':
     resolution: {integrity: sha512-F/Mcc4pD3YwXQCG50hb8BjB5RmrOere6hge7n2XHf0V8tpkZOVEjwYv9Ql7n0MpMn8Bv7+q12P9w6UHsBm0Sfw==}
@@ -29,6 +46,12 @@ packages:
     resolution: {integrity: sha512-iwDZqg0QAGrg9Rav5H4n0M64c3mkR59cJ6wQp+7C4nI0gsmExaedaYLNO44eT4AtBBwjbTiGPMlt2Md0T9H9JQ==}
 
 snapshots:
+
+  '@ocrx/ocrx-darwin-arm64@0.2.0':
+    optional: true
+
+  '@ocrx/ocrx-win32-x64@0.2.0':
+    optional: true
 
   '@types/node@22.20.7':
     dependencies:

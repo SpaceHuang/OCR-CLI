@@ -159,3 +159,15 @@ test('guidance texts cover the repair paths', () => {
   assert.ok(binaryNotFoundGuidance('win32').includes('install.ps1'));
   assert.ok(binaryNotFoundGuidance('darwin').includes('install.sh'));
 });
+
+test('unsupported platforms get the unsupported face first (v0.3 §5.4)', () => {
+  // The old text told a Linux user to reinstall — a dead end. The platform
+  // check must come first and name the supported matrix + config hatch.
+  for (const platform of ['linux', 'freebsd', 'android'] as const) {
+    const text = binaryNotFoundGuidance(platform);
+    assert.ok(text.includes(`${platform}`), `${platform}: ${text}`);
+    assert.ok(text.includes('not available'), text);
+    assert.ok(text.includes('command'), text);
+    assert.ok(!text.includes('reinstall the plugin'), text);
+  }
+});
