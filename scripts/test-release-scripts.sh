@@ -200,7 +200,13 @@ grep -q 'publish-npm:' "$WF" || { echo "release.yml: publish-npm job missing" >&
 grep -q 'needs: \[package, release\]' "$WF" || { echo "release.yml: publish-npm must need both legs" >&2; exit 1; }
 grep -q 'environment: npm' "$WF" || { echo "release.yml: npm environment gate missing" >&2; exit 1; }
 grep -q 'registry-url: https://registry.npmjs.org' "$WF" || { echo "release.yml: registry-url auth config missing" >&2; exit 1; }
-grep -q 'NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}' "$WF" || { echo "release.yml: NODE_AUTH_TOKEN mapping missing" >&2; exit 1; }
+# §5.9 CI 发布: trusted publishing (OIDC) only — id-token permission on,
+# no token secret anywhere in the workflow (a no-token rehearsal must pass).
+grep -q 'id-token: write' "$WF" || { echo "release.yml: publish must declare id-token: write (trusted publishing)" >&2; exit 1; }
+if grep -q 'NODE_AUTH_TOKEN' "$WF"; then echo "release.yml: OIDC-only — the NODE_AUTH_TOKEN mapping must be gone" >&2; exit 1; fi
+# A10/decision 9: the Windows package job builds the Vulkan single binary.
+grep -q 'BinaryProfile vulkan' "$WF" || { echo "release.yml: windows packaging must run -BinaryProfile vulkan" >&2; exit 1; }
+grep -q 'install-vulkan-sdk-action' "$WF" || { echo "release.yml: windows runner needs the Vulkan SDK action" >&2; exit 1; }
 grep -q 'npm whoami' "$WF" || { echo "release.yml: authentication preflight missing" >&2; exit 1; }
 grep -q 'does not point at the built commit' "$WF" || { echo "release.yml: tag presence/commit assert missing" >&2; exit 1; }
 grep -q 'optionalDependencies do not pin' "$WF" || { echo "release.yml: plugin exact-pin assert missing" >&2; exit 1; }
@@ -229,7 +235,8 @@ PUB="$ROOT_DIR/plugins/npm/publish-npm.sh"
 bash -n "$PUB" || { echo "publish-npm.sh syntax error" >&2; exit 1; }
 grep -q 'IDENTITY MISMATCH' "$PUB" || { echo "publish-npm.sh: registry identity check missing" >&2; exit 1; }
 grep -q 'must not be treated as missing' "$PUB" || { echo "publish-npm.sh: registry-error classification missing" >&2; exit 1; }
-grep -q 'all three versions already published and identical' "$PUB" || { echo "publish-npm.sh: idempotent re-run branch missing" >&2; exit 1; }
+grep -q 'all four versions already published and identical' "$PUB" || { echo "publish-npm.sh: idempotent re-run branch missing" >&2; exit 1; }
+grep -q -- '--provenance' "$PUB" || { echo "publish-npm.sh: npm publish must carry --provenance (§5.9 OIDC)" >&2; exit 1; }
 # Order: the workflow's auth preflight precedes the pack/publish steps.
 WHOAMI_LINE=$(grep -n 'npm whoami' "$WF" | head -1 | cut -d: -f1)
 PACK_LINE=$(grep -n 'pack-plugin.mjs' "$WF" | head -1 | cut -d: -f1)
@@ -322,6 +329,7 @@ case "$1" in
       ocrx-dsh) scoped="@ocrx/dsh" ;;
       ocrx-ocrx-win32-x64) scoped="@ocrx/ocrx-win32-x64" ;;
       ocrx-ocrx-darwin-arm64) scoped="@ocrx/ocrx-darwin-arm64" ;;
+      ocrx-ocrx) scoped="@ocrx/ocrx" ;;
     esac
     echo "\"$scoped@$version\"" >> "$STATE_FILE"
     cp "$tarball" "$FAKE_PUBLISHED_DIR/$base"
@@ -335,7 +343,7 @@ chmod +x "$PUB_BIN/npm"
 make_tarballs() {
   local dir="$1"
   mkdir -p "$dir"
-  for pkg in ocrx-dsh ocrx-ocrx-win32-x64 ocrx-ocrx-darwin-arm64; do
+  for pkg in ocrx-dsh ocrx-ocrx-win32-x64 ocrx-ocrx-darwin-arm64 ocrx-ocrx; do
     printf 'tarball %s v1' "$pkg" > "$dir/$pkg-1.2.3.tgz"
   done
 }
@@ -347,7 +355,8 @@ run_publish() {
     PATH="$PUB_BIN:$PATH" bash "$PUB" "1.2.3" \
     "$local_tarballs/ocrx-dsh-1.2.3.tgz" \
     "$local_tarballs/ocrx-ocrx-win32-x64-1.2.3.tgz" \
-    "$local_tarballs/ocrx-ocrx-darwin-arm64-1.2.3.tgz"
+    "$local_tarballs/ocrx-ocrx-darwin-arm64-1.2.3.tgz" \
+    "$local_tarballs/ocrx-ocrx-1.2.3.tgz"
 }
 
 # a) First run: registry empty → publish all three, platforms before plugin.
@@ -356,10 +365,13 @@ PUBLISHED_A="$PUB_PROBE/published-a"
 : > "$PUB_PROBE/state-a"
 run_publish "$PUB_PROBE/state-a" "$LOCAL_A" "$PUBLISHED_A" "$LOCAL_A" > /dev/null
 test -f "$PUBLISHED_A/ocrx-ocrx-win32-x64-1.2.3.tgz" || { echo "fake publish: win tarball missing" >&2; exit 1; }
-ORDER=$(grep -n 'publish' "$PUB_PROBE/calls.log" | grep -v view | cut -d: -f1 | tr '\n' ' ')
-WIN_POS=$(grep -n 'publish --access public .*win32' "$PUB_PROBE/calls.log" | cut -d: -f1)
-PLUGIN_POS=$(grep -n 'publish --access public .*ocrx-dsh-1.2.3' "$PUB_PROBE/calls.log" | cut -d: -f1)
-[[ -n "$WIN_POS" && -n "$PLUGIN_POS" && "$WIN_POS" -lt "$PLUGIN_POS" ]] || { echo "publish order violated (platforms must precede the plugin)" >&2; exit 1; }
+WIN_POS=$(grep -n 'publish' "$PUB_PROBE/calls.log" | grep -v view | grep 'win32' | cut -d: -f1)
+LAUNCHER_POS=$(grep -n 'publish' "$PUB_PROBE/calls.log" | grep -v view | grep 'ocrx-ocrx-1' | cut -d: -f1)
+PLUGIN_POS=$(grep -n 'publish' "$PUB_PROBE/calls.log" | grep -v view | grep 'ocrx-dsh-1.2.3' | cut -d: -f1)
+[[ -n "$WIN_POS" && -n "$LAUNCHER_POS" && -n "$PLUGIN_POS" && "$WIN_POS" -lt "$LAUNCHER_POS" && "$LAUNCHER_POS" -lt "$PLUGIN_POS" ]] || { echo "publish order violated (platforms < launcher < plugin, §5.9)" >&2; exit 1; }
+# §5.9: publishes ride trusted publishing — the provenance flag must ride
+# every publish call the fake npm recorded.
+grep -q 'publish --access public --provenance' "$PUB_PROBE/calls.log" || { echo "publish calls must carry --provenance (OIDC)" >&2; exit 1; }
 
 # b) Identical re-run → skip everything, no publish calls.
 : > "$PUB_PROBE/calls.log"
@@ -373,7 +385,7 @@ fi
 # (PUBLISHED_A) while the local tarball was tampered with.
 LOCAL_C="$PUB_PROBE/local-c"; make_tarballs "$LOCAL_C"
 printf 'TAMPERED' > "$LOCAL_C/ocrx-dsh-1.2.3.tgz"
-if PATH="$PUB_BIN:$PATH" FAKE_STATE="$PUB_PROBE/state-a" FAKE_LOG="$PUB_PROBE/calls-c.log"     FAKE_LOCAL_DIR="$PUBLISHED_A" FAKE_PUBLISHED_DIR="$PUB_PROBE/published-c"     bash "$PUB" "1.2.3"     "$LOCAL_C/ocrx-dsh-1.2.3.tgz"     "$LOCAL_C/ocrx-ocrx-win32-x64-1.2.3.tgz"     "$LOCAL_C/ocrx-ocrx-darwin-arm64-1.2.3.tgz" > /dev/null 2>&1; then
+if PATH="$PUB_BIN:$PATH" FAKE_STATE="$PUB_PROBE/state-a" FAKE_LOG="$PUB_PROBE/calls-c.log"     FAKE_LOCAL_DIR="$PUBLISHED_A" FAKE_PUBLISHED_DIR="$PUB_PROBE/published-c"     bash "$PUB" "1.2.3"     "$LOCAL_C/ocrx-dsh-1.2.3.tgz"     "$LOCAL_C/ocrx-ocrx-win32-x64-1.2.3.tgz"     "$LOCAL_C/ocrx-ocrx-darwin-arm64-1.2.3.tgz"     "$LOCAL_C/ocrx-ocrx-1.2.3.tgz" > /dev/null 2>&1; then
   echo "identity mismatch must fail the run" >&2; exit 1
 fi
 
@@ -388,7 +400,7 @@ LOCAL_D="$PUB_PROBE/local-d"; make_tarballs "$LOCAL_D"
 if PATH="$PUB_BIN:$PATH" bash "$PUB" "1.2.3" \
     "$LOCAL_D/ocrx-dsh-1.2.3.tgz" \
     "$LOCAL_D/ocrx-ocrx-win32-x64-1.2.3.tgz" \
-    "$LOCAL_D/ocrx-ocrx-darwin-arm64-1.2.3.tgz" > /dev/null 2>&1; then
+    "$LOCAL_D/ocrx-ocrx-darwin-arm64-1.2.3.tgz"     "$LOCAL_D/ocrx-ocrx-1.2.3.tgz" > /dev/null 2>&1; then
   echo "registry errors must fail, never count as missing" >&2; exit 1
 fi
 rm -rf "$PUB_PROBE"

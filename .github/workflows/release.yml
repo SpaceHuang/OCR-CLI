@@ -142,10 +142,51 @@ jobs:
       # the release separately. Re-enabling runner-side CUDA needs either a
       # runner image with a CUDA-compatible MSVC or a custom container —
       # tracked as a CI follow-up.
-      - name: package (windows, cpu baseline)
+
+      # A10/decision 8 (npm-primary-distribution v0.3 §5.9): the npm Windows
+      # platform package is the VULKAN build as the single bin/ocrx.exe.
+      # windows-latest has no Vulkan SDK preinstalled; the action installs
+      # the official SDK (~265 MB) and sets VULKAN_SDK. The loader DLL
+      # (bin/vulkan-1.dll) comes from the SDK's Bin directory (the script
+      # resolves it); the pinned official loader source is a §5.9 item to
+      # re-verify on the first CI run. FALLBACK CLAUSE: if this build cannot
+      # be made green, revert this step to the CPU baseline (drop the flag)
+      # and defer the whole GPU scope per §5.9 — never ship a Vulkan package
+      # that cannot start without a loader.
+      - name: install Vulkan SDK (windows)
+        if: runner.os == 'Windows'
+        uses: jakoch/install-vulkan-sdk-action@v1
+        with:
+          # Latest SDK for now; pin an exact version after the first green
+          # run verifies the toolchain + loader source (§5.9 CI 阶段验证项).
+          install-runtime: true
+
+      - name: package (windows, vulkan single binary)
         if: runner.os == 'Windows'
         shell: pwsh
-        run: ./scripts/package-windows-x64.ps1
+        run: ./scripts/package-windows-x64.ps1 -BinaryProfile vulkan
+
+      # A10 gate: the packaged exe must IMPORT vulkan-1.dll (a CPU binary
+      # occupying bin/ocrx.exe is the exact packaging bug decision 8 rules
+      # out) and bin/ must contain exactly one ocrx executable.
+      - name: gate - single executable, vulkan-linked (windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $bin = 'dist/ocrx/bin'
+          $executables = Get-ChildItem $bin -File | Where-Object { $_.Name -match '^ocrx(\.exe)?$' -or $_.Name -match '^ocrx-.*\.exe$' }
+          if ($executables.Count -ne 1 -or $executables[0].Name -ne 'ocrx.exe') {
+            throw "bin/ must contain exactly ocrx.exe; found: $($executables.Name -join ', ')"
+          }
+          if (-not (Test-Path (Join-Path $bin 'vulkan-1.dll'))) { throw 'bin/vulkan-1.dll missing from the stage' }
+          $bytes = [System.IO.File]::ReadAllBytes((Join-Path $bin 'ocrx.exe'))
+          $ascii = [System.Text.Encoding]::ASCII.GetString($bytes)
+          if (-not $ascii.Contains('vulkan-1.dll')) {
+            throw 'bin/ocrx.exe does not import vulkan-1.dll — this is a CPU build wearing the Vulkan package'
+          }
+          if (-not (Test-Path 'dist/ocrx/licenses/vulkan-loader/LICENSE')) { throw 'licenses/vulkan-loader missing from the stage' }
+          Write-Host 'A10 gate ok: single vulkan-linked ocrx.exe + loader + license staged'
 
       # Install the EXACT built artifact (hash-gated) and launch the installed
       # binary — a release candidate must survive its own installer before it
@@ -250,6 +291,10 @@ jobs:
     environment: npm
     permissions:
       contents: read
+      # §5.9 CI 发布: trusted publishing (OIDC). The first launcher version
+      # (0.2.1) is published manually per the bootstrap procedure; this job
+      # then treats it as an identical skip.
+      id-token: write
     steps:
       - uses: actions/checkout@v4
 
@@ -265,19 +310,11 @@ jobs:
           merge-multiple: true
           path: dist/npm
 
-      - name: preflight - authentication and scope permissions
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: |
-          whoami=$(npm whoami 2>&1) || { echo "::error::npm authentication failed: $whoami"; exit 1; }
-          echo "authenticated as $whoami"
-          # The @ocrx org token must be allowed to publish (granular token).
-          npm access list packages @ocrx > /dev/null 2>&1 || true
-          npm org ls @ocrx > /dev/null 2>&1 || true
+      # OIDC trusted publishing authenticates PER PUBLISH — there is no
+      # token to preflight (the old `npm whoami` check required a token
+      # secret, which §5.9 removes from the pipeline entirely).
 
       - name: preflight - tag, workspace and package versions agree, tag points at this run
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           set -euo pipefail
           # Tag presence: this job RUNS BECAUSE the tag exists (release.yml is
@@ -291,14 +328,30 @@ jobs:
           # The tag must point at THIS run's commit.
           git fetch origin "refs/tags/$GITHUB_REF_NAME" --quiet
           test "$(git rev-parse "$GITHUB_REF_NAME^{commit}")" = "$GITHUB_SHA" || { echo "::error::tag does not point at the built commit"; exit 1; }
-          # Platform tarballs carry exactly this version. npm strips the
-          # `@` from scoped names (BLOCK-1): @ocrx/ocrx-win32-x64 packs as
-          # ocrx-ocrx-win32-x64-<version>.tgz.
+          # Platform tarballs + the launcher carry exactly this version. npm
+          # strips the `@` from scoped names (BLOCK-1): @ocrx/ocrx-win32-x64
+          # packs as ocrx-ocrx-win32-x64-<version>.tgz.
           ls dist/npm/ocrx-ocrx-win32-x64-"$TAG_VERSION".tgz > /dev/null
           ls dist/npm/ocrx-ocrx-darwin-arm64-"$TAG_VERSION".tgz > /dev/null
-          # The plugin pins EXACTLY the platform versions of this run (D-3).
+          # The launcher pins EXACTLY the platform versions of this run (§5.1
+          # exact-pin rule) — and the plugin pins them too (D-3).
+          grep -q "\"@ocrx/ocrx-win32-x64\": \"$TAG_VERSION\"" packages/ocrx/package.json || { echo "::error::launcher optionalDependencies do not pin $TAG_VERSION"; exit 1; }
+          grep -q "\"@ocrx/ocrx-darwin-arm64\": \"$TAG_VERSION\"" packages/ocrx/package.json || { echo "::error::launcher optionalDependencies do not pin $TAG_VERSION"; exit 1; }
           grep -q "\"@ocrx/ocrx-win32-x64\": \"$TAG_VERSION\"" plugins/ocrx-dsh/package.json || { echo "::error::plugin optionalDependencies do not pin $TAG_VERSION"; exit 1; }
           grep -q "\"@ocrx/ocrx-darwin-arm64\": \"$TAG_VERSION\"" plugins/ocrx-dsh/package.json || { echo "::error::plugin optionalDependencies do not pin $TAG_VERSION"; exit 1; }
+
+      # §5.9: the launcher package (npm page, bin/ocrx.js) packs from the
+      # repo checkout on the publish runner — it is platform-neutral JS.
+      - name: pack the launcher package
+        run: |
+          set -euo pipefail
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          cd packages/ocrx
+          npm pack --pack-destination "$(pwd)/../../dist/npm" --json > /dev/null
+          cd ../..
+          ls dist/npm/ocrx-ocrx-"$TAG_VERSION".tgz > /dev/null
+          # Content gate: the launcher tarball must carry the entry script.
+          tar -tzf dist/npm/ocrx-ocrx-"$TAG_VERSION".tgz | grep -q 'package/bin/ocrx.js'
 
       # BLOCK-2: a clean checkout has neither lib/ (gitignored) nor a
       # plugin-local LICENSE — pack-plugin.mjs stages src, compiles with the
@@ -311,15 +364,13 @@ jobs:
       # --no-frozen-lockfile is REQUIRED until the first publish completes:
       # the unpublished @ocrx/* optionalDependencies cannot enter
       # pnpm-lock.yaml (the very mismatch this run just demonstrated).
-      # After the three packages exist on the registry, regenerate the
+      # After the four packages exist on the registry, regenerate the
       # lockfile (pnpm install) and restore --frozen-lockfile.
       - name: install plugin toolchain (no frozen lockfile)
         working-directory: plugins/ocrx-dsh
         run: pnpm install --no-frozen-lockfile
 
       - name: pack the plugin with content assertions
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           set -euo pipefail
           TAG_VERSION="${GITHUB_REF_NAME#v}"
@@ -330,9 +381,7 @@ jobs:
       # tests (fake npm shim): re-runs download the published tarball and
       # byte-compare it against this build — any mismatch FAILS, network or
       # auth errors are never treated as "missing".
-      - name: publish (platform packages first, then the plugin)
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: publish (platform packages, then launcher, then the plugin)
         run: |
           TAG_VERSION="${GITHUB_REF_NAME#v}"
-          bash plugins/npm/publish-npm.sh "$TAG_VERSION"             "$PLUGIN_TGZ"             "dist/npm/ocrx-ocrx-win32-x64-$TAG_VERSION.tgz"             "dist/npm/ocrx-ocrx-darwin-arm64-$TAG_VERSION.tgz"
+          bash plugins/npm/publish-npm.sh "$TAG_VERSION"             "$PLUGIN_TGZ"             "dist/npm/ocrx-ocrx-win32-x64-$TAG_VERSION.tgz"             "dist/npm/ocrx-ocrx-darwin-arm64-$TAG_VERSION.tgz"             "dist/npm/ocrx-ocrx-$TAG_VERSION.tgz"
