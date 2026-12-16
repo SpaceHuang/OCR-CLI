@@ -180,6 +180,54 @@ pub(crate) fn purge_paths(paths: &[std::path::PathBuf]) {
     }
 }
 
+/// N7 (npm-primary-distribution v0.3 §5.6): the host (CLI) installs ONE
+/// global ctrlc handler for the whole process. A live download transaction
+/// publishes its `.part` paths here; the handler consumes the slot (purge +
+/// exit 130, plan D-7). This replaces the old wholesale `set_handler`
+/// replacement, which stayed installed after the download ended and broke
+/// the first-signal-graceful contract for the rest of the process.
+pub mod signal_purge {
+    use super::purge_paths;
+    use std::path::PathBuf;
+    use std::sync::{Arc, Mutex, OnceLock};
+
+    fn slot() -> &'static Mutex<Option<Arc<Vec<PathBuf>>>> {
+        static SLOT: OnceLock<Mutex<Option<Arc<Vec<PathBuf>>>>> = OnceLock::new();
+        SLOT.get_or_init(|| Mutex::new(None))
+    }
+
+    pub(crate) fn register(paths: Arc<Vec<PathBuf>>) {
+        *slot().lock().expect("purge slot lock") = Some(paths);
+    }
+
+    /// Removes only a registration that is still ours (a later transaction
+    /// may have replaced it; nested transactions are not a production shape,
+    /// but the drop path must never clear a successor's registration).
+    pub(crate) fn unregister(owner: &Arc<Vec<PathBuf>>) {
+        let mut slot = slot().lock().expect("purge slot lock");
+        if slot.as_ref().is_some_and(|live| Arc::ptr_eq(live, owner)) {
+            *slot = None;
+        }
+    }
+
+    /// The host's single signal handler calls this on every signal. When a
+    /// download transaction is live it purges that transaction's `.part`
+    /// files and returns `true`; the host must then `exit(130)` (D-7). With
+    /// no live transaction it returns `false` and the host applies its own
+    /// contract (first signal graceful cancel, second exit 130).
+    #[must_use = "a true result means the caller must exit(130) immediately"]
+    pub fn purge_pending_transaction() -> bool {
+        let pending = slot().lock().expect("purge slot lock").take();
+        match pending {
+            Some(paths) => {
+                purge_paths(&paths);
+                true
+            }
+            None => false,
+        }
+    }
+}
+
 /// Verifies one staged (or pre-existing) asset and returns its verify
 /// statistic plus whether the content is fully correct.
 fn verify_asset(
@@ -382,13 +430,20 @@ pub fn install_with_report(
         })
         .collect();
     // D-7: best-effort signal handling — purge THIS transaction's .part
-    // files, then exit(130). Scoped to the transaction window.
+    // files, then exit(130). Scoped to the transaction window. In N7 the
+    // CLI passes `handle_signals: false` (its single global handler consumes
+    // the signal_purge slot); `true` remains for standalone embedders that
+    // install no handler of their own.
     let _signal_guard = if context.handle_signals {
         Some(SignalPurgeGuard::install(
             staged.iter().map(|(_, _, part)| part.clone()).collect(),
+            false,
         ))
     } else {
-        None
+        Some(SignalPurgeGuard::install(
+            staged.iter().map(|(_, _, part)| part.clone()).collect(),
+            true,
+        ))
     };
     let interval = context.progress_interval.unwrap_or(PROGRESS_INTERVAL);
     let mut download_report = DownloadReport::default();
@@ -596,24 +651,33 @@ fn ticker_loop(
     }
 }
 
-/// Best-effort signal guard: installs a ctrlc-style handler that purges
-/// THIS transaction's `.part` files, then exits(130) (plan D-7).
+/// THIS transaction's `.part` files, then exits(130) (plan D-7). In
+/// delegated mode (`register_only`) no handler is installed; the paths are
+/// only published to [`signal_purge`] for the host's single handler.
 struct SignalPurgeGuard {
-    #[allow(dead_code)]
     paths: std::sync::Arc<Vec<std::path::PathBuf>>,
 }
 
 impl SignalPurgeGuard {
-    fn install(paths: Vec<std::path::PathBuf>) -> Self {
+    fn install(paths: Vec<std::path::PathBuf>, register_only: bool) -> Self {
         let shared = std::sync::Arc::new(paths);
-        let handler_paths = std::sync::Arc::clone(&shared);
-        // Registration failure keeps the guard (and thus the normal failure-
-        // path cleanup); only the extra signal purge is lost.
-        let _ = ctrlc::set_handler(move || {
-            purge_paths(&handler_paths);
-            std::process::exit(130);
-        });
+        signal_purge::register(std::sync::Arc::clone(&shared));
+        if !register_only {
+            let handler_paths = std::sync::Arc::clone(&shared);
+            // Registration failure keeps the guard (and thus the normal
+            // failure-path cleanup); only the extra signal purge is lost.
+            let _ = ctrlc::set_handler(move || {
+                purge_paths(&handler_paths);
+                std::process::exit(130);
+            });
+        }
         Self { paths: shared }
+    }
+}
+
+impl Drop for SignalPurgeGuard {
+    fn drop(&mut self) {
+        signal_purge::unregister(&self.paths);
     }
 }
 
@@ -1960,5 +2024,74 @@ mod tests {
                 .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             Err(InferenceError::Transport("simulated outage".into()))
         }
+    }
+
+    // --- N7 (npm-primary-distribution v0.3 §5.6): the CLI installs ONE
+    // global signal handler. A live download transaction exposes its `.part`
+    // paths through a process-global slot the handler consumes (purge +
+    // exit 130, plan D-7) instead of replacing the handler wholesale — the
+    // old wholesale replacement stayed installed after the download ended
+    // and broke the first-signal-graceful contract for the rest of the
+    // process.
+
+    fn unique_purge_dir(tag: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "ocrx-n7-{}-{}-{}",
+            tag,
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .expect("clock is after the epoch")
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).expect("create purge test dir");
+        dir
+    }
+
+    /// The slot is process-global and parallel transaction tests may
+    /// transiently win the registration race; callers retry until THEIR
+    /// paths are the ones consumed.
+    #[test]
+    fn delegated_guard_purges_the_live_transactions_part_files() {
+        let dir = unique_purge_dir("pending");
+        let part = dir.join("model.gguf.part");
+        std::fs::write(&part, b"partial").expect("write part file");
+        let mut consumed_ours = false;
+        for _ in 0..50 {
+            let _guard = SignalPurgeGuard::install(vec![part.clone()], true);
+            if signal_purge::purge_pending_transaction() && !part.exists() {
+                consumed_ours = true;
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        assert!(
+            consumed_ours,
+            "the handler-facing purge must delete the registered .part files"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn after_the_guard_drops_nothing_purges_its_part_files() {
+        let dir = unique_purge_dir("scoped");
+        let part = dir.join("mmproj.gguf.part");
+        std::fs::write(&part, b"partial").expect("write part file");
+        {
+            let _guard = SignalPurgeGuard::install(vec![part.clone()], true);
+        }
+        // Drain the slot, then confirm a steady-state purge call cannot
+        // delete a file whose transaction already ended.
+        for _ in 0..50 {
+            if !signal_purge::purge_pending_transaction() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        assert!(
+            part.exists(),
+            "our .part must not be purged once the transaction ended"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -3519,8 +3519,17 @@ fn resolve_progress_mode(progress: &str, log_level: &str) -> ProgressMode {
     }
 }
 
+/// N7 (npm-primary-distribution v0.3 §5.6): ONE global handler for the
+/// whole process. SIGINT always reached it; ctrlc's `termination` feature
+/// routes SIGTERM and SIGHUP here too. Signal order: a live download
+/// transaction wins (purge its `.part` files, exit 130 — plan D-7);
+/// otherwise the frozen Ctrl-C contract (first signal requests a
+/// cooperative cancel, second force-exits 130).
 fn install_sigint_handler(token: CancellationToken) {
     let _ = ctrlc::set_handler(move || {
+        if ocrx_models::install::signal_purge::purge_pending_transaction() {
+            std::process::exit(130);
+        }
         token.request_cancel();
         if token.force_exit() {
             std::process::exit(130);
@@ -7563,5 +7572,136 @@ model=ok-ft
         assert!(stdout.contains("\"schema_version\":1"));
         assert!(stdout.contains("\"code\":2"));
         assert!(stdout.contains("page selection is out of range"));
+    }
+
+    // --- N7 (npm-primary-distribution v0.3 §5.6): SIGTERM/SIGHUP reach the
+    // existing cancel handler via ctrlc's `termination` feature. ----------
+
+    #[test]
+    fn ctrlc_enables_termination_so_sigterm_and_sighup_reach_the_cancel_handler() {
+        let manifest = include_str!("../Cargo.toml");
+        let ctrlc_line = manifest
+            .lines()
+            .find(|line| line.trim_start().starts_with("ctrlc"))
+            .expect("ctrlc dependency present in ocrx-cli Cargo.toml");
+        assert!(
+            ctrlc_line.contains("termination"),
+            "ctrlc must enable the `termination` feature so SIGTERM and SIGHUP \
+             enter the cancel handler (N7): {ctrlc_line}"
+        );
+    }
+
+    /// Child half of the signal-contract tests: the parent re-invokes this
+    /// test binary with `OCRX_TEST_SIGTERM_CHILD` set; the child installs the
+    /// production handler and reacts to SIGTERM exactly as a scan would.
+    #[cfg(unix)]
+    fn run_sigterm_child(mode: &str) -> ! {
+        use std::io::Write;
+        use std::time::{Duration, Instant};
+        let cancellation = ocrx_core::CancellationToken::new();
+        install_sigint_handler(cancellation.clone());
+        println!("child-ready {mode}");
+        let _ = std::io::stdout().flush();
+        match mode {
+            // One SIGTERM: the handler requests a cooperative cancel and the
+            // scan loop observes it and finishes cleanly. Child models that
+            // by exiting 0 once the token is cancelled.
+            "graceful" => {
+                let deadline = Instant::now() + Duration::from_secs(15);
+                while Instant::now() < deadline {
+                    if cancellation.is_cancelled() {
+                        std::process::exit(0);
+                    }
+                    std::thread::sleep(Duration::from_millis(20));
+                }
+                std::process::exit(3);
+            }
+            // The first SIGTERM must NOT terminate the process; the second
+            // escalates to exit 130 inside the handler.
+            "forced" => loop {
+                std::thread::sleep(Duration::from_millis(200));
+            },
+            other => unreachable!("unknown child mode {other:?}"),
+        }
+    }
+
+    #[cfg(unix)]
+    fn spawn_sigterm_child(mode: &str, test_name: &str) -> std::process::Child {
+        use std::process::{Command, Stdio};
+        let exe = std::env::current_exe().expect("current test executable");
+        Command::new(exe)
+            .args([test_name, "--exact", "--nocapture"])
+            .env("OCRX_TEST_SIGTERM_CHILD", mode)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("spawn SIGTERM child")
+    }
+
+    #[cfg(unix)]
+    fn wait_for_sigterm_child_ready(child: &mut std::process::Child) {
+        use std::io::BufRead;
+        let stdout = child.stdout.take().expect("piped child stdout");
+        let mut reader = std::io::BufReader::new(stdout);
+        let mut line = String::new();
+        loop {
+            line.clear();
+            let read = reader.read_line(&mut line).expect("read child stdout");
+            assert!(read > 0, "child exited before signalling ready");
+            if line.starts_with("child-ready") {
+                return;
+            }
+        }
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn sigterm_requests_a_graceful_cancel_instead_of_killing_the_process() {
+        if let Ok(mode) = std::env::var("OCRX_TEST_SIGTERM_CHILD") {
+            run_sigterm_child(&mode);
+        }
+        let mut child = spawn_sigterm_child(
+            "graceful",
+            "tests::sigterm_requests_a_graceful_cancel_instead_of_killing_the_process",
+        );
+        wait_for_sigterm_child_ready(&mut child);
+        // Grace period for ctrlc's registration thread.
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        // SAFETY: `kill` with a valid pid and signal has no memory invariants.
+        unsafe { libc::kill(child.id(), libc::SIGTERM) };
+        let status = child.wait().expect("wait for SIGTERM child");
+        assert_eq!(
+            status.code(),
+            Some(0),
+            "the first SIGTERM must request a graceful cancel, not kill the \
+             process (ctrlc `termination` missing?) — status {status:?}"
+        );
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn a_second_sigterm_escalates_to_exit_130() {
+        if let Ok(mode) = std::env::var("OCRX_TEST_SIGTERM_CHILD") {
+            run_sigterm_child(&mode);
+        }
+        let mut child =
+            spawn_sigterm_child("forced", "tests::a_second_sigterm_escalates_to_exit_130");
+        wait_for_sigterm_child_ready(&mut child);
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        // SAFETY: `kill` with a valid pid and signal has no memory invariants.
+        unsafe { libc::kill(child.id(), libc::SIGTERM) };
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        assert!(
+            child.try_wait().expect("poll SIGTERM child").is_none(),
+            "the first SIGTERM must leave the process running"
+        );
+        // SAFETY: as above.
+        unsafe { libc::kill(child.id(), libc::SIGTERM) };
+        let status = child.wait().expect("wait for second SIGTERM");
+        assert_eq!(
+            status.code(),
+            Some(130),
+            "the second SIGTERM must force-exit 130 — status {status:?}"
+        );
     }
 }

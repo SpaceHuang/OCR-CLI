@@ -238,7 +238,11 @@ impl ModelManagerImpl {
             available_bytes: self.available_bytes,
             observer,
             progress_interval: None,
-            handle_signals: true,
+            // N7 (npm-primary-distribution v0.3 §5.6): the CLI runs ONE
+            // global signal handler; the transaction only publishes its
+            // `.part` paths to the signal_purge slot. `true` would install
+            // a wholesale handler here and shadow the host's contract.
+            handle_signals: false,
             origin: None,
         })
     }
@@ -271,7 +275,8 @@ impl ModelManagerImpl {
             available_bytes: self.available_bytes,
             observer,
             progress_interval: None,
-            handle_signals: true,
+            // N7: delegated, see install_reported above.
+            handle_signals: false,
             origin: Some("custom"),
         })
     }

@@ -18,7 +18,8 @@ ocrx-scan = { path = "../ocrx-scan" }
 ocrx-output = { path = "../ocrx-output" }
 ocrx-skill = { path = "../ocrx-skill" }
 serde_json = { workspace = true }
-ctrlc = "3.5.2"
+# N7: `termination` routes SIGTERM/SIGHUP into the same handler as SIGINT.
+ctrlc = { version = "3.5.2", features = ["termination"] }
 vulkano = { version = "=0.35.2", optional = true }
 
 [features]
@@ -28,3 +29,7 @@ cuda = ["ocrx-inference/cuda"]
 
 [dev-dependencies]
 serde_json = { workspace = true }
+
+[target.'cfg(unix)'.dev-dependencies]
+# SIGTERM delivery in the N7 signal-contract tests.
+libc = "0.2"
