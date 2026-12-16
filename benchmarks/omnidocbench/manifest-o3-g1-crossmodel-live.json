@@ -11,7 +11,8 @@
   "eval_match_method": "quick_match"
  },
  "pipeline": {
-  "repo_head": "c34cab9",
+  "repo_head": "9b9c1cd",
+  "repo_head_note": "the commit the scan binary was built from (rescue fixes included); the manifest was originally generated with HEAD misread from a parallel release/0.2.1 checkout (c34cab9, which predates rescue.rs entirely) — corrected per re-review-10 metadata note",
   "backend": "cuda",
   "gpu": "RTX 4090D 24GB",
   "primary_model": "ovisocr3",
