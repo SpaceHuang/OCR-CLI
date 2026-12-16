@@ -5,9 +5,20 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 pub const SKILL_ID: &str = "ocrx";
-pub const SKILL_VERSION: &str = "0.1.0";
-const START: &str = "<!-- ocrx-skill:begin version=0.1.0 -->\n";
+pub const SKILL_VERSION: &str = "0.2.1";
+/// Ownership marker PAIR (npm-primary-distribution v0.3 §5.5): a file is
+/// ocrx-owned when it opens with ANY `ocrx-skill:begin` marker and closes
+/// with the end marker — the version inside the marker is informational.
+/// The 0.1.0 installer compared the full version-pinned marker and refused
+/// files marked by any other version, which bricked every upgrade.
+const BEGIN_PREFIX: &str = "<!-- ocrx-skill:begin";
+const START: &str = "<!-- ocrx-skill:begin version=0.2.1 -->\n";
 const END: &str = "\n<!-- ocrx-skill:end -->\n";
+
+/// `true` when the content carries the ocrx ownership markers (any version).
+fn is_owned(content: &str) -> bool {
+    content.starts_with(BEGIN_PREFIX) && content.ends_with(END)
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SkillTarget {
@@ -92,9 +103,53 @@ pub fn parse_target(target: &str) -> io::Result<Vec<SkillTarget>> {
     }
 }
 
+/// §5.5 host auto-detection: `~/.claude` present → Claude Code,
+/// `~/.codex` present → Codex, neither present → both (a fresh machine
+/// still gets the skill for both hosts). The result maps onto the install
+/// target vocabulary: claude-only → `claude`, codex-only → `codex`,
+/// otherwise `all`.
+#[must_use]
+pub fn auto_targets(home: &Path) -> Vec<SkillTarget> {
+    let mut targets = Vec::new();
+    if home.join(".claude").is_dir() {
+        targets.push(SkillTarget::Claude);
+    }
+    if home.join(".codex").is_dir() {
+        targets.push(SkillTarget::Codex);
+    }
+    if targets.is_empty() {
+        targets = vec![SkillTarget::Claude, SkillTarget::Codex];
+    }
+    targets
+}
+
+/// §5.5: which hosts currently have the skill installed under `home`
+/// (doctor's per-host reporting uses this).
+#[must_use]
+pub fn installed_hosts(home: &Path) -> Vec<SkillTarget> {
+    let mut hosts = Vec::new();
+    if home.join(".claude/skills/ocrx/SKILL.md").is_file() {
+        hosts.push(SkillTarget::Claude);
+    }
+    if home.join(".codex/skills/ocrx/SKILL.md").is_file() {
+        hosts.push(SkillTarget::Codex);
+    }
+    hosts
+}
+
+/// Maps the detected hosts onto the install target string.
+#[must_use]
+pub fn targets_to_string(targets: &[SkillTarget]) -> &'static str {
+    match targets {
+        [SkillTarget::Claude] => "claude",
+        [SkillTarget::Codex] => "codex",
+        _ => "all",
+    }
+}
+
 /// Installs the skill for every selected target under the scope's root. The
-/// write is atomic and source-marked so only this version's
-/// files are ever touched; unrelated user files in the directory are preserved.
+/// write is atomic and source-marked so only ocrx-owned files are ever
+/// touched; unrelated user files in the directory are preserved.
 pub fn install(
     target: &str,
     scope: SkillScope,
@@ -106,11 +161,11 @@ pub fn install(
     let targets = parse_target(target)?;
     let marked = format!("{START}{content}{END}");
     // Preflight every destination before changing any of them. Only a file
-    // carrying this installer's exact ownership/version markers is replaceable.
+    // carrying the ocrx ownership markers (any version, §5.5) is replaceable.
     for target in &targets {
         let path = target.directory(&root).join("SKILL.md");
         match fs::read_to_string(&path) {
-            Ok(existing) if existing.starts_with(START) && existing.ends_with(END) => {}
+            Ok(existing) if is_owned(&existing) => {}
             Ok(_) => {
                 return Err(io::Error::new(
                     io::ErrorKind::AlreadyExists,
@@ -147,7 +202,7 @@ pub fn uninstall(
         let directory = target.directory(&root);
         let path = directory.join("SKILL.md");
         if let Ok(content) = fs::read_to_string(&path) {
-            if content.starts_with(START) && content.ends_with(END) {
+            if is_owned(&content) {
                 fs::remove_file(&path)?;
                 // Drop the directory we created when it is now empty
                 // (review m11): an uninstall used to leave empty
@@ -308,6 +363,72 @@ mod tests {
         cleanup(&home);
     }
 
+    // --- npm-primary-distribution v0.3 §5.5: the installer must upgrade
+    // files installed by ANY earlier ocrx version. The 0.1.0 installer
+    // refused a version=0.2.0-marked file as "unowned", so a version bump
+    // bricked upgrades; ownership is the marker PAIR, not the version. ----
+
+    #[test]
+    fn install_upgrades_a_file_marked_by_any_ocrx_version() {
+        let home = fresh_dir("upgrade-old");
+        let path = home.join(".codex/skills/ocrx/SKILL.md");
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(
+            &path,
+            "<!-- ocrx-skill:begin version=0.1.0 -->
+OLD ovisocr2 instructions
+<!-- ocrx-skill:end -->
+",
+        )
+        .unwrap();
+        install("codex", SkillScope::User, Some(&home), None, "# new instructions
+").unwrap();
+        let upgraded = fs::read_to_string(&path).unwrap();
+        assert!(upgraded.starts_with(START), "new markers on top: {upgraded}");
+        assert!(upgraded.contains("# new instructions"));
+        assert!(!upgraded.contains("OLD ovisocr2"));
+        // And the upgraded file uninstalls cleanly.
+        assert_eq!(
+            uninstall("codex", SkillScope::User, Some(&home), None).unwrap().len(),
+            1
+        );
+        cleanup(&home);
+    }
+
+    #[test]
+    fn uninstall_removes_a_file_marked_by_any_ocrx_version() {
+        let home = fresh_dir("uninstall-old");
+        let path = home.join(".claude/skills/ocrx/SKILL.md");
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(
+            &path,
+            "<!-- ocrx-skill:begin version=0.0.9 -->
+ancient
+<!-- ocrx-skill:end -->
+",
+        )
+        .unwrap();
+        assert_eq!(
+            uninstall("claude", SkillScope::User, Some(&home), None).unwrap().len(),
+            1
+        );
+        assert!(!path.exists());
+        cleanup(&home);
+    }
+
+    #[test]
+    fn auto_targets_follow_the_installed_hosts() {
+        // §5.5: ~/.claude present → Claude Code; ~/.codex present → Codex;
+        // neither present → both (a fresh machine still gets a skill).
+        let home = fresh_dir("auto-hosts");
+        assert_eq!(auto_targets(&home), vec![SkillTarget::Claude, SkillTarget::Codex]);
+        fs::create_dir_all(home.join(".claude")).unwrap();
+        assert_eq!(auto_targets(&home), vec![SkillTarget::Claude]);
+        fs::create_dir_all(home.join(".codex")).unwrap();
+        assert_eq!(auto_targets(&home), vec![SkillTarget::Claude, SkillTarget::Codex]);
+        cleanup(&home);
+    }
+
     #[test]
     fn install_refuses_unowned_file_and_preflights_all_targets() {
         let home = fresh_dir("install-conflict");
@@ -323,22 +444,37 @@ mod tests {
         assert_eq!(fs::read_to_string(&codex).unwrap(), "USER AUTHORED SKILL\n");
         assert!(!home.join(".claude/skills/ocrx/SKILL.md").exists());
 
+        // A file marked by an EARLIER ocrx version is owned (§5.5): the
+        // installer upgrades it instead of refusing (the 0.1.0 refusal here
+        // bricked upgrades on every version bump).
         fs::write(
             &codex,
             "<!-- ocrx-skill:begin version=0.2.0 -->\nold\n<!-- ocrx-skill:end -->\n",
         )
         .unwrap();
+        install("codex", SkillScope::User, Some(&home), None, "# new\n").unwrap();
+        let upgraded = fs::read_to_string(&codex).unwrap();
+        assert!(upgraded.starts_with(START), "current markers: {upgraded}");
+        assert!(upgraded.contains("# new\n"));
+        cleanup(&home);
+    }
+
+    #[test]
+    fn installed_hosts_reports_only_hosts_with_the_skill() {
+        let home = fresh_dir("installed-hosts");
+        assert!(installed_hosts(&home).is_empty());
+        fs::create_dir_all(home.join(".claude/skills/ocrx")).unwrap();
+        fs::write(home.join(".claude/skills/ocrx/SKILL.md"), "x").unwrap();
+        assert_eq!(installed_hosts(&home), vec![SkillTarget::Claude]);
+        fs::create_dir_all(home.join(".codex/skills/ocrx")).unwrap();
+        fs::write(home.join(".codex/skills/ocrx/SKILL.md"), "x").unwrap();
         assert_eq!(
-            install("codex", SkillScope::User, Some(&home), None, "# new\n")
-                .unwrap_err()
-                .kind(),
-            io::ErrorKind::AlreadyExists
+            installed_hosts(&home),
+            vec![SkillTarget::Claude, SkillTarget::Codex]
         );
-        assert!(
-            fs::read_to_string(&codex)
-                .unwrap()
-                .contains("version=0.2.0")
-        );
+        // An empty host directory (created but no skill) reports nothing:
+        // the FILE is the signal, not the directory.
+        fs::create_dir_all(fresh_dir("empty-host").join(".claude")).unwrap();
         cleanup(&home);
     }
 

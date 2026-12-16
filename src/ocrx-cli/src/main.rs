@@ -2187,7 +2187,18 @@ fn main() {
             run_scan_via_application(options)
         }
         CliCommand::Skill { action } => {
-            let target = std::env::var("OCRX_SKILL_TARGET").unwrap_or_else(|_| "all".to_owned());
+            // §5.5: OCRX_SKILL_TARGET stays as an override; the default
+            // auto-detects the installed hosts (~/.claude → Claude Code,
+            // ~/.codex → Codex, neither → both).
+            let target = match std::env::var("OCRX_SKILL_TARGET") {
+                Ok(explicit) => explicit,
+                Err(_) => match home_dir() {
+                    Ok(home) => {
+                        ocrx_skill::targets_to_string(&ocrx_skill::auto_targets(&home)).to_owned()
+                    }
+                    Err(_) => "all".to_owned(),
+                },
+            };
             let scope = match ocrx_skill::SkillScope::parse(
                 &std::env::var("OCRX_SKILL_SCOPE").unwrap_or_else(|_| "user".to_owned()),
             ) {
@@ -2210,16 +2221,32 @@ fn main() {
                     ),
                 ),
             };
-            let content = include_str!("../../../assets/skills/ocrx/SKILL.md");
+            // §5.5: the skill carries the REAL binary path so the host never
+            // depends on PATH. An npx-cache run must not embed its ephemeral
+            // path — fall back to the plain command with an install hint.
+            let (binary_face, npx_hint) = skill_binary_face();
+            let content = include_str!("../../../assets/skills/ocrx/SKILL.md")
+                .replace("{{OCRX_BINARY}}", &binary_face);
             let result = match action.as_str() {
                 "install" => ocrx_skill::install(
                     &target,
                     scope,
                     home.as_deref(),
                     project.as_deref(),
-                    content,
+                    &content,
                 )
                 .map(|paths| {
+                    // §5.5: the human line comes first (which hosts, what to
+                    // say next), the machine-readable line follows.
+                    if action == "install" {
+                        println!(
+                            "Skill 已装到 {}。重启 Claude Code / Codex 后直接说：把 xxx.pdf 转成 Markdown。",
+                            skill_target_display(&target)
+                        );
+                    }
+                    if let Some(hint) = npx_hint {
+                        eprintln!("warn: {hint}");
+                    }
                     format!(
                         "skill=ocrx status=installed scope={} targets={} files={}",
                         scope.as_str(),
@@ -2249,6 +2276,36 @@ fn main() {
                 }
             }
         }
+    }
+}
+
+/// §5.5: the skill's binary reference face. `None` warning = the absolute
+/// `current_exe()` path was embedded; `Some(hint)` = run from an npx cache
+/// (or the exe is unknown), so the face degrades to the plain command and
+/// the user is told to install globally first.
+fn skill_binary_face() -> (String, Option<&'static str>) {
+    const NPX_HINT: &str =
+        "当前 ocrx 运行自 npx 缓存，Skill 里不写入这个临时路径；请先 `npm install -g @ocrx/ocrx` 全局安装后再 `ocrx skill install`";
+    match std::env::current_exe() {
+        Ok(exe) if !runs_from_npx_cache(&exe) => (exe.to_string_lossy().into_owned(), None),
+        Ok(_) => ("ocrx".to_owned(), Some(NPX_HINT)),
+        Err(_) => ("ocrx (PATH)".to_owned(), Some(NPX_HINT)),
+    }
+}
+
+/// `true` when the executable lives inside an npx cache
+/// (`<cache>/_npx/<hash>/…`): those paths are ephemeral per npx run.
+fn runs_from_npx_cache(exe: &Path) -> bool {
+    exe.components()
+        .any(|component| component.as_os_str().to_string_lossy() == "_npx")
+}
+
+/// Human-facing host list for the install message.
+fn skill_target_display(target: &str) -> &'static str {
+    match target {
+        "claude" => "Claude Code",
+        "codex" => "Codex",
+        _ => "Claude Code 与 Codex",
     }
 }
 
@@ -3791,15 +3848,16 @@ fn doctor_json_report_with_paths(
     // `home_dir` covers the Windows USERPROFILE/HOMEDRIVE+HOMEPATH chain; a
     // bare $HOME read is always unset in cmd.exe, which used to force
     // skill_installed=false on Windows even after a successful install.
+    // §5.5: doctor reports the skill per host; `skill_installed` stays as
+    // the any-host summary for the schema-v2 consumers.
     let environment_home = home_dir().ok();
-    let skill_installed = home
-        .map(|home| home.join(".codex/skills/ocrx/SKILL.md").is_file())
-        .or_else(|| {
-            environment_home
-                .as_deref()
-                .map(|home| home.join(".codex/skills/ocrx/SKILL.md").is_file())
-        })
-        .unwrap_or(false);
+    let hosts = home
+        .or(environment_home.as_deref())
+        .map(ocrx_skill::installed_hosts)
+        .unwrap_or_default();
+    let skill_installed = !hosts.is_empty();
+    let skill_claude = hosts.contains(&ocrx_skill::SkillTarget::Claude);
+    let skill_codex = hosts.contains(&ocrx_skill::SkillTarget::Codex);
     let profiles_json = diagnostics
         .profiles
         .iter()
@@ -3813,7 +3871,7 @@ fn doctor_json_report_with_paths(
         format!(",\"origin\":\"custom\",\"adapter\":\"{adapter}\",\"revision\":\"{revision}\"")
     });
     format!(
-        "{{\"schema_version\":2,\"version\":\"{}\",\"platform\":\"{platform}\",\"model\":\"{model}\",\"backend\":\"{backend}\",\"image_token_limit\":{},\"memory_gb\":{},\"metal_available\":{},\"cpu_available\":{},\"cache_root\":\"{}\",\"installed_profiles\":[{}],\"recommended_profile\":\"{profile}\",\"recommended_device\":\"{device}\",\"skill_installed\":{},\"profiles\":[{profiles_json}]{custom_fields}}}",
+        "{{\"schema_version\":2,\"version\":\"{}\",\"platform\":\"{platform}\",\"model\":\"{model}\",\"backend\":\"{backend}\",\"image_token_limit\":{},\"memory_gb\":{},\"metal_available\":{},\"cpu_available\":{},\"cache_root\":\"{}\",\"installed_profiles\":[{}],\"recommended_profile\":\"{profile}\",\"recommended_device\":\"{device}\",\"skill_installed\":{},\"skill_installed_by_host\":{{\"claude\":{},\"codex\":{}}},\"profiles\":[{profiles_json}]{custom_fields}}}",
         env!("CARGO_PKG_VERSION"),
         diagnostics.image_token_limit,
         diagnostics.memory_gb,
@@ -3826,6 +3884,8 @@ fn doctor_json_report_with_paths(
             .collect::<Vec<_>>()
             .join(","),
         skill_installed,
+        skill_claude,
+        skill_codex,
     )
 }
 
@@ -6990,7 +7050,7 @@ model=ok-ft
         assert_eq!(
             report,
             format!(
-                "{{\"schema_version\":2,\"version\":\"{}\",\"platform\":\"{platform}\",\"model\":\"ovisocr3\",\"backend\":\"Metal\",\"image_token_limit\":2048,\"memory_gb\":16,\"metal_available\":true,\"cpu_available\":true,\"cache_root\":\"{escaped_cache_root}\",\"installed_profiles\":[],\"recommended_profile\":\"quality\",\"recommended_device\":\"metal\",\"skill_installed\":false,\"profiles\":[\"quality\"]}}",
+                "{{\"schema_version\":2,\"version\":\"{}\",\"platform\":\"{platform}\",\"model\":\"ovisocr3\",\"backend\":\"Metal\",\"image_token_limit\":2048,\"memory_gb\":16,\"metal_available\":true,\"cpu_available\":true,\"cache_root\":\"{escaped_cache_root}\",\"installed_profiles\":[],\"recommended_profile\":\"quality\",\"recommended_device\":\"metal\",\"skill_installed\":false,\"skill_installed_by_host\":{{\"claude\":false,\"codex\":false}},\"profiles\":[\"quality\"]}}",
                 env!("CARGO_PKG_VERSION")
             )
         );
@@ -7091,7 +7151,7 @@ model=ok-ft
         assert_eq!(
             ovisocr3,
             format!(
-                "{{\"schema_version\":2,\"version\":\"{}\",\"platform\":\"{platform}\",\"model\":\"ovisocr3\",\"backend\":\"Cpu\",\"image_token_limit\":2048,\"memory_gb\":16,\"metal_available\":false,\"cpu_available\":true,\"cache_root\":\"{escaped_cache_root}\",\"installed_profiles\":[],\"recommended_profile\":\"quality\",\"recommended_device\":\"cpu\",\"skill_installed\":false,\"profiles\":[\"quality\"]}}",
+                "{{\"schema_version\":2,\"version\":\"{}\",\"platform\":\"{platform}\",\"model\":\"ovisocr3\",\"backend\":\"Cpu\",\"image_token_limit\":2048,\"memory_gb\":16,\"metal_available\":false,\"cpu_available\":true,\"cache_root\":\"{escaped_cache_root}\",\"installed_profiles\":[],\"recommended_profile\":\"quality\",\"recommended_device\":\"cpu\",\"skill_installed\":false,\"skill_installed_by_host\":{{\"claude\":false,\"codex\":false}},\"profiles\":[\"quality\"]}}",
                 env!("CARGO_PKG_VERSION")
             )
         );
