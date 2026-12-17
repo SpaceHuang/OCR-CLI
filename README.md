@@ -9,9 +9,41 @@ English | [简体中文](README.zh-CN.md)
 
 **Hand it to your agent in one sentence · Unattended batch runs · Documents stay local · Saves tokens · 90+ measured · 9.6× speedup · Single binary · Apache-2.0**
 
+The old route: set up a Python/OCR environment, process page by page, hand-copy formulas and tables. The new route: two commands to install, one sentence to your agent, whole folders of PDFs straight to Markdown.
+
 > **Status: development preview**
 >
-> v0.1 is being validated on macOS arm64 and Windows x64 (CPU, with an opt-in Vulkan GPU build). Runtime packaging, long-document resource behavior, and final release licensing artifacts are still being frozen. See [Status and limitations](#status-and-limitations).
+> v0.2.1 is being validated on macOS arm64 and Windows x64 (Vulkan build with the bundled loader; falls back to CPU automatically without a discrete GPU). See [Status and limitations](#status-and-limitations).
+
+## Three steps
+
+```bash
+npm install -g @ocrx/ocrx        # 1. install (single binary bundled)
+ocrx skill install               # 2. register the Agent Skill
+# 3. tell your agent: "convert this PDF to Markdown"
+```
+
+DSH (DeepSeek Harness) users, one equivalent command: `dsh plugin --profile <name> add @ocrx/dsh`.
+
+## What you need
+
+| Platform | Notes |
+| --- | --- |
+| Windows x64 | Vulkan build — **a graphics driver is all it needs** (no CUDA Toolkit; the loader ships in the package). With a discrete GPU, pages take seconds; without one it falls back to the CPU automatically with identical output. The default model uses about 3.3 GB of VRAM per `ocrx` process |
+| macOS (Apple silicon) | Metal build |
+| Linux | Not shipped yet |
+
+First use downloads about 1 GB of model weights (with progress; fully offline afterwards). See [Model management](#model-management).
+
+## Privacy and FAQ
+
+**Privacy: rendering, recognition, and writing all happen on your machine; documents never leave it.** The only network traffic is the first model download (`--offline` disables it entirely).
+
+- **No discrete GPU?** It works — the CPU fallback produces identical output. Measured single-page: ~120 s on CPU vs ~9 s on an RTX 4090 D (OvisOCR3 probe).
+- **Scan interrupted?** Exit code `130`, then `--resume` — finished pages are never recomputed.
+- **What is `⚠️ ocrx` in `document.md`?** A visible marker for incomplete (truncated/degenerated) pages — never present them as final content.
+- **Exit code `78`?** The npm launcher could not find or start the platform binary; stderr names the fix (usually `npm install -g @ocrx/ocrx --include=optional`).
+- The full machine-interface reference lives in the [Agent Contract](docs/agent-contract.md).
 
 ## Why agent-native
 
@@ -26,14 +58,20 @@ Beyond agent-native, it is also:
 
 - **Documents never leave the machine.** Where do your documents go? Nowhere. Rendering, recognition, and writing all happen on one machine — and as a bonus it saves tokens: your agent reads Markdown text instead of page images, an order of magnitude cheaper.
 - **One binary, zero environment.** A single executable you can copy and run — no Python, no conda, no CUDA toolkit; the optional table-reread engine is a separate sidecar that skips itself automatically when unconfigured.
-- **Swap models freely.** Two built-in models with memory-based auto-selection and auto-install; your own GGUF joins the pipeline with a single manifest (see [Custom models](#custom-models-user-manifests-v01)).
+- **Swap models freely.** Two built-in models with memory-based auto-selection and auto-install; your own GGUF joins the pipeline with a single manifest (see [Custom models](docs/custom-models.md)).
 - **Open source, auditable.** Apache-2.0; model weights pinned by revision with SHA-256; benchmark manifests frozen and reproducible.
 
 ## Quick start
 
 ### Path 1: hand it to your agent (recommended)
 
-**DSH (DeepSeek Harness) users** — the only required manual step is installing the plugin:
+Install the primary package first (DSH users without npm can jump straight to the plugin):
+
+```bash
+npm install -g @ocrx/ocrx
+```
+
+**DSH (DeepSeek Harness) users** — install the plugin and start talking:
 
 ```bash
 dsh plugin --profile <name> add @ocrx/dsh
@@ -83,36 +121,7 @@ Reproducibility and details: [benchmarks/omnidocbench](benchmarks/omnidocbench/)
 
 ## The Agent Contract
 
-**The Agent Contract is the name of ocrx's machine interface** — bound by the same compatibility gates as the CLI arguments. The behaviors below are interface, not implementation details. The default report is a one-line human summary (`--report text`); the machine contract requires `--report json`.
-
-**Read stdout, watch stderr.** A single-input scan with `--report json` prints exactly one JSON object — `result.json` — to stdout. A multi-input scan prints exactly one JSON object — the aggregate `scan-summary.json` — to stdout, with per-document JSON on disk. Errors in JSON mode are structured objects (`code`, `kind`, `message`, `cause`, `suggestion`) on stdout (single-input) or stderr (multi-input). Everything else, including `--progress jsonl` lines, is on stderr.
-
-**Progress lines** (`--progress jsonl`), one JSON object per line on stderr (the CLI buffers progress output and writes it as the run completes — treat it as a parseable run record, not a live feed):
-
-```text
-{"schema_version":1,"event":"analyzing","page":null,"completed":12,"total":30}
-{"schema_version":1,"event":"recognizing","page":3,"completed":418,"total":1024}
-```
-
-**Exit codes:**
-
-| Code | Meaning |
-| --- | --- |
-| `0` | Success |
-| `2` | Usage error (bad arguments, multi-input without `--output-dir`, out-of-range page selection) |
-| `3` | Input/PDF failure (missing or unreadable PDF) |
-| `4` | Model failure (model preparation or install errors) |
-| `5` | Offline/disk/output-write failure |
-| `6` | Runtime failure (requested device unavailable, profile recommendation failed) |
-| `9` | Output-policy rejection (existing output without `--overwrite`/`--resume`) |
-| `10` | Partial success — some pages failed, truncated, or degenerated; see `result.json` |
-| `130` | Cancelled (first Ctrl-C exits gracefully; resume with `--resume`) |
-
-Multi-input runs aggregate to a single exit code: any `130` → `130`; any other hard failure → `3`; otherwise any `10` → `10`; otherwise `0`. Per-document outcomes are in `scan-summary.json`.
-
-**Partial results are marked, never silent.** Pages that degenerated (repetition loop) or truncated are counted in `result.json` (`pages.degenerated` / `pages.truncated`) and flagged inline in `document.md` with a visible `⚠️ ocrx` blockquote — never present them as final content. Degenerated pages are never reused from checkpoints; rerunning with `--resume` retries them automatically. The bundled Skill adds triage guidance (for example, an unusually tall single page should be split and rescanned, not retried).
-
-**Resume semantics.** `--resume` reuses only pages whose checkpoints match a compatibility identity: input hash, PDF identity, model/revision/profile/runtime/adapter, and prompt versions — anything that changed is re-processed. `--resume` and `--overwrite` are mutually exclusive.
+ocrx's machine interface — the stdout/stderr split, `--progress jsonl` progress lines, the complete exit-code table (including the launcher's `78`), partial-result markers, and resume semantics — lives in the **[Agent Contract](docs/agent-contract.md)**, bound by the same compatibility gates as the CLI arguments.
 
 ## DSH plugin (DeepSeek Harness)
 
@@ -149,12 +158,14 @@ A batch run additionally writes one aggregate `scan-summary.json` to the output 
 
 ## Installation
 
-### Release archives
+The **primary channel is npm** (see [Three steps](#three-steps)): `npm install -g @ocrx/ocrx`. The Windows archive is the Vulkan build (CPU backend + bundled loader); macOS is Metal.
+
+### Release archives (side channel)
 
 Download the archive for your platform from [Releases](https://github.com/SpaceHuang/OCR-CLI/releases) and run the bundled installer:
 
 - **macOS arm64**: the archive contains the `ocrx` binary, the Agent Skill, the PDFium library, and checksums.
-- **Windows x64**: `install.ps1` installs the CPU binary (current archives ship CPU only; GPU variants are packaged separately — see [GPU acceleration](#gpu-acceleration-windows-vulkan)).
+- **Windows x64**: the archive ships a single `ocrx.exe` (the Vulkan build with the CPU backend and the bundled loader) plus its runtimes; `install.ps1` completes the install.
 
 Release archives do not include model weights — see [Model management](#model-management).
 
@@ -181,46 +192,9 @@ ocrx model remove balanced
 
 Weights cache to `<cache-root>/ocrx/models/<model>/<revision>/…`, overridable with the `OCRX_MODEL_CACHE` environment variable. `--offline` never downloads: with assets already installed it runs fully local; with assets missing it fails instead of reaching the network.
 
-## Custom models (user manifests, v0.1)
+## Custom models
 
-Models with the SAME architecture and different weights (community
-quantizations, Ovis-base finetunes, offline conversions) register as pure
-data — no rebuild, and the manifest language cannot express anything that
-needs new code:
-
-```bash
-# 1. Copy a template and fill in your files.
-#    assets/manifests/custom-model-template/{remote,local}-manifest.example.json
-
-# 2. Zero-side-effect static pre-check (per-item verdict table).
-cargo run -p ocrx -- model check my-model.json            # remote pins
-cargo run -p ocrx -- model check my-model.json --assets ./gguf   # local files
-
-# 3a. Remote registration (download happens at install, after the consent gate).
-cargo run -p ocrx -- model register my-model.json
-# 3b. Local import (single transaction: hashes pinned from the files (TOFU),
-#     assets copied, zero network).
-cargo run -p ocrx -- model register my-model.json --assets ./gguf
-
-# 4. Install + use (custom installs ALWAYS require consent: interactively,
-#    or --non-interactive --license-accepted for this one invocation).
-cargo run -p ocrx -- model install --model my-model balanced
-cargo run -p ocrx -- scan paper.pdf --model my-model -o ./out
-```
-
-Hash one-liners: Windows `Get-FileHash -Algorithm SHA256 <file>` /
-macOS-Linux `shasum -a 256 <file>` / HuggingFace file rows show the sha256.
-`ocrx model list` appends registered custom models; `ocrx model
-unregister <id> [--force]` removes the registration (and with `--force`
-every revision directory). Batch registration is idempotent:
-`for m in models/*.json; do ocrx model register "$m"; done`.
-
-Constraints: profiles come from the frozen vocabulary
-{compact, balanced, quality, reference}; asset URLs must be plain HTTPS
-(no userinfo, query, or fragment); `.gguf` suffix required (a suffix is
-not a format proof — unsupported quantizations still fail at load).
-Custom models never resolve as the implicit default or `auto` — select
-them explicitly with `--model`.
+Models that share the architecture but carry different weights join as pure data — no compilation, the manifest language cannot express executable logic, and installs always pass a consent gate. The full workflow and constraints live in **[Custom models](docs/custom-models.md)**.
 
 ## Scan options
 
@@ -266,21 +240,27 @@ Profile quality differences are small — picking one is a speed-and-VRAM decisi
 
 ## GPU acceleration (Windows Vulkan)
 
-Windows builds default to the CPU baseline — current release archives ship the CPU build only, and GPU variants are build/packaging opt-ins:
+**From 0.2.1, the Windows npm install and release archives ARE the Vulkan build** — a graphics driver is all it needs (no CUDA Toolkit), the `vulkan-1.dll` loader ships in the package, and machines without a Vulkan runtime still start. `--device auto` picks the backend by priority: metal > cuda > vulkan > cpu.
+
+- Discrete GPU present: Vulkan is selected automatically.
+- No discrete GPU (or no usable device): the CPU takes over automatically — **the output is byte-identical**.
+- If the GPU path fails to initialize: automatic CPU fallback with a note on stderr; an explicit `--device vulkan` fails loudly instead (exit code 6).
+
+Measured (30-page OvisOCR2 threshold set, RTX 4090 D): Vulkan throughput is about 9.6× CPU, with page-by-page output identical to CPU (mean text similarity 0.9999, minimum 0.9974). Single-page (OvisOCR3 probe): ~9 s on Vulkan vs ~120 s on CPU.
+
+For developers — building and packaging from source:
 
 ```bash
 # Build the Vulkan variant (requires VULKAN_SDK with Bin/glslc.exe on PATH).
 cargo build --release -p ocrx --features vulkan
 ocrx scan input.pdf --device vulkan --non-interactive
 
-# Package the CPU binary plus GPU variants in one archive. Vulkan runs on
-# driver-only machines; a CUDA build additionally imports the CUDA Toolkit
-# runtime (cudart64_12.dll / cublas64_12.dll — the Toolkit, not the driver),
-# so those DLLs must be bundled for driver-only machines.
-powershell -File scripts/package-windows-x64.ps1 -GpuPackages vulkan,cuda
+# Package the single-binary archive (bin/ocrx.exe = the Vulkan build,
+# bundled vulkan-1.dll).
+powershell -File scripts/package-windows-x64.ps1 -BinaryProfile vulkan
 ```
 
-When an archive carries a GPU variant, `install.ps1` launch-verifies it and promotes it to the default `ocrx.exe` (the CPU build is kept as `ocrx-cpu.exe`); a failed launch falls back to CPU. `--device auto` picks the first available backend in the order metal > cuda > vulkan > cpu. Measured on the 30-page OvisOCR2 gate set (RTX 4090 D): Vulkan reaches ~9.6× CPU throughput with page-for-page-consistent output (mean text similarity 0.9999, minimum 0.9974). A CUDA build measured 11–15% faster than Vulkan end-to-end on the current runtime and default model (90.10 vs 90.87 on the full set), but its CUDA-runtime dependency means driver-only machines fall back to CPU until the runtime DLLs are bundled into the archives.
+A CUDA build is 11–15% faster end-to-end than Vulkan on the current runtime and default model (90.10 vs 90.87 on the full set), but it needs the CUDA Toolkit runtime DLLs bundled (cudart64_12.dll / cublas64_12.dll — the Toolkit, not the driver); CUDA packaging is not finished and is not offered in this release.
 
 ## Status and limitations
 
@@ -337,6 +317,8 @@ Model weights, PDFium binaries, llama.cpp-derived components, and other dependen
 ## Further documentation
 
 - [Agent Skill definition](assets/skills/ocrx/SKILL.md)
+- [Agent Contract](docs/agent-contract.md)
+- [Custom models](docs/custom-models.md)
 - [DSH plugin (npm @ocrx/dsh)](https://www.npmjs.com/package/@ocrx/dsh)
 
 Implementation plans and internal development notes are maintained in the repository for contributors but are not part of the end-user documentation.
