@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640">
+  <defs>
+    <radialGradient id="glowGreen" cx="0.78" cy="0.28" r="0.55">
+      <stop offset="0%" stop-color="#3fb950" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#3fb950" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowBlue" cx="0.08" cy="0.95" r="0.5">
+      <stop offset="0%" stop-color="#58a6ff" stop-opacity="0.07"/>
+      <stop offset="100%" stop-color="#58a6ff" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="dots" width="26" height="26" patternUnits="userSpaceOnUse">
+      <circle cx="1.2" cy="1.2" r="1" fill="#161b22"/>
+    </pattern>
+    <style>
+      .sans { font-family: "Segoe UI", -apple-system, "Helvetica Neue", sans-serif; }
+      .mono { font-family: Consolas, "JetBrains Mono", "Cascadia Mono", monospace; }
+    </style>
+  </defs>
+
+  <!-- background -->
+  <rect width="1280" height="640" fill="#0d1117"/>
+  <rect width="1280" height="640" fill="url(#glowGreen)"/>
+  <rect width="1280" height="640" fill="url(#glowBlue)"/>
+  <rect width="1280" height="640" fill="url(#dots)" opacity="0.5"/>
+
+  <!-- ===== left zone: identity + hero + stats ===== -->
+  <!-- eyebrow -->
+  <rect x="64" y="58" width="10" height="24" rx="2" fill="#3fb950"/>
+  <text x="86" y="78" class="mono" font-size="26" font-weight="bold" fill="#f0f6fc">ocrx</text>
+  <text x="150" y="76" class="sans" font-size="15" fill="#8b949e">agent-native · local-first OCR</text>
+
+  <!-- hero -->
+  <text x="64" y="166" class="sans" font-size="44" font-weight="bold" fill="#f0f6fc">One sentence to your agent.</text>
+  <text x="64" y="214" class="sans" font-size="27" fill="#c9d1d9">Whole folders of PDFs in, Markdown out —</text>
+  <text x="64" y="248" class="sans" font-size="27" fill="#8b949e">formulas, tables &amp; figures intact.</text>
+
+  <!-- stats 2x2 -->
+  <!-- 90+ -->
+  <rect x="64" y="304" width="4" height="34" fill="#3fb950"/>
+  <text x="82" y="334" class="mono" font-size="42" font-weight="bold" fill="#3fb950">90+</text>
+  <text x="82" y="362" class="sans" font-size="14.5" fill="#8b949e">Overall · measured on OmniDocBench v1.6</text>
+  <!-- 9.6x -->
+  <rect x="400" y="304" width="4" height="34" fill="#58a6ff"/>
+  <text x="418" y="334" class="mono" font-size="42" font-weight="bold" fill="#58a6ff">9.6×</text>
+  <text x="418" y="362" class="sans" font-size="14.5" fill="#8b949e">faster with a GPU (Vulkan vs CPU)</text>
+  <!-- 100% -->
+  <rect x="64" y="396" width="4" height="34" fill="#d29922"/>
+  <text x="82" y="426" class="mono" font-size="42" font-weight="bold" fill="#d29922">100%</text>
+  <text x="82" y="454" class="sans" font-size="14.5" fill="#8b949e">local — nothing uploaded · saves tokens</text>
+  <!-- 1 binary -->
+  <rect x="400" y="396" width="4" height="34" fill="#a371f7"/>
+  <text x="418" y="426" class="mono" font-size="42" font-weight="bold" fill="#a371f7">1</text>
+  <text x="418" y="454" class="sans" font-size="14.5" fill="#8b949e"><tspan fill="#a371f7" font-weight="600">Rust</tspan> binary · zero environment</text>
+
+  <!-- ===== right zone: terminal ===== -->
+  <rect x="756" y="96" width="460" height="286" rx="10" fill="#161b22" stroke="#30363d" stroke-width="1"/>
+  <circle cx="782" cy="122" r="6" fill="#ff5f57"/>
+  <circle cx="802" cy="122" r="6" fill="#febc2e"/>
+  <circle cx="822" cy="122" r="6" fill="#28c840"/>
+  <text x="960" y="127" class="mono" font-size="13" fill="#8b949e">ocrx — scan</text>
+  <line x1="756" y1="140" x2="1216" y2="140" stroke="#21262d" stroke-width="1"/>
+
+  <text x="780" y="172" class="mono" font-size="15.5"><tspan fill="#3fb950">$</tspan><tspan fill="#e6edf3"> ocrx scan ./papers/ --device cuda</tspan></text>
+  <text x="796" y="200" class="mono" font-size="15.5" fill="#3fb950">analyzing ██████████ 1651/1651</text>
+  <text x="796" y="228" class="mono" font-size="15.5"><tspan fill="#3fb950">✓</tspan><tspan fill="#e6edf3"> 1651 pages → Markdown · 0 failures</tspan></text>
+  <text x="780" y="262" class="mono" font-size="15.5"><tspan fill="#3fb950">$</tspan><tspan fill="#e6edf3"> ocrx doctor --report json</tspan></text>
+  <text x="796" y="290" class="mono" font-size="15.5" fill="#8b949e">{ "backend": "cuda",</text>
+  <text x="796" y="318" class="mono" font-size="15.5" fill="#8b949e">  "recommended_device": "cuda" }</text>
+  <text x="796" y="346" class="mono" font-size="15.5"><tspan fill="#3fb950">✓</tspan><tspan fill="#8b949e"> ready — weights pinned, hashes verified</tspan></text>
+
+  <!-- output card: markdown result -->
+  <rect x="756" y="404" width="460" height="128" rx="10" fill="#f6f8fa"/>
+  <text x="782" y="436" class="mono" font-size="14" font-weight="bold" fill="#1f2328"># 3. Results</text>
+  <text x="782" y="462" class="sans" font-size="14" fill="#1f2328">E = mc²   ·   ∑ aᵢxᵢ + b</text>
+  <rect x="782" y="478" width="180" height="14" rx="3" fill="#d8dee4"/>
+  <rect x="782" y="498" width="180" height="14" rx="3" fill="#eaeef2"/>
+  <text x="792" y="489" class="sans" font-size="11" fill="#57606a">acc</text>
+  <text x="880" y="489" class="sans" font-size="11" fill="#57606a">96.8</text>
+  <text x="792" y="509" class="sans" font-size="11" fill="#57606a">f1</text>
+  <text x="880" y="509" class="sans" font-size="11" fill="#57606a">91.4</text>
+  <rect x="1088" y="418" width="106" height="24" rx="12" fill="#dafbe1"/>
+  <text x="1102" y="435" class="mono" font-size="12" fill="#1a7f37">→ paper.md</text>
+
+  <!-- ===== bottom: rule + trust line ===== -->
+  <line x1="64" y1="556" x2="1216" y2="556" stroke="#21262d" stroke-width="1"/>
+  <text x="64" y="596" class="sans" font-size="15" fill="#8b949e">Apache-2.0 · DSH plugin (@ocrx/dsh) · github.com/SpaceHuang/OCR-CLI</text>
+  <text x="1216" y="596" text-anchor="end" class="mono" font-size="13" fill="#6e7681">OCR-CLI (ocrx)</text>
+</svg>
