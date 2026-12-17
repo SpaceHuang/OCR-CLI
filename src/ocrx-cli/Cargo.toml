@@ -31,5 +31,7 @@ cuda = ["ocrx-inference/cuda"]
 serde_json = { workspace = true }
 
 [target.'cfg(unix)'.dev-dependencies]
-# SIGTERM delivery in the N7 signal-contract tests.
-libc = "0.2"
+# SIGTERM delivery in the N7 signal-contract tests. `nix` wraps libc so the
+# unsafe lives inside the dependency crate, not this workspace
+# (`unsafe_code = "forbid"`).
+nix = { version = "0.29", features = ["signal"] }

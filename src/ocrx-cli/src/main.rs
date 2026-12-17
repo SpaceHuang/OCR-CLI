@@ -3894,10 +3894,10 @@ mod tests {
         CliCommand, ConfigSource, DEFAULT_MODEL, ResolvedConfig, RoutingCounts, ScanOptions,
         ScanResultFields, ScanSummaryDocument, StructureRereadMode, aggregate_scan_exit,
         classify_install_error, current_platform, doctor_json_report, document_exit_code,
-        final_scan_exit, injected_failure, output_dir_for_doc, parse_command,
-        parse_injected_failure_page, parse_page_selection, parse_scan_args, planned_ocr_pages,
-        regions_cache_stale_reason, resolve_bare_install_selection, resolve_config,
-        resolve_scan_inputs, scan_summary_json,
+        final_scan_exit, injected_failure, install_sigint_handler, output_dir_for_doc,
+        parse_command, parse_injected_failure_page, parse_page_selection, parse_scan_args,
+        planned_ocr_pages, regions_cache_stale_reason, resolve_bare_install_selection,
+        resolve_config, resolve_scan_inputs, scan_summary_json,
     };
     use ocrx_core::{
         PageClassification, PageType, PdfReasonCode, ProcessingMethod, RouteConfidence,
@@ -7709,6 +7709,16 @@ model=ok-ft
         );
     }
 
+    /// Sends SIGTERM to a child pid. `nix` wraps the raw libc call, so the
+    /// unsafe stays inside the dependency crate and the workspace's
+    /// `unsafe_code = "forbid"` holds.
+    #[cfg(unix)]
+    fn send_sigterm(pid: u32) {
+        use nix::sys::signal::{Signal, kill};
+        kill(nix::unistd::Pid::from_raw(pid as i32), Signal::SIGTERM)
+            .expect("send SIGTERM to the signal-contract child");
+    }
+
     /// Child half of the signal-contract tests: the parent re-invokes this
     /// test binary with `OCRX_TEST_SIGTERM_CHILD` set; the child installs the
     /// production handler and reacts to SIGTERM exactly as a scan would.
@@ -7785,8 +7795,7 @@ model=ok-ft
         wait_for_sigterm_child_ready(&mut child);
         // Grace period for ctrlc's registration thread.
         std::thread::sleep(std::time::Duration::from_millis(300));
-        // SAFETY: `kill` with a valid pid and signal has no memory invariants.
-        unsafe { libc::kill(child.id(), libc::SIGTERM) };
+        send_sigterm(child.id());
         let status = child.wait().expect("wait for SIGTERM child");
         assert_eq!(
             status.code(),
@@ -7806,15 +7815,13 @@ model=ok-ft
             spawn_sigterm_child("forced", "tests::a_second_sigterm_escalates_to_exit_130");
         wait_for_sigterm_child_ready(&mut child);
         std::thread::sleep(std::time::Duration::from_millis(300));
-        // SAFETY: `kill` with a valid pid and signal has no memory invariants.
-        unsafe { libc::kill(child.id(), libc::SIGTERM) };
+        send_sigterm(child.id());
         std::thread::sleep(std::time::Duration::from_millis(500));
         assert!(
             child.try_wait().expect("poll SIGTERM child").is_none(),
             "the first SIGTERM must leave the process running"
         );
-        // SAFETY: as above.
-        unsafe { libc::kill(child.id(), libc::SIGTERM) };
+        send_sigterm(child.id());
         let status = child.wait().expect("wait for second SIGTERM");
         assert_eq!(
             status.code(),
