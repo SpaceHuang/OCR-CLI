@@ -653,6 +653,19 @@ fn resolve_implicit_default_selection_or_exit(options: &ScanOptions) -> (String,
     }
 }
 
+/// N4 (npm-primary-distribution v0.3 §5.6): bare `model install` installs
+/// the recommended tier — the same frozen implicit (model, profile) pair
+/// the scan and the recommend face resolve (memory ladder; < 6 GiB is the
+/// floor error, surfaced with the exit-6 face).
+fn resolve_bare_install_selection(
+    memory_gb: u64,
+) -> Result<(String, String), ocrx_inference_api::InferenceError> {
+    match resolve_implicit_default_pair(false, "auto", memory_gb) {
+        Some(result) => result,
+        None => unreachable!("the bare-install face always requests the implicit pair"),
+    }
+}
+
 fn default_max_image_tokens(adapter: &str) -> u32 {
     if adapter == "ovisocr3" { 2048 } else { 1024 }
 }
@@ -1411,8 +1424,14 @@ fn parse_model_command(action: &str, args: &[&str]) -> Result<CliCommand, String
         }
         index += 1;
     }
-    if matches!(action, "install" | "remove" | "verify") && profile.is_none() {
+    if matches!(action, "remove" | "verify") && profile.is_none() {
         return Err(format!("model {action} requires a profile"));
+    }
+    // N4 (npm-primary-distribution v0.3 §5.6): bare `model install` installs
+    // the recommended tier, so the pair may both be absent; an explicit
+    // selector still requires a profile (frozen contract).
+    if action == "install" && profile.is_none() && model.is_some() {
+        return Err("model install requires a profile".to_owned());
     }
     Ok(CliCommand::Model {
         action: action.to_owned(),
@@ -1916,6 +1935,25 @@ fn main() {
                 eprintln!("model {action} does not support --assets");
                 std::process::exit(2);
             }
+            // D-14: the cache root resolves through the single entry
+            // (default_cache_root reads OCRX_MODEL_CACHE).
+            let cache_root = ocrx_inference::default_cache_root();
+            let mut composed = compose::compose(Some(cache_root.clone()));
+            // N4: bare `model install` = the recommended tier — the same
+            // implicit pair the scan would resolve. Failure takes the
+            // frozen exit-6 recommendation face.
+            let (model, profile) = if action == "install" && model.is_none() && profile.is_none() {
+                let memory_gb = composed.inference.devices().snapshot().memory_gb;
+                match resolve_bare_install_selection(memory_gb) {
+                    Ok(pair) => (Some(pair.0), Some(pair.1)),
+                    Err(error) => {
+                        eprintln!("profile recommendation failed: {error:?}");
+                        std::process::exit(6);
+                    }
+                }
+            } else {
+                (model, profile)
+            };
             let Some(profile) = profile else {
                 eprintln!("model {action} requires a profile");
                 std::process::exit(2);
@@ -1923,10 +1961,6 @@ fn main() {
             // O3-T09: the selector defaults to the historical DEFAULT_MODEL
             // so the default success strings stay byte-identical.
             let selected = model.unwrap_or_else(|| DEFAULT_MODEL.to_owned());
-            // D-14: the cache root resolves through the single entry
-            // (default_cache_root reads OCRX_MODEL_CACHE).
-            let cache_root = ocrx_inference::default_cache_root();
-            let mut composed = compose::compose(Some(cache_root.clone()));
             match action.as_str() {
                 "verify" => {
                     // T072: verify = content + registry binding via the
@@ -1999,15 +2033,15 @@ fn main() {
                         let progress_closure = |event: &ocrx_models::install::InstallEvent<'_>| {
                             eprint_install_progress(event);
                         };
-                        let observer: Option<ocrx_models::install::InstallObserver<'_>> =
-                            if report_json {
-                                let observer: &(
-                                     dyn Fn(&ocrx_models::install::InstallEvent<'_>) + Send + Sync
-                                 ) = &progress_closure;
-                                Some(observer)
-                            } else {
-                                None
-                            };
+                        // N2 (npm-primary-distribution v0.3 §5.6): both faces
+                        // stream the stderr progress lines; stdout stays
+                        // reserved for the machine-readable report (json).
+                        let observer: Option<ocrx_models::install::InstallObserver<'_>> = {
+                            let observer: &(
+                                 dyn Fn(&ocrx_models::install::InstallEvent<'_>) + Send + Sync
+                             ) = &progress_closure;
+                            Some(observer)
+                        };
                         match composed
                             .inference
                             .manager_mut()
@@ -2065,14 +2099,13 @@ fn main() {
                     let progress_closure = |event: &ocrx_models::install::InstallEvent<'_>| {
                         eprint_install_progress(event);
                     };
-                    let observer: Option<ocrx_models::install::InstallObserver<'_>> = if report_json
-                    {
+                    // N2: both faces stream the stderr progress lines; stdout
+                    // stays reserved for the machine-readable report (json).
+                    let observer: Option<ocrx_models::install::InstallObserver<'_>> = {
                         let observer: &(
                              dyn Fn(&ocrx_models::install::InstallEvent<'_>) + Send + Sync
                          ) = &progress_closure;
                         Some(observer)
-                    } else {
-                        None
                     };
                     match composed.inference.manager_mut().install_reported(
                         &model,
@@ -2151,7 +2184,18 @@ fn main() {
             run_scan_via_application(options)
         }
         CliCommand::Skill { action } => {
-            let target = std::env::var("OCRX_SKILL_TARGET").unwrap_or_else(|_| "all".to_owned());
+            // §5.5: OCRX_SKILL_TARGET stays as an override; the default
+            // auto-detects the installed hosts (~/.claude → Claude Code,
+            // ~/.codex → Codex, neither → both).
+            let target = match std::env::var("OCRX_SKILL_TARGET") {
+                Ok(explicit) => explicit,
+                Err(_) => match home_dir() {
+                    Ok(home) => {
+                        ocrx_skill::targets_to_string(&ocrx_skill::auto_targets(&home)).to_owned()
+                    }
+                    Err(_) => "all".to_owned(),
+                },
+            };
             let scope = match ocrx_skill::SkillScope::parse(
                 &std::env::var("OCRX_SKILL_SCOPE").unwrap_or_else(|_| "user".to_owned()),
             ) {
@@ -2174,16 +2218,32 @@ fn main() {
                     ),
                 ),
             };
-            let content = include_str!("../../../assets/skills/ocrx/SKILL.md");
+            // §5.5: the skill carries the REAL binary path so the host never
+            // depends on PATH. An npx-cache run must not embed its ephemeral
+            // path — fall back to the plain command with an install hint.
+            let (binary_face, npx_hint) = skill_binary_face();
+            let content = include_str!("../../../assets/skills/ocrx/SKILL.md")
+                .replace("{{OCRX_BINARY}}", &binary_face);
             let result = match action.as_str() {
                 "install" => ocrx_skill::install(
                     &target,
                     scope,
                     home.as_deref(),
                     project.as_deref(),
-                    content,
+                    &content,
                 )
                 .map(|paths| {
+                    // §5.5: the human line comes first (which hosts, what to
+                    // say next), the machine-readable line follows.
+                    if action == "install" {
+                        println!(
+                            "Skill 已装到 {}。重启 Claude Code / Codex 后直接说：把 xxx.pdf 转成 Markdown。",
+                            skill_target_display(&target)
+                        );
+                    }
+                    if let Some(hint) = npx_hint {
+                        eprintln!("warn: {hint}");
+                    }
                     format!(
                         "skill=ocrx status=installed scope={} targets={} files={}",
                         scope.as_str(),
@@ -2213,6 +2273,35 @@ fn main() {
                 }
             }
         }
+    }
+}
+
+/// §5.5: the skill's binary reference face. `None` warning = the absolute
+/// `current_exe()` path was embedded; `Some(hint)` = run from an npx cache
+/// (or the exe is unknown), so the face degrades to the plain command and
+/// the user is told to install globally first.
+fn skill_binary_face() -> (String, Option<&'static str>) {
+    const NPX_HINT: &str = "当前 ocrx 运行自 npx 缓存，Skill 里不写入这个临时路径；请先 `npm install -g @ocrx/ocrx` 全局安装后再 `ocrx skill install`";
+    match std::env::current_exe() {
+        Ok(exe) if !runs_from_npx_cache(&exe) => (exe.to_string_lossy().into_owned(), None),
+        Ok(_) => ("ocrx".to_owned(), Some(NPX_HINT)),
+        Err(_) => ("ocrx (PATH)".to_owned(), Some(NPX_HINT)),
+    }
+}
+
+/// `true` when the executable lives inside an npx cache
+/// (`<cache>/_npx/<hash>/…`): those paths are ephemeral per npx run.
+fn runs_from_npx_cache(exe: &Path) -> bool {
+    exe.components()
+        .any(|component| component.as_os_str().to_string_lossy() == "_npx")
+}
+
+/// Human-facing host list for the install message.
+fn skill_target_display(target: &str) -> &'static str {
+    match target {
+        "claude" => "Claude Code",
+        "codex" => "Codex",
+        _ => "Claude Code 与 Codex",
     }
 }
 
@@ -2920,6 +3009,14 @@ fn run_scan_via_application(options: ScanOptions) -> ! {
     let renderer = pdf_access.renderer(commit_recorder.clone());
     let mut renderer_box: Box<dyn ocrx_scan::window::PageRenderer> = Box::new(renderer);
     let events = std::cell::RefCell::new(Vec::new());
+    // N2 (npm-primary-distribution v0.3 §5.6): a scan-triggered auto-install
+    // streams the same stderr progress lines as the `model install` face.
+    composed
+        .inference
+        .manager_mut()
+        .set_install_progress_printer(Some(Box::new(|event| {
+            eprint_install_progress(event);
+        })));
     let outcome = composed.scan.run(
         &resolved_inputs,
         &output_for,
@@ -3519,8 +3616,17 @@ fn resolve_progress_mode(progress: &str, log_level: &str) -> ProgressMode {
     }
 }
 
+/// N7 (npm-primary-distribution v0.3 §5.6): ONE global handler for the
+/// whole process. SIGINT always reached it; ctrlc's `termination` feature
+/// routes SIGTERM and SIGHUP here too. Signal order: a live download
+/// transaction wins (purge its `.part` files, exit 130 — plan D-7);
+/// otherwise the frozen Ctrl-C contract (first signal requests a
+/// cooperative cancel, second force-exits 130).
 fn install_sigint_handler(token: CancellationToken) {
     let _ = ctrlc::set_handler(move || {
+        if ocrx_models::install::signal_purge::purge_pending_transaction() {
+            std::process::exit(130);
+        }
         token.request_cancel();
         if token.force_exit() {
             std::process::exit(130);
@@ -3738,15 +3844,16 @@ fn doctor_json_report_with_paths(
     // `home_dir` covers the Windows USERPROFILE/HOMEDRIVE+HOMEPATH chain; a
     // bare $HOME read is always unset in cmd.exe, which used to force
     // skill_installed=false on Windows even after a successful install.
+    // §5.5: doctor reports the skill per host; `skill_installed` stays as
+    // the any-host summary for the schema-v2 consumers.
     let environment_home = home_dir().ok();
-    let skill_installed = home
-        .map(|home| home.join(".codex/skills/ocrx/SKILL.md").is_file())
-        .or_else(|| {
-            environment_home
-                .as_deref()
-                .map(|home| home.join(".codex/skills/ocrx/SKILL.md").is_file())
-        })
-        .unwrap_or(false);
+    let hosts = home
+        .or(environment_home.as_deref())
+        .map(ocrx_skill::installed_hosts)
+        .unwrap_or_default();
+    let skill_installed = !hosts.is_empty();
+    let skill_claude = hosts.contains(&ocrx_skill::SkillTarget::Claude);
+    let skill_codex = hosts.contains(&ocrx_skill::SkillTarget::Codex);
     let profiles_json = diagnostics
         .profiles
         .iter()
@@ -3760,7 +3867,7 @@ fn doctor_json_report_with_paths(
         format!(",\"origin\":\"custom\",\"adapter\":\"{adapter}\",\"revision\":\"{revision}\"")
     });
     format!(
-        "{{\"schema_version\":2,\"version\":\"{}\",\"platform\":\"{platform}\",\"model\":\"{model}\",\"backend\":\"{backend}\",\"image_token_limit\":{},\"memory_gb\":{},\"metal_available\":{},\"cpu_available\":{},\"cache_root\":\"{}\",\"installed_profiles\":[{}],\"recommended_profile\":\"{profile}\",\"recommended_device\":\"{device}\",\"skill_installed\":{},\"profiles\":[{profiles_json}]{custom_fields}}}",
+        "{{\"schema_version\":2,\"version\":\"{}\",\"platform\":\"{platform}\",\"model\":\"{model}\",\"backend\":\"{backend}\",\"image_token_limit\":{},\"memory_gb\":{},\"metal_available\":{},\"cpu_available\":{},\"cache_root\":\"{}\",\"installed_profiles\":[{}],\"recommended_profile\":\"{profile}\",\"recommended_device\":\"{device}\",\"skill_installed\":{},\"skill_installed_by_host\":{{\"claude\":{},\"codex\":{}}},\"profiles\":[{profiles_json}]{custom_fields}}}",
         env!("CARGO_PKG_VERSION"),
         diagnostics.image_token_limit,
         diagnostics.memory_gb,
@@ -3773,6 +3880,8 @@ fn doctor_json_report_with_paths(
             .collect::<Vec<_>>()
             .join(","),
         skill_installed,
+        skill_claude,
+        skill_codex,
     )
 }
 
@@ -3787,8 +3896,13 @@ mod tests {
         classify_install_error, current_platform, doctor_json_report, document_exit_code,
         final_scan_exit, injected_failure, output_dir_for_doc, parse_command,
         parse_injected_failure_page, parse_page_selection, parse_scan_args, planned_ocr_pages,
-        regions_cache_stale_reason, resolve_config, resolve_scan_inputs, scan_summary_json,
+        regions_cache_stale_reason, resolve_bare_install_selection, resolve_config,
+        resolve_scan_inputs, scan_summary_json,
     };
+    // Only the cfg(unix) signal-contract tests call the handler directly; on
+    // Windows the import would be unused (the tests do not compile).
+    #[cfg(unix)]
+    use super::install_sigint_handler;
     use ocrx_core::{
         PageClassification, PageType, PdfReasonCode, ProcessingMethod, RouteConfidence,
     };
@@ -5146,7 +5260,7 @@ mod tests {
 
     #[test]
     fn cli_model_profile_commands_require_a_profile() {
-        for action in ["install", "remove", "verify"] {
+        for action in ["remove", "verify"] {
             let output = run_cli(&["model", action]);
             assert_eq!(output.status.code(), Some(2), "model {action}");
             assert!(output.stdout.is_empty(), "model {action}");
@@ -5156,6 +5270,21 @@ mod tests {
                 "model {action}: {stderr}"
             );
         }
+        // N4 (npm-primary-distribution v0.3 §5.6): bare `model install` no
+        // longer asks for a profile — it installs the recommended tier. An
+        // explicit selector without one keeps the usage face (exit 2).
+        let output = run_cli(&["model", "install", "--model", "ovisocr3"]);
+        assert_eq!(
+            output.status.code(),
+            Some(2),
+            "explicit selector, no profile"
+        );
+        assert!(output.stdout.is_empty());
+        let stderr = String::from_utf8(output.stderr).unwrap();
+        assert!(
+            stderr.contains("requires a profile"),
+            "model install --model: {stderr}"
+        );
     }
 
     #[test]
@@ -6925,7 +7054,7 @@ model=ok-ft
         assert_eq!(
             report,
             format!(
-                "{{\"schema_version\":2,\"version\":\"{}\",\"platform\":\"{platform}\",\"model\":\"ovisocr3\",\"backend\":\"Metal\",\"image_token_limit\":2048,\"memory_gb\":16,\"metal_available\":true,\"cpu_available\":true,\"cache_root\":\"{escaped_cache_root}\",\"installed_profiles\":[],\"recommended_profile\":\"quality\",\"recommended_device\":\"metal\",\"skill_installed\":false,\"profiles\":[\"quality\"]}}",
+                "{{\"schema_version\":2,\"version\":\"{}\",\"platform\":\"{platform}\",\"model\":\"ovisocr3\",\"backend\":\"Metal\",\"image_token_limit\":2048,\"memory_gb\":16,\"metal_available\":true,\"cpu_available\":true,\"cache_root\":\"{escaped_cache_root}\",\"installed_profiles\":[],\"recommended_profile\":\"quality\",\"recommended_device\":\"metal\",\"skill_installed\":false,\"skill_installed_by_host\":{{\"claude\":false,\"codex\":false}},\"profiles\":[\"quality\"]}}",
                 env!("CARGO_PKG_VERSION")
             )
         );
@@ -7026,7 +7155,7 @@ model=ok-ft
         assert_eq!(
             ovisocr3,
             format!(
-                "{{\"schema_version\":2,\"version\":\"{}\",\"platform\":\"{platform}\",\"model\":\"ovisocr3\",\"backend\":\"Cpu\",\"image_token_limit\":2048,\"memory_gb\":16,\"metal_available\":false,\"cpu_available\":true,\"cache_root\":\"{escaped_cache_root}\",\"installed_profiles\":[],\"recommended_profile\":\"quality\",\"recommended_device\":\"cpu\",\"skill_installed\":false,\"profiles\":[\"quality\"]}}",
+                "{{\"schema_version\":2,\"version\":\"{}\",\"platform\":\"{platform}\",\"model\":\"ovisocr3\",\"backend\":\"Cpu\",\"image_token_limit\":2048,\"memory_gb\":16,\"metal_available\":false,\"cpu_available\":true,\"cache_root\":\"{escaped_cache_root}\",\"installed_profiles\":[],\"recommended_profile\":\"quality\",\"recommended_device\":\"cpu\",\"skill_installed\":false,\"skill_installed_by_host\":{{\"claude\":false,\"codex\":false}},\"profiles\":[\"quality\"]}}",
                 env!("CARGO_PKG_VERSION")
             )
         );
@@ -7332,7 +7461,9 @@ model=ok-ft
         assert!(parse_command(&["clean"]).is_err());
         assert!(parse_command(&["scan"]).is_err());
         assert!(parse_command(&["model", "unknown"]).is_err());
-        assert!(parse_command(&["model", "install"]).is_err());
+        // N4: bare install parses (recommended tier); remove/verify still
+        // demand a profile in every shape.
+        assert!(parse_command(&["model", "install"]).is_ok());
         assert!(parse_command(&["model", "remove"]).is_err());
         assert!(parse_command(&["model", "verify"]).is_err());
         assert!(parse_command(&["model", "remove", "compact", "--offline"]).is_err());
@@ -7563,5 +7694,204 @@ model=ok-ft
         assert!(stdout.contains("\"schema_version\":1"));
         assert!(stdout.contains("\"code\":2"));
         assert!(stdout.contains("page selection is out of range"));
+    }
+
+    // --- N7 (npm-primary-distribution v0.3 §5.6): SIGTERM/SIGHUP reach the
+    // existing cancel handler via ctrlc's `termination` feature. ----------
+
+    #[test]
+    fn ctrlc_enables_termination_so_sigterm_and_sighup_reach_the_cancel_handler() {
+        let manifest = include_str!("../Cargo.toml");
+        let ctrlc_line = manifest
+            .lines()
+            .find(|line| line.trim_start().starts_with("ctrlc"))
+            .expect("ctrlc dependency present in ocrx-cli Cargo.toml");
+        assert!(
+            ctrlc_line.contains("termination"),
+            "ctrlc must enable the `termination` feature so SIGTERM and SIGHUP \
+             enter the cancel handler (N7): {ctrlc_line}"
+        );
+    }
+
+    /// Sends SIGTERM to a child pid. `nix` wraps the raw libc call, so the
+    /// unsafe stays inside the dependency crate and the workspace's
+    /// `unsafe_code = "forbid"` holds.
+    #[cfg(unix)]
+    fn send_sigterm(pid: u32) {
+        use nix::sys::signal::{Signal, kill};
+        kill(nix::unistd::Pid::from_raw(pid as i32), Signal::SIGTERM)
+            .expect("send SIGTERM to the signal-contract child");
+    }
+
+    /// Child half of the signal-contract tests: the parent re-invokes this
+    /// test binary with `OCRX_TEST_SIGTERM_CHILD` set; the child installs the
+    /// production handler and reacts to SIGTERM exactly as a scan would.
+    #[cfg(unix)]
+    fn run_sigterm_child(mode: &str) -> ! {
+        use std::io::Write;
+        use std::time::{Duration, Instant};
+        let cancellation = ocrx_core::CancellationToken::new();
+        install_sigint_handler(cancellation.clone());
+        println!("child-ready {mode}");
+        let _ = std::io::stdout().flush();
+        match mode {
+            // One SIGTERM: the handler requests a cooperative cancel and the
+            // scan loop observes it and finishes cleanly. Child models that
+            // by exiting 0 once the token is cancelled.
+            "graceful" => {
+                let deadline = Instant::now() + Duration::from_secs(15);
+                while Instant::now() < deadline {
+                    if cancellation.is_cancelled() {
+                        std::process::exit(0);
+                    }
+                    std::thread::sleep(Duration::from_millis(20));
+                }
+                std::process::exit(3);
+            }
+            // The first SIGTERM must NOT terminate the process; the second
+            // escalates to exit 130 inside the handler.
+            "forced" => loop {
+                std::thread::sleep(Duration::from_millis(200));
+            },
+            other => unreachable!("unknown child mode {other:?}"),
+        }
+    }
+
+    #[cfg(unix)]
+    fn spawn_sigterm_child(mode: &str, test_name: &str) -> std::process::Child {
+        use std::process::{Command, Stdio};
+        let exe = std::env::current_exe().expect("current test executable");
+        Command::new(exe)
+            .args([test_name, "--exact", "--nocapture"])
+            .env("OCRX_TEST_SIGTERM_CHILD", mode)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("spawn SIGTERM child")
+    }
+
+    #[cfg(unix)]
+    fn wait_for_sigterm_child_ready(child: &mut std::process::Child) {
+        use std::io::BufRead;
+        let stdout = child.stdout.take().expect("piped child stdout");
+        let mut reader = std::io::BufReader::new(stdout);
+        let mut line = String::new();
+        loop {
+            line.clear();
+            let read = reader.read_line(&mut line).expect("read child stdout");
+            assert!(read > 0, "child exited before signalling ready");
+            if line.starts_with("child-ready") {
+                return;
+            }
+        }
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn sigterm_requests_a_graceful_cancel_instead_of_killing_the_process() {
+        if let Ok(mode) = std::env::var("OCRX_TEST_SIGTERM_CHILD") {
+            run_sigterm_child(&mode);
+        }
+        let mut child = spawn_sigterm_child(
+            "graceful",
+            "tests::sigterm_requests_a_graceful_cancel_instead_of_killing_the_process",
+        );
+        wait_for_sigterm_child_ready(&mut child);
+        // Grace period for ctrlc's registration thread.
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        send_sigterm(child.id());
+        let status = child.wait().expect("wait for SIGTERM child");
+        assert_eq!(
+            status.code(),
+            Some(0),
+            "the first SIGTERM must request a graceful cancel, not kill the \
+             process (ctrlc `termination` missing?) — status {status:?}"
+        );
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn a_second_sigterm_escalates_to_exit_130() {
+        if let Ok(mode) = std::env::var("OCRX_TEST_SIGTERM_CHILD") {
+            run_sigterm_child(&mode);
+        }
+        let mut child =
+            spawn_sigterm_child("forced", "tests::a_second_sigterm_escalates_to_exit_130");
+        wait_for_sigterm_child_ready(&mut child);
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        send_sigterm(child.id());
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        assert!(
+            child.try_wait().expect("poll SIGTERM child").is_none(),
+            "the first SIGTERM must leave the process running"
+        );
+        send_sigterm(child.id());
+        let status = child.wait().expect("wait for second SIGTERM");
+        assert_eq!(
+            status.code(),
+            Some(130),
+            "the second SIGTERM must force-exit 130 — status {status:?}"
+        );
+    }
+
+    // --- N4 (npm-primary-distribution v0.3 §5.6): bare `model install`
+    // installs the recommended tier. --------------------------------------
+
+    #[test]
+    fn bare_model_install_parses_without_model_or_profile() {
+        match parse_command(&["model", "install"]).unwrap() {
+            CliCommand::Model {
+                action,
+                model,
+                profile,
+                ..
+            } => {
+                assert_eq!(action, "install");
+                assert_eq!((model.as_deref(), profile.as_deref()), (None, None));
+            }
+            other => panic!("{other:?}"),
+        }
+        // The transaction flags still compose with the bare form.
+        match parse_command(&[
+            "model",
+            "install",
+            "--offline",
+            "--non-interactive",
+            "--license-accepted",
+        ])
+        .unwrap()
+        {
+            CliCommand::Model {
+                offline,
+                non_interactive,
+                license_accepted,
+                ..
+            } => assert!(offline && non_interactive && license_accepted),
+            other => panic!("{other:?}"),
+        }
+        // An explicit selector still requires a profile (frozen contract).
+        let error = parse_command(&["model", "install", "--model", "ovisocr3"]).unwrap_err();
+        assert_eq!(error, "model install requires a profile");
+        // remove/verify keep requiring a profile in every shape.
+        for action in ["remove", "verify"] {
+            let error = parse_command(&["model", action]).unwrap_err();
+            assert_eq!(error, format!("model {action} requires a profile"));
+        }
+    }
+
+    #[test]
+    fn bare_model_install_resolves_the_frozen_recommended_pair() {
+        // The same ladder the scan and the recommend face use: >= 8 GiB
+        // ovisocr3/quality, 6-7 GiB ovisocr2/balanced, < 6 GiB the floor
+        // error (exit-6 face).
+        assert_eq!(
+            resolve_bare_install_selection(16).unwrap(),
+            ("ovisocr3".to_owned(), "quality".to_owned())
+        );
+        assert_eq!(
+            resolve_bare_install_selection(7).unwrap(),
+            ("ovisocr2".to_owned(), "balanced".to_owned())
+        );
+        assert!(resolve_bare_install_selection(5).is_err());
     }
 }

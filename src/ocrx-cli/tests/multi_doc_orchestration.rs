@@ -662,7 +662,11 @@ fn fallback_auto_resume_reuses_native_fallback_page() {
     let doc = fixture("native-plus-tiny-fallback.pdf");
     let output = scratch_dir("fallback-auto-resume");
     std::fs::create_dir_all(&output).unwrap();
-    let scan_args = ["--pdf-mode", "auto", "--device", "vulkan"];
+    // N9 (npm-primary-distribution v0.3 §5.6): the GPU→CPU fallback rides
+    // the AUTO path only — an explicit device keeps its loud failure. On a
+    // GPU host `auto` selects the discrete GPU, so the scenario is the same
+    // as the explicit vulkan request this test used before N9.
+    let scan_args = ["--pdf-mode", "auto", "--device", "auto"];
     let seam_env = [("OCRX_E2E_FORCE_RUNTIME_FALLBACK", "1")];
 
     // PASS 1: fresh scan; page 2 fails native validation and is OCR'd.
@@ -765,7 +769,9 @@ fn shared_fallback_resume_counts_truncated_once() {
     fs::copy(&dense, &doc_b).unwrap();
     let output = scratch.join("shared-output");
     let seam_env = [("OCRX_E2E_FORCE_RUNTIME_FALLBACK", "1")];
-    let scan_args = ["--device", "vulkan", "--max-output-tokens", "128"];
+    // N9: auto rides the fallback path; see fallback_auto_resume above for
+    // the explicit-vs-auto contract.
+    let scan_args = ["--device", "auto", "--max-output-tokens", "128"];
 
     // PASS 1: fresh orchestrated scan; the forced GPU failure falls back to
     // CPU and commits truncated checkpoints under each doc directory.
@@ -915,4 +921,39 @@ fn shared_fallback_resume_counts_truncated_once() {
     }
 
     let _ = fs::remove_dir_all(&scratch);
+}
+
+#[test]
+#[ignore = "set OCRX_E2E_MODEL=1 with installed compact assets and PDFium"]
+fn explicit_device_fails_loud_when_gpu_init_fails() {
+    // N9 (npm-primary-distribution v0.3 §5.6): the GPU->CPU fallback rides
+    // the AUTO path only. An explicit `--device vulkan` whose load fails
+    // (the seam forces the attempt to fail) must surface as a diagnosable
+    // failure — never a silent run on a backend the user did not ask for.
+    let doc = fixture("native-plus-tiny-fallback.pdf");
+    let output = scratch_dir("explicit-vulkan-loud-failure");
+    std::fs::create_dir_all(&output).unwrap();
+    let scan_args = ["--device", "vulkan"];
+    let seam_env = [("OCRX_E2E_FORCE_RUNTIME_FALLBACK", "1")];
+    let (code, stdout, stderr) = run_scan_full(&[&doc], &output, &scan_args, &seam_env);
+    // Capability gate: a binary that cannot attempt vulkan rejects the
+    // request at select time with exit 6 (W1.4) — loud as well.
+    if code == 6 && stdout.contains("requested device is unavailable")
+        || stderr.contains("requested device is unavailable")
+    {
+        eprintln!("skip: this binary cannot attempt vulkan (feature or driver missing)");
+        let _ = fs::remove_dir_all(&output);
+        return;
+    }
+    assert_ne!(
+        code, 0,
+        "an explicit device must not fall back silently (N9)"
+    );
+    let combined = format!("{stdout}\n{stderr}");
+    assert!(
+        combined.contains("model preparation failed")
+            || combined.contains("test seam: forced GPU load failure"),
+        "the load failure must be diagnosable: {combined}"
+    );
+    let _ = fs::remove_dir_all(&output);
 }

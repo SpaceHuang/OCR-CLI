@@ -1,14 +1,19 @@
 #!/usr/bin/env bash
-# publish-npm (review BLOCK-1 + BLOCK-9): publishes the three packages from
+# publish-npm (review BLOCK-1 + BLOCK-9): publishes the FOUR packages from
 # EXPLICIT tarball paths (never guessed scoped filenames) and, on re-runs,
 # verifies the registry copy is byte-identical to this build before skipping.
 # Any identity mismatch or registry error FAILS the run — a silent mix of
 # differently-built versions can never ship.
 #
+# §5.9 (npm-primary-distribution v0.3): publishes ride TRUSTED PUBLISHING —
+# each `npm publish --provenance` authenticates via the workflow's OIDC
+# identity (id-token: write); there is no NODE_AUTH_TOKEN in the pipeline.
+# Publish order is frozen: platform packages, then the launcher, then the
+# plugin (its optionalDependencies pin exact platform versions).
+#
 # Usage:
-#   bash publish-npm.sh <tag-version> <plugin.tgz> <win32.tgz> <darwin.tgz>
+#   bash publish-npm.sh <tag-version> <plugin.tgz> <win32.tgz> <darwin.tgz> <launcher.tgz>
 # Env:
-#   NODE_AUTH_TOKEN   npm auth (mapped by the workflow's environment)
 #   PATH              may carry a fake npm in tests (behavioral coverage)
 set -euo pipefail
 
@@ -16,10 +21,11 @@ VERSION="${1:?tag version required}"
 PLUGIN_TGZ="${2:?plugin tarball required}"
 WIN_TGZ="${3:?win32 tarball required}"
 MAC_TGZ="${4:?darwin tarball required}"
+LAUNCHER_TGZ="${5:?launcher tarball required}"
 
 fail() { echo "publish-npm: $*" >&2; exit 1; }
 
-for tarball in "$PLUGIN_TGZ" "$WIN_TGZ" "$MAC_TGZ"; do
+for tarball in "$PLUGIN_TGZ" "$WIN_TGZ" "$MAC_TGZ" "$LAUNCHER_TGZ"; do
   [[ -f "$tarball" ]] || fail "tarball missing: $tarball"
 done
 
@@ -74,10 +80,11 @@ classify() {
 PLUGIN_STATE=$(classify "@ocrx/dsh" "$PLUGIN_TGZ")
 WIN_STATE=$(classify "@ocrx/ocrx-win32-x64" "$WIN_TGZ")
 MAC_STATE=$(classify "@ocrx/ocrx-darwin-arm64" "$MAC_TGZ")
-echo "classify: plugin=$PLUGIN_STATE win=$WIN_STATE mac=$MAC_STATE"
+LAUNCHER_STATE=$(classify "@ocrx/ocrx" "$LAUNCHER_TGZ")
+echo "classify: plugin=$PLUGIN_STATE win=$WIN_STATE mac=$MAC_STATE launcher=$LAUNCHER_STATE"
 
-if [[ "$PLUGIN_STATE" == "skip" && "$WIN_STATE" == "skip" && "$MAC_STATE" == "skip" ]]; then
-  echo "all three versions already published and identical — idempotent re-run, nothing to do"
+if [[ "$PLUGIN_STATE" == "skip" && "$WIN_STATE" == "skip" && "$MAC_STATE" == "skip" && "$LAUNCHER_STATE" == "skip" ]]; then
+  echo "all four versions already published and identical — idempotent re-run, nothing to do"
   exit 0
 fi
 
@@ -88,7 +95,9 @@ publish() {
   # would reject publishes with a confusing auth error.
   local err_file
   err_file=$(mktemp)
-  if npm publish --access public --registry=https://registry.npmjs.org "$tarball" 2>"$err_file"; then
+  # --provenance: trusted publishing (§5.9) — the workflow's OIDC identity
+  # (id-token: write) authenticates and signs provenance; no token env.
+  if npm publish --access public --provenance --registry=https://registry.npmjs.org "$tarball" 2>"$err_file"; then
     rm -f "$err_file"
     echo "published $pkg@$VERSION from $tarball"
     return 0
@@ -103,10 +112,13 @@ publish() {
 ' ' ')"
 }
 
-# Order is frozen (plan stage 8): platform packages FIRST — the plugin's
-# optionalDependencies pin their exact versions, which must already exist.
+# Order is frozen (plan stage 8 + §5.9): platform packages FIRST, then the
+# launcher, then the plugin — every dependent's exact pins must already
+# exist. The launcher's FIRST version (0.2.1) is published manually per the
+# bootstrap procedure; this script then sees it as "skip" on identical bytes.
 if [[ "$WIN_STATE" == "publish" ]]; then publish "$WIN_TGZ" "@ocrx/ocrx-win32-x64"; fi
 if [[ "$MAC_STATE" == "publish" ]]; then publish "$MAC_TGZ" "@ocrx/ocrx-darwin-arm64"; fi
+if [[ "$LAUNCHER_STATE" == "publish" ]]; then publish "$LAUNCHER_TGZ" "@ocrx/ocrx"; fi
 if [[ "$PLUGIN_STATE" == "publish" ]]; then publish "$PLUGIN_TGZ" "@ocrx/dsh"; fi
 
 echo "publish complete for $VERSION"

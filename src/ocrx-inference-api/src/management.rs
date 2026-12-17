@@ -213,6 +213,14 @@ pub trait DeviceManager {
     /// Current memory/hardware/compiled-capability snapshot.
     fn snapshot(&self) -> ResourceSnapshot;
 
+    /// N8 (npm-primary-distribution v0.3 §5.6, 2026-12-17 revision): the
+    /// count answers "does a DISCRETE Vulkan GPU exist" — `auto` requires
+    /// one. The indices stay in loader enumeration order (the order any
+    /// future device selection would use).
+    fn vulkan_discrete_indices(&self) -> Vec<u32> {
+        Vec::new()
+    }
+
     /// Selects a device: an explicitly requested unavailable device is an
     /// error (no silent reselection); `auto` follows the frozen priority
     /// `metal > cuda > vulkan > cpu`.

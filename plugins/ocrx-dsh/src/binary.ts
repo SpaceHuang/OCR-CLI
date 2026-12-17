@@ -142,8 +142,21 @@ export function detectLauncherFailure(outcome: {
   );
 }
 
-/** binary_not_found guidance (§6.5.4): repair paths, in order. */
+/** binary_not_found guidance (§6.5.4): repair paths, in order. The
+ * platform check comes FIRST (npm-primary-distribution v0.3 §5.4): an
+ * unsupported platform is a dead end — reinstalling cannot fix it — so the
+ * message says so directly and names the supported matrix plus the config
+ * escape hatch. */
 export function binaryNotFoundGuidance(platform = process.platform): string {
+  const supported = platform === 'win32' || platform === 'darwin';
+  if (!supported) {
+    return (
+      `ocrx is not available for ${platform}: the plugin ships binaries for ` +
+      'Windows x64 and Apple silicon Mac only. ' +
+      'If an ocrx build exists for this machine, point the plugin config at it: ' +
+      'ocrx: { command: "/path/to/ocrx" }.'
+    );
+  }
   const reinstall =
     platform === 'win32'
       ? 'Reinstall the plugin ("dsh plugin update <profile> @ocrx/dsh") so the bundled Windows binary is restored, or download the GitHub Release archive and run install.ps1.'

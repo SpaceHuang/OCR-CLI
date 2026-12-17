@@ -61,8 +61,8 @@ export function createScanTool(env: ToolEnv): ToolDefinition {
       device: {
         type: 'string',
         description:
-          'Execution device. cuda/vulkan are unavailable in the bundled Windows CPU build ' +
-          '(rejected before any process starts; use the ocrx command config for a GPU build).',
+          'Execution device. The bundled Windows build ships Vulkan (driver-only machines) with automatic CPU ' +
+          'fallback; cuda needs your own CUDA build via the ocrx command config.',
         enum: ['auto', 'cpu', 'metal', 'cuda', 'vulkan'],
       },
       resume: {

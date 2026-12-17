@@ -25,7 +25,19 @@ param(
   # builds `--features vulkan` (requires VULKAN_SDK with glslc) and packages
   # bin/ocrx-vulkan.exe next to the CPU binary; install.ps1 picks it when the
   # machine reports a Vulkan driver and `--device auto` prefers it.
-  [string[]]$GpuPackages = @()
+  [string[]]$GpuPackages = @(),
+  # A10 / decision 8 (npm-primary-distribution v0.3 §5.9): `vulkan` produces
+  # ONLY the Vulkan build, copied DIRECTLY to bin/ocrx.exe — the npm platform
+  # package ships exactly one executable. Skips the CPU baseline and the
+  # GpuPackages side-by-side layout entirely. Requires VULKAN_SDK and a
+  # Vulkan loader DLL (see -LoaderDll).
+  [ValidateSet('cpu', 'vulkan')]
+  [string]$BinaryProfile = 'cpu',
+  # A10/decision 9: source of the bundled Vulkan loader (bin/vulkan-1.dll).
+  # Resolution order: -LoaderDll, OCRX_VULKAN_LOADER_DLL, <VULKAN_SDK>\Bin.
+  # CI pins the official source and records version + SHA-256 (requirement
+  # §5.9); the file is never committed to the repository.
+  [string]$LoaderDll
 )
 
 $ErrorActionPreference = 'Stop'
@@ -119,14 +131,45 @@ New-Item -ItemType Directory -Force -Path (Join-Path $Stage 'bin') | Out-Null
 
 Push-Location $RootDir
 try {
-  & cargo build --release --locked -p ocrx
-  if ($LASTEXITCODE -ne 0) { Fail 'cargo build failed' 4 }
-  # Copy the CPU baseline before any GPU build: `cargo build --features
-  # vulkan` overwrites target\release\ocrx.exe in place.
-  $BuiltBinary = Join-Path $RootDir 'target\release\ocrx.exe'
-  if (-not (Test-Path $BuiltBinary)) { Fail 'release binary missing' 4 }
-  Copy-Item $BuiltBinary (Join-Path $Stage 'bin\ocrx.exe') -Force
-  foreach ($GpuProfile in $GpuPackages) {
+  if ($BinaryProfile -eq 'vulkan') {
+    # A10 / decision 8: ONE executable — the Vulkan build IS bin/ocrx.exe.
+    if (-not $env:VULKAN_SDK) { Fail 'BinaryProfile vulkan requires VULKAN_SDK (with Bin/glslc.exe on PATH)' 4 }
+    & cargo build --release --locked -p ocrx --features vulkan
+    if ($LASTEXITCODE -ne 0) { Fail 'vulkan cargo build failed' 4 }
+    Copy-Item $BuiltBinary (Join-Path $Stage 'bin\ocrx.exe') -Force
+
+    # Bundled loader (decision 9): without vulkan-1.dll next to the exe the
+    # binary cannot start on a loader-less machine (0xC0000135 before main).
+    $LoaderSource = $LoaderDll
+    if (-not $LoaderSource) { $LoaderSource = $env:OCRX_VULKAN_LOADER_DLL }
+    if (-not $LoaderSource) {
+      $SdkLoader = Join-Path $env:VULKAN_SDK 'Bin\vulkan-1.dll'
+      if (Test-Path $SdkLoader) { $LoaderSource = $SdkLoader }
+    }
+    if (-not $LoaderSource -or -not (Test-Path $LoaderSource)) {
+      Fail 'vulkan-1.dll loader source not found: pass -LoaderDll, set OCRX_VULKAN_LOADER_DLL, or install the SDK runtime next to VULKAN_SDK\Bin (CI pins the official source and records its version + SHA-256, requirement §5.9)' 4
+    }
+    Assert-PeMachineType -Path $LoaderSource -Label 'vulkan-1.dll' -Expected ([uint16]0x8664)
+    Copy-Item $LoaderSource (Join-Path $Stage 'bin\vulkan-1.dll') -Force
+    Write-Host ("vulkan-1.dll sha256: " + (Get-FileHash -Algorithm SHA256 $LoaderSource).Hash.ToLower())
+    # Loader license + provenance notice (decision 9): Apache-2.0 full text
+    # plus SOURCE.txt, staged from assets\licenses\vulkan-loader.
+    $VkLicenseDst = Join-Path $Stage 'licenses\vulkan-loader'
+    New-Item -ItemType Directory -Force -Path $VkLicenseDst | Out-Null
+    foreach ($VkLicenseFile in @('LICENSE', 'SOURCE.txt')) {
+      $VkLicenseSource = Join-Path $RootDir "assets\licenses\vulkan-loader\$VkLicenseFile"
+      if (-not (Test-Path $VkLicenseSource)) { Fail "vulkan-loader license file missing in repo: $VkLicenseSource" 4 }
+      Copy-Item $VkLicenseSource (Join-Path $VkLicenseDst $VkLicenseFile) -Force
+    }
+  } else {
+    & cargo build --release --locked -p ocrx
+    if ($LASTEXITCODE -ne 0) { Fail 'cargo build failed' 4 }
+    # Copy the CPU baseline before any GPU build: `cargo build --features
+    # vulkan` overwrites target\release\ocrx.exe in place.
+    $BuiltBinary = Join-Path $RootDir 'target\release\ocrx.exe'
+    if (-not (Test-Path $BuiltBinary)) { Fail 'release binary missing' 4 }
+    Copy-Item $BuiltBinary (Join-Path $Stage 'bin\ocrx.exe') -Force
+    foreach ($GpuProfile in $GpuPackages) {
     switch ($GpuProfile) {
       'vulkan' {
         if (-not $env:VULKAN_SDK) { Fail 'GpuPackages vulkan requires VULKAN_SDK (with Bin/glslc.exe on PATH)' 4 }
@@ -192,6 +235,7 @@ try {
       }
       default { Fail "unsupported GpuPackages entry: $GpuProfile" 4 }
     }
+  }
   }
 } finally {
   Pop-Location
@@ -274,6 +318,7 @@ Layout:
     bin/msvcp140.dll
     bin/vcruntime140.dll
     bin/vcruntime140_1.dll
+    bin/vulkan-1.dll   (Vulkan-profile archives; bundled loader, see licenses/vulkan-loader)
     licenses/
     LICENSE
     THIRD_PARTY_NOTICES.md

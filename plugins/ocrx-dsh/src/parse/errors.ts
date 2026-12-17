@@ -56,7 +56,7 @@ function scanTableEntry(failure: CliFailureObject): NormalizedError {
       ...base,
       reason: 'device_unavailable',
       guidance:
-        'The requested device does not exist in this build: the bundled Windows/macOS CPU package has no cuda/vulkan support. Remove the device argument, or point the plugin config command at your own GPU (CUDA) build of ocrx.',
+        'The requested device is not available in this build: the bundled Windows package ships Vulkan (driver-only machines) with automatic CPU fallback, and macOS ships Metal. Remove the device argument, or point the plugin config command at your own GPU (CUDA) build of ocrx.',
     };
   }
   if (code === 9 && kind === 'output') {
