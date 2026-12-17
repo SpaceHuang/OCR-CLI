@@ -270,7 +270,18 @@ rm -rf "$ROOT_DIR/plugins/npm/pack-probe" 2>/dev/null || true
 
 # Plugin manifest: engines window, bundle patch structure (nested dsh key),
 # platforms, exact optionalDependencies pins, public access, no build scripts.
-node "$ROOT_DIR/plugins/npm/check-plugin-manifest.mjs" "$ROOT_DIR/plugins/ocrx-dsh/package.json"
+# Release BLOCK-1 gate: workspace, launcher, plugin, and both platform pins
+# must ALL carry the same version — the tag's publish preflight asserts the
+# same thing, and this local check keeps the mismatch from surfacing only
+# after the GitHub Release already exists.
+RELEASE_VERSION=$(grep -A1 '^\[workspace.package\]' "$ROOT_DIR/Cargo.toml" | grep -oE 'version = "[0-9]+\.[0-9]+\.[0-9]+"' | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
+[[ -n "$RELEASE_VERSION" ]] || { echo "cannot read the workspace version from Cargo.toml" >&2; exit 1; }
+LAUNCHER_PKG_JSON=$(cygpath -w "$ROOT_DIR/packages/ocrx/package.json" 2>/dev/null || echo "$ROOT_DIR/packages/ocrx/package.json")
+LAUNCHER_VERSION=$(node -e "const p=JSON.parse(require('node:fs').readFileSync(process.argv[1],'utf8'));console.log(p.version)" "$LAUNCHER_PKG_JSON")
+LAUNCHER_PIN=$(node -e "const p=JSON.parse(require('node:fs').readFileSync(process.argv[1],'utf8'));console.log(p.optionalDependencies['@ocrx/ocrx-win32-x64'])" "$LAUNCHER_PKG_JSON")
+LAUNCHER_PIN_DARWIN=$(node -e "const p=JSON.parse(require('node:fs').readFileSync(process.argv[1],'utf8'));console.log(p.optionalDependencies['@ocrx/ocrx-darwin-arm64'])" "$LAUNCHER_PKG_JSON")
+[[ "$LAUNCHER_VERSION" == "$RELEASE_VERSION" && "$LAUNCHER_PIN" == "$RELEASE_VERSION" && "$LAUNCHER_PIN_DARWIN" == "$RELEASE_VERSION" ]]   || { echo "launcher version/pins ($LAUNCHER_VERSION/$LAUNCHER_PIN/$LAUNCHER_PIN_DARWIN) disagree with the workspace $RELEASE_VERSION" >&2; exit 1; }
+node "$ROOT_DIR/plugins/npm/check-plugin-manifest.mjs" "$ROOT_DIR/plugins/ocrx-dsh/package.json" "$RELEASE_VERSION"
 
 # Runbook exists and documents the first-run/re-run promotion split.
 RUNBOOK="$ROOT_DIR/docs/develop/dsh-plugin-release-runbook.md"
