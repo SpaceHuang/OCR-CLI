@@ -3894,11 +3894,15 @@ mod tests {
         CliCommand, ConfigSource, DEFAULT_MODEL, ResolvedConfig, RoutingCounts, ScanOptions,
         ScanResultFields, ScanSummaryDocument, StructureRereadMode, aggregate_scan_exit,
         classify_install_error, current_platform, doctor_json_report, document_exit_code,
-        final_scan_exit, injected_failure, install_sigint_handler, output_dir_for_doc,
-        parse_command, parse_injected_failure_page, parse_page_selection, parse_scan_args,
-        planned_ocr_pages, regions_cache_stale_reason, resolve_bare_install_selection,
-        resolve_config, resolve_scan_inputs, scan_summary_json,
+        final_scan_exit, injected_failure, output_dir_for_doc, parse_command,
+        parse_injected_failure_page, parse_page_selection, parse_scan_args, planned_ocr_pages,
+        regions_cache_stale_reason, resolve_bare_install_selection, resolve_config,
+        resolve_scan_inputs, scan_summary_json,
     };
+    // Only the cfg(unix) signal-contract tests call the handler directly; on
+    // Windows the import would be unused (the tests do not compile).
+    #[cfg(unix)]
+    use super::install_sigint_handler;
     use ocrx_core::{
         PageClassification, PageType, PdfReasonCode, ProcessingMethod, RouteConfidence,
     };
