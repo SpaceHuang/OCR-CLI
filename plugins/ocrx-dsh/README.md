@@ -99,9 +99,11 @@ faces report unknown.
 
 ## Platform support
 
-`win32` x64 and `darwin` arm64 ship bundled binaries (CPU builds; CUDA stays a local
-build + `command` config route). Other platforms are rejected at install time by dsh
-(`UnsupportedBundlePlatformError`) — this is the chosen platform policy.
+`win32` x64 and `darwin` arm64 ship bundled binaries. From 0.2.1 the Windows package is
+the Vulkan build (driver-only machines; automatic CPU fallback without a discrete GPU;
+CUDA stays a local build + `command` config route); macOS ships Metal. Other platforms
+are rejected at install time by dsh (`UnsupportedBundlePlatformError`) — this is the
+chosen platform policy.
 
 ## Licenses
 
