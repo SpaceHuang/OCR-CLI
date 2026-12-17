@@ -34,9 +34,9 @@ unregister <id> [--force]` removes the registration (and with `--force`
 every revision directory). Batch registration is idempotent:
 `for m in models/*.json; do ocrx model register "$m"; done`.
 
-Constraints: profiles come from the frozen vocabulary
-{compact, balanced, quality, reference}; asset URLs must be plain HTTPS
-(no userinfo, query, or fragment); `.gguf` suffix required (a suffix is
-not a format proof — unsupported quantizations still fail at load).
-Custom models never resolve as the implicit default or `auto` — select
-them explicitly with `--model`.
+## Constraints (four hard rules your manifest must pass)
+
+1. **The profile must be exactly one of four fixed words**: `compact`, `balanced`, `quality`, or `reference` — the only profile names the CLI knows; anything else is rejected at the pre-check.
+2. **The download URL must be a plain HTTPS direct link**, like `https://host/path/model.gguf`. No embedded credentials (`https://user:pass@host/…`), no query strings (such as `?download=true`), no `#fragments`. Why: the manifest pins the URL verbatim and it participates in verification — credentials could leak into the manifest file, and variable URLs would break "the same URL always yields the same file" reproducibility.
+3. **The filename must end in `.gguf`.** That is only the first gate: it proves the extension, not the content. A malformed file, or a quantization the runtime does not know, passes registration and still fails later when the model actually loads.
+4. **Custom models are never auto-selected.** Memory-based auto-selection and `auto` only ever choose the two built-in models; to use a custom model you must pass `--model <name>` explicitly every time. Why: registering or removing a custom model must never silently change what a plain scan does — default behavior has to stay predictable.
