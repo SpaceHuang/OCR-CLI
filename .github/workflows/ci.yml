@@ -35,7 +35,7 @@ jobs:
     # when find_package succeeds; the macOS runner's CMake package exposes
     # only legacy variables. HTTPS is unused by this local inference build.
     env:
-      CMAKE_DISABLE_FIND_PACKAGE_OpenSSL: ${{ runner.os == 'macOS' && 'TRUE' || 'FALSE' }}
+      CMAKE_DISABLE_FIND_PACKAGE_OpenSSL: ${{ matrix.os == 'macos-latest' && 'TRUE' || 'FALSE' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -94,7 +94,7 @@ jobs:
     # See the check job: avoid the broken optional HTTPS target in the bundled
     # llama.cpp build on macOS. The CLI does not use llama.cpp's HTTP server.
     env:
-      CMAKE_DISABLE_FIND_PACKAGE_OpenSSL: ${{ runner.os == 'macOS' && 'TRUE' || 'FALSE' }}
+      CMAKE_DISABLE_FIND_PACKAGE_OpenSSL: ${{ matrix.os == 'macos-latest' && 'TRUE' || 'FALSE' }}
     steps:
       - uses: actions/checkout@v4
 
