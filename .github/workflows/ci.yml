@@ -31,6 +31,11 @@ jobs:
       matrix:
         os: [windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    # llama-cpp-sys-2's bundled cpp-httplib expects imported OpenSSL targets
+    # when find_package succeeds; the macOS runner's CMake package exposes
+    # only legacy variables. HTTPS is unused by this local inference build.
+    env:
+      CMAKE_DISABLE_FIND_PACKAGE_OpenSSL: ${{ runner.os == 'macOS' && 'TRUE' || 'FALSE' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -86,6 +91,10 @@ jobs:
       matrix:
         os: [windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    # See the check job: avoid the broken optional HTTPS target in the bundled
+    # llama.cpp build on macOS. The CLI does not use llama.cpp's HTTP server.
+    env:
+      CMAKE_DISABLE_FIND_PACKAGE_OpenSSL: ${{ runner.os == 'macOS' && 'TRUE' || 'FALSE' }}
     steps:
       - uses: actions/checkout@v4
 
