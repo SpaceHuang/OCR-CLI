@@ -76,9 +76,12 @@ pub struct ModelManagerImpl {
     /// no observer parameter — the host attaches a printer here instead and
     /// every transaction (this face and `install_reported` without an
     /// explicit observer) streams its events to it.
-    install_progress_printer:
-        Option<Box<dyn for<'event> Fn(&install::InstallEvent<'event>) + Send + Sync>>,
+    install_progress_printer: Option<Box<InstallProgressPrinter>>,
 }
+
+/// Boxed install-progress callback shared by the N2 printer field and its
+/// setter (clippy::type_complexity factoring).
+pub type InstallProgressPrinter = dyn for<'event> Fn(&install::InstallEvent<'event>) + Send + Sync;
 
 impl ModelManagerImpl {
     #[must_use]
@@ -100,10 +103,7 @@ impl ModelManagerImpl {
 
     /// N2: attaches the install progress printer (see the field docs).
     /// Pass `None` to detach.
-    pub fn set_install_progress_printer(
-        &mut self,
-        printer: Option<Box<dyn for<'event> Fn(&install::InstallEvent<'event>) + Send + Sync>>,
-    ) {
+    pub fn set_install_progress_printer(&mut self, printer: Option<Box<InstallProgressPrinter>>) {
         self.install_progress_printer = printer;
     }
 
@@ -894,8 +894,7 @@ mod tests {
             }
         }
 
-        let root =
-            std::env::temp_dir().join(format!("ocrx-manager-n2-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("ocrx-manager-n2-{}", std::process::id()));
         std::fs::create_dir_all(&root).expect("temp cache root");
         let mut manager = ModelManagerImpl::new(
             root.clone(),

@@ -945,7 +945,10 @@ fn explicit_device_fails_loud_when_gpu_init_fails() {
         let _ = fs::remove_dir_all(&output);
         return;
     }
-    assert_ne!(code, 0, "an explicit device must not fall back silently (N9)");
+    assert_ne!(
+        code, 0,
+        "an explicit device must not fall back silently (N9)"
+    );
     let combined = format!("{stdout}\n{stderr}");
     assert!(
         combined.contains("model preparation failed")

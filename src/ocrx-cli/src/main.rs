@@ -1942,10 +1942,7 @@ fn main() {
             // N4: bare `model install` = the recommended tier — the same
             // implicit pair the scan would resolve. Failure takes the
             // frozen exit-6 recommendation face.
-            let (model, profile) = if action == "install"
-                && model.is_none()
-                && profile.is_none()
-            {
+            let (model, profile) = if action == "install" && model.is_none() && profile.is_none() {
                 let memory_gb = composed.inference.devices().snapshot().memory_gb;
                 match resolve_bare_install_selection(memory_gb) {
                     Ok(pair) => (Some(pair.0), Some(pair.1)),
@@ -2284,8 +2281,7 @@ fn main() {
 /// (or the exe is unknown), so the face degrades to the plain command and
 /// the user is told to install globally first.
 fn skill_binary_face() -> (String, Option<&'static str>) {
-    const NPX_HINT: &str =
-        "当前 ocrx 运行自 npx 缓存，Skill 里不写入这个临时路径；请先 `npm install -g @ocrx/ocrx` 全局安装后再 `ocrx skill install`";
+    const NPX_HINT: &str = "当前 ocrx 运行自 npx 缓存，Skill 里不写入这个临时路径；请先 `npm install -g @ocrx/ocrx` 全局安装后再 `ocrx skill install`";
     match std::env::current_exe() {
         Ok(exe) if !runs_from_npx_cache(&exe) => (exe.to_string_lossy().into_owned(), None),
         Ok(_) => ("ocrx".to_owned(), Some(NPX_HINT)),
@@ -5274,7 +5270,11 @@ mod tests {
         // longer asks for a profile — it installs the recommended tier. An
         // explicit selector without one keeps the usage face (exit 2).
         let output = run_cli(&["model", "install", "--model", "ovisocr3"]);
-        assert_eq!(output.status.code(), Some(2), "explicit selector, no profile");
+        assert_eq!(
+            output.status.code(),
+            Some(2),
+            "explicit selector, no profile"
+        );
         assert!(output.stdout.is_empty());
         let stderr = String::from_utf8(output.stderr).unwrap();
         assert!(

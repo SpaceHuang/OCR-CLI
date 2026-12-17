@@ -381,15 +381,27 @@ OLD ovisocr2 instructions
 ",
         )
         .unwrap();
-        install("codex", SkillScope::User, Some(&home), None, "# new instructions
-").unwrap();
+        install(
+            "codex",
+            SkillScope::User,
+            Some(&home),
+            None,
+            "# new instructions
+",
+        )
+        .unwrap();
         let upgraded = fs::read_to_string(&path).unwrap();
-        assert!(upgraded.starts_with(START), "new markers on top: {upgraded}");
+        assert!(
+            upgraded.starts_with(START),
+            "new markers on top: {upgraded}"
+        );
         assert!(upgraded.contains("# new instructions"));
         assert!(!upgraded.contains("OLD ovisocr2"));
         // And the upgraded file uninstalls cleanly.
         assert_eq!(
-            uninstall("codex", SkillScope::User, Some(&home), None).unwrap().len(),
+            uninstall("codex", SkillScope::User, Some(&home), None)
+                .unwrap()
+                .len(),
             1
         );
         cleanup(&home);
@@ -409,7 +421,9 @@ ancient
         )
         .unwrap();
         assert_eq!(
-            uninstall("claude", SkillScope::User, Some(&home), None).unwrap().len(),
+            uninstall("claude", SkillScope::User, Some(&home), None)
+                .unwrap()
+                .len(),
             1
         );
         assert!(!path.exists());
@@ -421,11 +435,17 @@ ancient
         // §5.5: ~/.claude present → Claude Code; ~/.codex present → Codex;
         // neither present → both (a fresh machine still gets a skill).
         let home = fresh_dir("auto-hosts");
-        assert_eq!(auto_targets(&home), vec![SkillTarget::Claude, SkillTarget::Codex]);
+        assert_eq!(
+            auto_targets(&home),
+            vec![SkillTarget::Claude, SkillTarget::Codex]
+        );
         fs::create_dir_all(home.join(".claude")).unwrap();
         assert_eq!(auto_targets(&home), vec![SkillTarget::Claude]);
         fs::create_dir_all(home.join(".codex")).unwrap();
-        assert_eq!(auto_targets(&home), vec![SkillTarget::Claude, SkillTarget::Codex]);
+        assert_eq!(
+            auto_targets(&home),
+            vec![SkillTarget::Claude, SkillTarget::Codex]
+        );
         cleanup(&home);
     }
 

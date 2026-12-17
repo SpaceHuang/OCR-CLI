@@ -215,6 +215,13 @@ pub mod signal_purge {
     /// files and returns `true`; the host must then `exit(130)` (D-7). With
     /// no live transaction it returns `false` and the host applies its own
     /// contract (first signal graceful cancel, second exit 130).
+    ///
+    /// # Panics
+    ///
+    /// Only if the purge-slot mutex is poisoned. The locked sections contain
+    /// no panicking code, so a poisoned lock would require a bug elsewhere in
+    /// this module; surfacing it as a panic is deliberate — silently skipping
+    /// a live transaction's purge would leak `.part` files past the exit.
     #[must_use = "a true result means the caller must exit(130) immediately"]
     pub fn purge_pending_transaction() -> bool {
         let pending = slot().lock().expect("purge slot lock").take();
