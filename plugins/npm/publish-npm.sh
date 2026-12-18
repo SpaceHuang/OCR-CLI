@@ -37,6 +37,26 @@ sha256_of() {
   fi
 }
 
+# §5.9 bootstrap face (launcher only): the maintainer publishes the FIRST
+# launcher version MANUALLY — on Windows that pack carries CRLF while CI
+# packs LF from the identical commit (verified 2026-12-18: user tarball
+# fcb72944… vs CI 7315d416…, same source). Line-ending normalization is the
+# documented acceptable shape; anything else stays a hard mismatch.
+# Content fingerprint of a launcher tarball: every packaged file's path plus
+# its CR-stripped sha256, sorted. The manual Windows bootstrap pack (CRLF)
+# and the CI LF pack of the same commit collapse to the same fingerprint;
+# any content difference does not.
+tarball_content_fingerprint() {
+  local tgz="$1" dir
+  dir=$(mktemp -d)
+  tar -xzf "$tgz" -C "$dir"
+  ( cd "$dir" && find . -type f | LC_ALL=C sort | while IFS= read -r f; do
+      printf '%s ' "${f#./}"
+      tr -d '\r' < "$f" | sha256sum | cut -c1-64
+    done )
+  rm -rf "$dir"
+}
+
 # classify <pkg> <local-tgz>: echoes "publish" when the registry has no such
 # version (E404 only); echoes "skip" when the registry version is
 # byte-identical to this build; FAILS on any mismatch or registry error.
@@ -59,6 +79,17 @@ classify() {
     local_sum=$(sha256_of "$local_tgz")
     remote_sum=$(sha256_of "$downloaded")
     if [[ "$local_sum" != "$remote_sum" ]]; then
+      # §5.9 bootstrap face (launcher only): the manual first publish from a
+      # Windows checkout differs from the CI tarball by line endings alone —
+      # same source, CRLF vs LF. That shape is an accepted skip (warned);
+      # any other divergence stays a hard mismatch.
+      if [[ "$pkg" == "@ocrx/ocrx" ]] \
+         && [[ "$(tarball_content_fingerprint "$local_tgz")" == "$(tarball_content_fingerprint "$downloaded")" ]]; then
+        echo "publish-npm: WARNING: launcher tarball differs from the registry copy by line endings only (manual Windows bootstrap vs CI LF pack); treating as identical (§5.9)" >&2
+        rm -rf "$probe_dir"
+        echo "skip"
+        return 0
+      fi
       rm -rf "$probe_dir"
       fail "IDENTITY MISMATCH for $pkg@$VERSION (registry sha256 $remote_sum != local $local_sum) — refusing to mix differently-built versions; unpublish within the 72h window or bump the version"
     fi
