@@ -136,6 +136,8 @@ try {
     if (-not $env:VULKAN_SDK) { Fail 'BinaryProfile vulkan requires VULKAN_SDK (with Bin/glslc.exe on PATH)' 4 }
     & cargo build --release --locked -p ocrx --features vulkan
     if ($LASTEXITCODE -ne 0) { Fail 'vulkan cargo build failed' 4 }
+    $BuiltBinary = Join-Path $RootDir 'target\release\ocrx.exe'
+    if (-not (Test-Path $BuiltBinary)) { Fail 'release binary missing' 4 }
     Copy-Item $BuiltBinary (Join-Path $Stage 'bin\ocrx.exe') -Force
 
     # Bundled loader (decision 9): without vulkan-1.dll next to the exe the
