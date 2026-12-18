@@ -159,11 +159,22 @@ jobs:
         with:
           # Latest SDK for now; pin an exact version after the first green
           # run verifies the toolchain + loader source (§5.9 CI 阶段验证项).
-          install-runtime: true
+          install_runtime: true
+
+      # llama-cpp-sys-2's nested vulkan-shaders-gen configure cannot find a
+      # compiler under the default Visual Studio generator on hosted runners
+      # (cl.exe is not on PATH without vcvars). The probe-build recipe that
+      # succeeded locally: vcvars + Ninja generator + ninja on PATH (runner
+      # images ship Ninja; vcvars puts cl.exe there).
+      - name: initialize MSVC environment (windows)
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
 
       - name: package (windows, vulkan single binary)
         if: runner.os == 'Windows'
         shell: pwsh
+        env:
+          CMAKE_GENERATOR: Ninja
         run: ./scripts/package-windows-x64.ps1 -BinaryProfile vulkan
 
       # A10 gate: the packaged exe must IMPORT vulkan-1.dll (a CPU binary
