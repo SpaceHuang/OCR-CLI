@@ -356,6 +356,17 @@ make_tarballs() {
     printf 'tarball %s v1' "$pkg" > "$dir/$pkg-1.2.3.tgz"
   done
 }
+
+# CRLF twin of the launcher tarball: same bytes modulo line endings — the
+# Windows manual bootstrap packs CRLF while CI packs LF (verified 2026-12-18:
+# user tarball fcb72944… vs CI 7315d416…, both from the same commit).
+make_crlf_launcher() {
+  local dir="$1"
+  # CRLF twin: same content, CRLF endings (the manual Windows bootstrap
+  # shape the registry face is compared against).
+  cp "$dir/ocrx-ocrx-1.2.3.tgz" "$dir/ocrx-ocrx-crlf-1.2.3.tgz"
+  unix2dos -q "$dir/ocrx-ocrx-crlf-1.2.3.tgz"
+}
 run_publish() {
   local state="$1" local_dir="$2" published_dir="$3" local_tarballs="$4"
   mkdir -p "$published_dir"
@@ -381,6 +392,29 @@ PLUGIN_POS=$(grep -n 'publish' "$PUB_PROBE/calls.log" | grep -v view | grep 'ocr
 # §5.9: publishes ride trusted publishing — the provenance flag must ride
 # every publish call the fake npm recorded.
 grep -q 'publish --access public --provenance' "$PUB_PROBE/calls.log" || { echo "publish calls must carry --provenance (OIDC)" >&2; exit 1; }
+
+# a2) Bootstrap face (§5.9): the launcher was published MANUALLY from a
+# Windows CRLF checkout — raw sha differs from CI's LF tarball but the
+# content matches after CR-stripping. The launcher face must SKIP with a
+# warning (not publish a duplicate, not fail); other faces keep raw compare.
+LOCAL_A2="$PUB_PROBE/local-a2"; make_tarballs "$LOCAL_A2"
+# Registry face keeps the LF bytes CI would have produced (download face for
+# every package).
+mkdir -p "$PUB_PROBE/registry-a2"
+for pkg in ocrx-dsh ocrx-ocrx-win32-x64 ocrx-ocrx-darwin-arm64 ocrx-ocrx; do
+  cp "$LOCAL_A2/$pkg-1.2.3.tgz" "$PUB_PROBE/registry-a2/$pkg-1.2.3.tgz"
+done
+# The maintainer's manual bootstrap pack came from a Windows CRLF checkout:
+# the LOCAL launcher carries CRLF while the registry serves LF (verified
+# 2026-12-18: user tarball fcb72944… vs CI 7315d416…, same commit).
+# GNU sed \r escape appends the CR (two-char escape survives git/tools).
+sed 's/$/\r/' "$LOCAL_A2/ocrx-ocrx-1.2.3.tgz" > "$LOCAL_A2/ocrx-ocrx-1.2.3.tgz.crlf"   && mv "$LOCAL_A2/ocrx-ocrx-1.2.3.tgz.crlf" "$LOCAL_A2/ocrx-ocrx-1.2.3.tgz"
+PUBLISHED_A2="$PUB_PROBE/published-a2"
+: > "$PUB_PROBE/state-a2"
+printf '"@ocrx/ocrx@1.2.3"\n' > "$PUB_PROBE/state-a2"
+A2_OUTPUT=$(FAKE_STATE="$PUB_PROBE/state-a2" FAKE_LOG="$PUB_PROBE/calls-a2.log"     FAKE_LOCAL_DIR="$PUB_PROBE/registry-a2" FAKE_PUBLISHED_DIR="$PUBLISHED_A2"     PATH="$PUB_BIN:$PATH" bash "$PUB" "1.2.3"     "$LOCAL_A2/ocrx-dsh-1.2.3.tgz"     "$LOCAL_A2/ocrx-ocrx-win32-x64-1.2.3.tgz"     "$LOCAL_A2/ocrx-ocrx-darwin-arm64-1.2.3.tgz"     "$LOCAL_A2/ocrx-ocrx-1.2.3.tgz" 2>&1)
+echo "$A2_OUTPUT" | grep -q 'by line endings only' || { echo "launcher normalized-skip warning missing" >&2; echo "$A2_OUTPUT" >&2; exit 1; }
+echo "$A2_OUTPUT" | grep -qE 'publish .*ocrx-ocrx-1' && { echo "launcher must not be re-published on normalized match" >&2; echo "$A2_OUTPUT" >&2; exit 1; }
 
 # b) Identical re-run → skip everything, no publish calls.
 : > "$PUB_PROBE/calls.log"
