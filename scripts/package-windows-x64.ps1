@@ -148,8 +148,14 @@ try {
       $SdkLoader = Join-Path $env:VULKAN_SDK 'Bin\vulkan-1.dll'
       if (Test-Path $SdkLoader) { $LoaderSource = $SdkLoader }
     }
+    if (-not $LoaderSource) {
+      # The jakoch SDK action with install_runtime installs the Vulkan
+      # Runtime system-wide (System32), not into VULKAN_SDK\Bin.
+      $SysLoader = Join-Path $env:WINDIR 'System32\vulkan-1.dll'
+      if (Test-Path $SysLoader) { $LoaderSource = $SysLoader }
+    }
     if (-not $LoaderSource -or -not (Test-Path $LoaderSource)) {
-      Fail 'vulkan-1.dll loader source not found: pass -LoaderDll, set OCRX_VULKAN_LOADER_DLL, or install the SDK runtime next to VULKAN_SDK\Bin (CI pins the official source and records its version + SHA-256, requirement §5.9)' 4
+      Fail 'vulkan-1.dll loader source not found: pass -LoaderDll, set OCRX_VULKAN_LOADER_DLL, use VULKAN_SDK\Bin, or System32 (official runtime installed by the SDK action; CI records version + SHA-256, requirement §5.9)' 4
     }
     Assert-PeMachineType -Path $LoaderSource -Label 'vulkan-1.dll' -Expected ([uint16]0x8664)
     Copy-Item $LoaderSource (Join-Path $Stage 'bin\vulkan-1.dll') -Force
