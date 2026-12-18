@@ -148,7 +148,7 @@ fn system_dll_present(name: &str) -> bool {
 #[cfg(all(target_os = "windows", feature = "vulkan"))]
 fn detect_vulkan_discrete_indices() -> Vec<u32> {
     use vulkano::VulkanLibrary;
-    use vulkano::device::physical::{PhysicalDevice, PhysicalDeviceType};
+    use vulkano::device::physical::PhysicalDeviceType;
     use vulkano::instance::{Instance, InstanceCreateInfo};
 
     let Ok(library) = VulkanLibrary::new() else {
