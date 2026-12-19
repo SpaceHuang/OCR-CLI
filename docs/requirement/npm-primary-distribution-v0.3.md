@@ -193,6 +193,7 @@ N8 与 N9 都要有不依赖硬件的测试：用假的探测结果覆盖设备�
 
 - Windows x64 与 Apple 芯片 Mac：冷缓存安装成功，各完成一次真实首次扫描（含模型下载）。macOS 已完成本地 tarball 冷安装和扫描；**官方 registry 冷装已完成主要路径**（显式 `--include=optional` 安装、version/doctor/Metal 扫描/模型下载校验全过，2026-12-18），两项待复核见下。
 - **待复核（官方 registry）：**裸 `npm install -g @ocrx/ocrx@0.2.1` 未安装 optional 平台包（临时 prefix 中缺失 darwin-arm64；显式 `--include=optional` 后成功，退出码 78 的缺包提示解法实测有效）。可能原因：发布传播未完成或 npm 11.17 的 optionalDependencies 默认行为。传播完成后复跑一次即可定论。
+- **Windows 复现与恢复路径（2026-12-19 补录）：**Windows npm 10.9.2 上裸安装与 `--include=optional` **均未安装** win32 平台包（npm 10.x 全局 + optionalDependencies + os/cpu 组合的行为缺陷域；Mac npm 11.17 显式包含则成功）。**有效恢复路径已验证**：直接 `npm install -g @ocrx/ocrx-win32-x64@0.2.1` 安装平台包后，启动器同树找到平台二进制，`version` = 0.2.1、`doctor` 报 `backend: Vulkan`——CI 发布的 Vulkan 二进制真机完整可用。**0.2.2 候选跟进**：启动器退出码 78 提示文案当前指向 `--include=optional`，在 npm 10.x Windows 不可靠，应改为直接安装平台包的命令。
 - **待复核（官方 registry）：**`npx @ocrx/ocrx@0.2.1 version` 持续无输出后中止（疑似 npx 对未缓存包的安装确认提示在非 tty 下挂起）。复核时可用 `npx --yes` 对照。
 - 移除平台包后 `ocrx doctor` 退出码 78，提示含解法；不支持的平台退出码 78，提示含支持列表。
 - `ocrx version` 退出码 0，输出等于 `ocrx <发布版本>`；`ocrx doctor --report json` 的 stdout 只有一个 JSON 对象，其 `version` 字段等于发布版本。`version` 命令只有文本输出，`--report` 不是全局参数：实测 `ocrx --report json version` 报 `unsupported or incomplete command: --report`，退出码 2。
