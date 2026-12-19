@@ -13,6 +13,7 @@ use ocrx_models::recommend as model_recommend;
 
 mod compose;
 mod custom_commands;
+mod rescue;
 
 use ocrx_inference_api::{DeviceManager as _, ModelManager as _};
 
@@ -256,7 +257,7 @@ const DEFAULT_MODEL: &str = "ovisocr3";
 
 /// Registered model ids the `--model` selector accepts (D-6: the default
 /// stays `ovisocr2`; unknown ids share the scan error spelling).
-const SUPPORTED_MODELS: [&str; 2] = ["ovisocr2", "ovisocr3"];
+const SUPPORTED_MODELS: [&str; 3] = ["ovisocr2", "ovisocr3", "paddleocr-vl"];
 
 #[derive(Debug, PartialEq, Eq)]
 enum CliCommand {
@@ -291,6 +292,17 @@ enum CliCommand {
     Skill {
         action: String,
     },
+}
+
+/// `--table-routing off|on|auto` (default auto): adapter-keyed arming —
+/// `auto` arms the route-B layout rescue arm for the paddleocr-vl AND
+/// ovisocr3 adapters (the V4 detector is adapter-agnostic; the per-adapter
+/// prompt/table decoding mode rides RereadArms.region_prompts).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum TableRoutingSelector {
+    Off,
+    On,
+    Auto,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -331,6 +343,14 @@ struct ScanOptions {
     /// R2.5: the table-reread pipeline switch (`--table-reread on`, off
     /// default). Requires `--layout-model pp-doclayout-v2` + `--layout-regions`.
     table_reread: bool,
+    /// Table-routing selector (`--table-routing off|on|auto`, default
+    /// auto): adapter-keyed — `auto` arms the route-B layout arm ONLY for
+    /// the paddleocr-vl adapter (ovis models route tables through their own
+    /// bbox/reread machinery, and never pay the layout cost).
+    table_routing: TableRoutingSelector,
+    rescue_model: Option<String>,
+    /// Cross-model rescue (design 2026-12-15): failed pages re-scanned by
+    /// this model after the primary scan, merged page-level.
     /// M4.2/D-64 + M4.3/D-71: the table-structure reread mode.
     /// `--table-structure-reread on` = strict (engine failures are hard
     /// errors, D-63 (2)); `off` = off; ABSENT = best-effort ON (P2b default
@@ -427,6 +447,8 @@ fn parse_scan_args(args: &[&str]) -> Result<ScanOptions, String> {
         column_split_retry: true,
         model_explicit: false,
         table_reread: false,
+        table_routing: TableRoutingSelector::Auto,
+        rescue_model: None,
         structure_reread: StructureRereadMode::DefaultBestEffort,
         layout_model: None,
         layout_regions: None,
@@ -443,6 +465,11 @@ fn parse_scan_args(args: &[&str]) -> Result<ScanOptions, String> {
                 options.pages = Some(parse_page_selection(required_value(
                     args, index, "--pages",
                 )?)?);
+            }
+            "--rescue-model" => {
+                index += 1;
+                let model = required_value(args, index, "--rescue-model")?;
+                options.rescue_model = Some(model.to_owned());
             }
             "--model" => {
                 index += 1;
@@ -550,6 +577,18 @@ fn parse_scan_args(args: &[&str]) -> Result<ScanOptions, String> {
                 index += 1;
                 let value = enum_value(args, index, "--table-reread", &["on", "off"])?.to_owned();
                 options.table_reread = value == "on";
+            }
+            // Table-routing selector (route-B layout arm; default auto
+            // = adapter-keyed, on for paddleocr-vl only).
+            "--table-routing" => {
+                index += 1;
+                let value =
+                    enum_value(args, index, "--table-routing", &["off", "on", "auto"])?.to_owned();
+                options.table_routing = match value.as_str() {
+                    "off" => TableRoutingSelector::Off,
+                    "on" => TableRoutingSelector::On,
+                    _ => TableRoutingSelector::Auto,
+                };
             }
             // M4.2/D-64 + M4.3/D-71: the F6 SLANet arm mode (absent =
             // best-effort ON — the P2b default flip).
@@ -1017,6 +1056,105 @@ fn layout_reread_options(
         layout_model_id: manifest.model.as_str().to_owned(),
         layout_assets_sha256: ocrx_output::sha256(canonical.as_bytes()),
         regions_path: PathBuf::from(options.layout_regions.as_deref().unwrap_or_default()),
+    }))
+}
+
+/// Table-routing resolution (`--table-routing off|on|auto`, default auto):
+/// `auto` is adapter-keyed — the route-B layout arm arms ONLY for the
+/// paddleocr-vl adapter. Resolves the first-party PP-DocLayoutV4_onnx
+/// manifest, verifies (or downloads) the pinned asset in the cache, and
+/// returns the identity + model path + threshold for the scan gate.
+fn table_routing_setup(
+    options: &ScanOptions,
+    adapter: &str,
+    cache_root: &Path,
+) -> Result<Option<ocrx_scan::app::TableRoutingSetup>, String> {
+    let armed = match options.table_routing {
+        TableRoutingSelector::Off => false,
+        TableRoutingSelector::On => true,
+        TableRoutingSelector::Auto => matches!(adapter, "paddleocr-vl" | "ovisocr3"),
+    };
+    if !armed {
+        return Ok(None);
+    }
+    let manifest = match ocrx_models::layout::onnx_layout_manifest(
+        ocrx_models::layout::ONNX_LAYOUT_MODEL_ID,
+        None,
+    ) {
+        Ok(manifest) => manifest,
+        Err(error) => {
+            // paddleocr-vl: the layout arm is a hard dependency of its
+            // region-native pipeline. ovisocr3: it only feeds the
+            // rescue enhancement — degrade to off with a warning so
+            // the primary model's own error semantics stay intact
+            // (exit 3 for missing model assets still dominates).
+            if adapter == "ovisocr3" {
+                eprintln!(
+                    "warn: table-routing degraded to off for ovisocr3 (layout model not resolvable: {error})"
+                );
+                return Ok(None);
+            }
+            return Err(format!(
+                "layout model {} is not resolvable: {error}",
+                ocrx_models::layout::ONNX_LAYOUT_MODEL_ID
+            ));
+        }
+    };
+    let path = match manifest.asset_cache_path(
+        cache_root,
+        &ocrx_inference_api::AssetRole::new("layout-onnx").expect("frozen role"),
+    ) {
+        Ok(path) => path,
+        Err(error) => {
+            if adapter == "ovisocr3" {
+                eprintln!(
+                    "warn: table-routing degraded to off for ovisocr3 (layout cache path: {error})"
+                );
+                return Ok(None);
+            }
+            return Err(format!("layout cache path: {error}"));
+        }
+    };
+    if options.offline && !path.exists() {
+        if adapter == "ovisocr3" {
+            eprintln!(
+                "warn: table-routing degraded to off for ovisocr3 (offline mode, layout asset missing: {})",
+                path.display()
+            );
+            return Ok(None);
+        }
+        return Err(format!(
+            "--table-routing is armed but the layout asset is missing and offline mode forbids download: {}",
+            path.display()
+        ));
+    }
+    let transport = ocrx_models::transport::CurlTransport;
+    let acquired = ocrx_models::layout::ensure_layout_assets(cache_root, &manifest, &transport);
+    if let Err(error) = acquired {
+        if adapter == "ovisocr3" {
+            eprintln!(
+                "warn: table-routing degraded to off for ovisocr3 (layout asset acquisition failed: {error})"
+            );
+            return Ok(None);
+        }
+        return Err(format!("layout asset acquisition failed: {error}"));
+    }
+    let mut canonical = String::new();
+    for asset in &manifest.assets {
+        canonical.push_str(&format!(
+            "{}:{}
+",
+            asset.role, asset.sha256
+        ));
+    }
+    Ok(Some(ocrx_scan::app::TableRoutingSetup {
+        identity: ocrx_scan::compatibility::RereadOptions {
+            layout_model_id: manifest.model.as_str().to_owned(),
+            layout_assets_sha256: ocrx_output::sha256(canonical.as_bytes()),
+            regions_path: PathBuf::new(),
+        },
+        model_path: path,
+        conf: manifest.runtime.conf,
     }))
 }
 
@@ -2960,6 +3098,13 @@ fn run_scan_via_application(options: ScanOptions) -> ! {
             }
         }
     }
+    let table_routing_setup = match table_routing_setup(&options, &resolved_adapter, &cache_root) {
+        Ok(setup) => setup,
+        Err(error) => {
+            eprintln!("error: {error}");
+            std::process::exit(2);
+        }
+    };
     let app_options = ocrx_scan::DocumentOptions {
         pdf_mode: options.pdf_mode.clone(),
         quality_tier: options.quality_tier.clone(),
@@ -2988,6 +3133,7 @@ fn run_scan_via_application(options: ScanOptions) -> ! {
         reread: reread.clone(),
         structure_reread: structure_reread.clone(),
         structure_strict: options.structure_reread == StructureRereadMode::On,
+        table_routing: table_routing_setup,
     };
     // One owner for the whole invocation (X1): the first input spawns it,
     // later documents SwitchDocument inside the port.
@@ -3096,6 +3242,12 @@ fn run_scan_via_application(options: ScanOptions) -> ! {
     };
     let cancelled = outcome.cancelled;
     let mut doc_results: Vec<(PathBuf, i32)> = Vec::new();
+    // R5-1: byte offset of the single-input JSON result entry in
+    // reporter.stdout. The cross-model rescue phase can rewrite a
+    // document's counters after this entry was pushed, so the entry is
+    // truncated away and re-pushed post-rescue (error entries pushed
+    // earlier stay untouched).
+    let mut result_entry_offset: Option<usize> = None;
     for document in &outcome.documents {
         if let Some(failure) = &document.failure {
             // Document-level failure: an Err VALUE (the orchestrator skips
@@ -3171,8 +3323,8 @@ fn run_scan_via_application(options: ScanOptions) -> ! {
         }
         if report_format == ReportFormat::Json {
             if !multi {
-                reporter.stdout.push_str(&result_json);
-                reporter.stdout.push('\n');
+                result_entry_offset = Some(reporter.stdout.len());
+                replace_stdout_result_entry(&mut reporter.stdout, None, &result_json);
             }
         } else {
             reporter.stdout.push_str(&format!(
@@ -3189,6 +3341,167 @@ fn run_scan_via_application(options: ScanOptions) -> ! {
         // failures (3). Document-level failures keep their own code.
         let exit = document_exit_code(document, cancelled);
         doc_results.push((document.input.clone(), exit));
+    }
+    // Cross-model rescue (design 2026-12-15): failed documents re-scanned
+    // by the rescue model and merged page-level back into the primary scan
+    // BEFORE any summary/report serialization, so scan-summary.json,
+    // result.json, the JSON stdout aggregate and the final exit code all
+    // reflect the post-rescue state (BLOCK-5 consistency).
+    let mut rescue_report: Option<crate::rescue::RescuePhaseReport> = None;
+    if let (Some(root), Some(rescue_model)) = (&output_root, options.rescue_model.as_deref()) {
+        let docs: Vec<(String, PathBuf)> = doc_results
+            .iter()
+            .map(|(input, _)| {
+                (
+                    input.to_string_lossy().into_owned(),
+                    Path::new(root).join(output_for(input)),
+                )
+            })
+            .collect();
+        match crate::rescue::run_rescue_phase(
+            Path::new(root),
+            rescue_model,
+            &options.model,
+            options.dpi,
+            options.offline,
+            &docs,
+        ) {
+            Ok(report) => {
+                if report.rescued > 0 {
+                    eprintln!(
+                        "rescue: attempted {}, rescued {}",
+                        report.attempted, report.rescued
+                    );
+                }
+                // R8BLK-1: the exit code is NOT flipped here. An exit-0
+                // published this early would survive a later refresh
+                // failure (recount/read error or result.json write error)
+                // and desynchronize stdout, disk and the final code. The
+                // refresh block below is authoritative: only a
+                // recount-verified clean document earns exit 0, after its
+                // refreshed result.json actually persisted.
+                rescue_report = Some(report);
+            }
+            Err(error) => eprintln!("warning: rescue phase failed: {error}"),
+        }
+    }
+    // BLOCK-5/R2: per-doc result.json refresh for rescued documents —
+    // counters recomputed from the merged checkpoints. Runs for BOTH
+    // single- and multi-input modes (before any summary serialization so
+    // the JSON stdout aggregate and the final exit code agree).
+    //
+    // R8BLK-1 consistency contract: this block is the sole authority for
+    // post-rescue state publication. Every failure path leaves the
+    // pre-rescue surfaces untouched (stdout entry, stale result.json,
+    // pre-rescue exit code) and reports loudly — nothing publishes a
+    // success that the disk does not confirm:
+    // - recount/lookup failure: loud warning, doc keeps its pre-rescue
+    //   exit code (no silent skip);
+    // - result.json write failure: exit 5 (the same output-commit-failure
+    //   contract as the initial result.json write), stdout NOT replaced;
+    // - write success: stdout refreshed (single-input JSON), and exit 0
+    //   only when the recounted counters are fully clean.
+    if let Some(report) = &rescue_report {
+        for doc in &report.docs {
+            if doc.merged_pages.is_empty() {
+                continue;
+            }
+            // CountersUnreadable/lookup failures: the exit slot was never
+            // touched (the early flip is gone), so keeping the pre-rescue
+            // surfaces is exactly the policy outcome — report loudly and
+            // move on.
+            let Ok(counters) = crate::rescue::recount_document(&doc.output_dir) else {
+                eprintln!(
+                    "warning: rescue refresh skipped, counters unreadable — doc keeps its \
+                     pre-rescue exit code: {}",
+                    doc.input
+                );
+                continue;
+            };
+            let Some(document) = outcome.documents.iter().find(|d| d.input == doc.input) else {
+                eprintln!(
+                    "warning: rescue refresh skipped, no matching document — doc keeps its \
+                     pre-rescue exit code: {}",
+                    doc.input
+                );
+                continue;
+            };
+            let clean_recount =
+                counters.failed == 0 && counters.truncated == 0 && counters.degenerated == 0;
+            let status = if clean_recount { "success" } else { "partial" };
+            let result_json = serialize_scan_result(&ScanResultFields {
+                model_identity: document.identity.as_ref(),
+                model_origin: if scan_is_custom { Some("custom") } else { None },
+                status,
+                input: &document.input,
+                markdown_path: document.markdown_path.as_deref(),
+                output_dir: &document.output_dir,
+                profile: &options.profile,
+                required_quality_tier: &options.quality_tier,
+                document_type: &document.document_type,
+                ocr_model_loaded: document.identity.is_some(),
+                backend: document.backend.as_deref().unwrap_or("cpu"),
+                total_pages: counters.total,
+                completed_pages: counters.completed,
+                failed_pages: counters.failed,
+                truncated_pages: counters.truncated,
+                degenerated_pages: counters.degenerated,
+                think_blocks_stripped_total: document.summary.think_blocks_stripped,
+                warnings: document.summary.warnings.clone(),
+                diagnostics: document.summary.diagnostics.clone(),
+                pdf_routing: document.pdf_routing.clone(),
+                routing_counts: app_counts(&document.routing_counts),
+                image_dir: &document.output_dir.join("images"),
+                image_count: document.images_count,
+                elapsed_ms: document.elapsed_ms,
+                reread_json: reread_result_identity(
+                    reread.as_ref(),
+                    &document.summary.structure_reread_json,
+                    document.summary.tables_reread_total,
+                    document.summary.replaced_total,
+                ),
+            });
+            let previous_exit = doc_results
+                .iter()
+                .find(|(input, _)| input == &document.input)
+                .map_or(10, |(_, exit)| *exit);
+            let (exit, publish_stdout) = if ocrx_output::atomic_write(
+                document.output_dir.join("result.json"),
+                result_json.as_bytes(),
+            )
+            .is_err()
+            {
+                eprintln!(
+                    "warning: rescue result.json refresh failed — exit 5, stdout keeps the \
+                         pre-rescue entry: {}",
+                    doc.input
+                );
+                refresh_publication(RefreshOutcome::WriteFailed, clean_recount, previous_exit)
+            } else {
+                refresh_publication(RefreshOutcome::Persisted, clean_recount, previous_exit)
+            };
+            // R5-1: single-input JSON stdout still carries the pre-rescue
+            // result entry pushed before this phase — replace it so the
+            // emitted aggregate matches the refreshed result.json. Multi
+            // mode emits scan-summary.json instead, which serializes after
+            // this phase and is already post-rescue.
+            if publish_stdout && !multi && report_format == ReportFormat::Json {
+                replace_stdout_result_entry(
+                    &mut reporter.stdout,
+                    result_entry_offset.take(),
+                    &result_json,
+                );
+            }
+            // R8BLK-1: the exit code publishes only what the disk confirms
+            // (0 for a recount-verified clean document, 5 for a failed
+            // refresh, otherwise the pre-rescue code).
+            if let Some((_, slot)) = doc_results
+                .iter_mut()
+                .find(|(input, _)| input == &document.input)
+            {
+                *slot = exit;
+            }
+        }
     }
     // Multi-input: scan-summary.json + aggregate exit (X1.3/X1.4).
     if multi {
@@ -3207,12 +3520,30 @@ fn run_scan_via_application(options: ScanOptions) -> ! {
                 elapsed_ms: 0,
             })
             .collect();
-        let summary = scan_summary_json(
+        let mut summary = scan_summary_json(
             &resolved_inputs,
             output_root.as_deref().unwrap_or(Path::new(".")),
             &documents,
             started.elapsed().as_millis(),
         );
+        // BLOCK-5/R2: inject rescue counters (rescue.rs's internal refresh
+        // is subsumed by this post-rescue enrichment).
+        if let Some(report) = &rescue_report {
+            if let Ok(mut value) = serde_json::from_str::<serde_json::Value>(&summary) {
+                value["rescue_pages_attempted"] = serde_json::Value::from(report.attempted);
+                value["rescue_pages_rescued"] = serde_json::Value::from(report.rescued);
+                let still: u32 = report
+                    .docs
+                    .iter()
+                    .map(|d| d.still_failed_pages.len() as u32)
+                    .sum();
+                value["rescue_pages_still_failed"] = serde_json::Value::from(still);
+                if let Some(model) = &options.rescue_model {
+                    value["rescue_model"] = serde_json::Value::String(model.clone());
+                }
+                summary = serde_json::to_string(&value).unwrap_or(summary);
+            }
+        }
         if let Some(root) = &output_root {
             if let Err(error) =
                 ocrx_output::atomic_write(root.join("scan-summary.json"), summary.as_bytes())
@@ -3476,6 +3807,48 @@ struct ScanResultFields<'a> {
     /// key; a second `reread` would shadow the identity in last-wins
     /// parsers).
     reread_json: String,
+}
+
+/// R5-1: replaces the single-input JSON result entry (pushed before the
+/// cross-model rescue phase) with the post-rescue entry. `offset` is the
+/// byte position the original entry was pushed at; truncating there drops
+/// exactly that entry and keeps any earlier stdout content (e.g. single-
+/// input JSON error reports) intact. With no offset the entry simply
+/// appends (no original entry was emitted).
+fn replace_stdout_result_entry(stdout: &mut String, offset: Option<usize>, entry: &str) {
+    if let Some(offset) = offset {
+        stdout.truncate(offset);
+    }
+    stdout.push_str(entry);
+    stdout.push('\n');
+}
+
+/// Outcome of one document's post-rescue refresh attempt (R8BLK-1).
+enum RefreshOutcome {
+    /// The refreshed result.json was persisted.
+    Persisted,
+    /// The refreshed result.json could not be written.
+    WriteFailed,
+    /// The merged checkpoints could not be recounted.
+    CountersUnreadable,
+}
+
+/// R8BLK-1 publication policy: returns `(exit_code, publish_stdout)` for
+/// one rescued document. The pre-rescue surfaces stay untouched unless the
+/// refreshed result actually persisted — no exit-0/success-stdout may
+/// coexist with a stale partial on disk. A write failure takes the same
+/// exit-5 output-commit contract as an initial result.json write failure.
+fn refresh_publication(
+    outcome: RefreshOutcome,
+    clean_recount: bool,
+    previous_exit: i32,
+) -> (i32, bool) {
+    match outcome {
+        RefreshOutcome::CountersUnreadable => (previous_exit, false),
+        RefreshOutcome::WriteFailed => (5, false),
+        RefreshOutcome::Persisted if clean_recount => (0, true),
+        RefreshOutcome::Persisted => (previous_exit, true),
+    }
 }
 
 fn serialize_scan_result(fields: &ScanResultFields<'_>) -> String {
@@ -4576,6 +4949,7 @@ mod tests {
                 output_dir: Some("out".to_owned()),
                 pages: Some(vec![1, 2, 3]),
                 model: "ovisocr3".to_owned(),
+                rescue_model: None,
                 profile: "auto".to_owned(),
                 pdf_mode: "auto".to_owned(),
                 quality_tier: "l2".to_owned(),
@@ -4596,6 +4970,7 @@ mod tests {
                 column_split_retry: true,
                 model_explicit: false,
                 table_reread: false,
+                table_routing: super::TableRoutingSelector::Auto,
                 structure_reread: StructureRereadMode::DefaultBestEffort,
                 layout_model: None,
                 layout_regions: None,
@@ -5111,6 +5486,9 @@ mod tests {
                 reread_prompt_version: String::new(),
                 reread_rules_generation: 0,
                 table_structure_reread: None,
+                table_routing_model_id: String::new(),
+                table_routing_assets_sha256: String::new(),
+                table_routing_pipeline: String::new(),
             },
         );
         // Artifacts must be intact for reuse: the md the checkpoint hashes.
@@ -5121,6 +5499,7 @@ mod tests {
         ocrx_output::write_v6(
             root.join("page-0001.checkpoint"),
             &ocrx_output::V6Checkpoint {
+                rescued_by: None,
                 page_number: 1,
                 status: ocrx_output::V6Status::Complete,
                 compatibility,
@@ -5425,6 +5804,7 @@ mod tests {
             String::from_utf8(output.stdout).unwrap(),
             "model=ovisocr2
 model=ovisocr3
+model=paddleocr-vl
 "
         );
         for (args, expected) in [
@@ -5524,7 +5904,7 @@ model=ovisocr3
         let output = run_cli_with_cache(&["model", "list"], &cache);
         let stdout = String::from_utf8(output.stdout).unwrap();
         assert_eq!(
-            stdout, "model=ovisocr2\nmodel=ovisocr3\nmodel=round-ft\n",
+            stdout, "model=ovisocr2\nmodel=ovisocr3\nmodel=paddleocr-vl\nmodel=round-ft\n",
             "custom row appends: {stdout}"
         );
         // Idempotent re-register is a success.
@@ -5544,7 +5924,7 @@ model=ovisocr3
         let output = run_cli_with_cache(&["model", "list"], &cache);
         assert_eq!(
             String::from_utf8(output.stdout).unwrap(),
-            "model=ovisocr2\nmodel=ovisocr3\n"
+            "model=ovisocr2\nmodel=ovisocr3\nmodel=paddleocr-vl\n"
         );
         let _ = std::fs::remove_dir_all(&cache);
     }
@@ -6125,6 +6505,7 @@ model=ovisocr3
             stdout,
             "model=ovisocr2
 model=ovisocr3
+model=paddleocr-vl
 model=ok-ft
 ",
             "the well-formed entry still lists: {stdout}"
@@ -6686,6 +7067,8 @@ model=ok-ft
             password: None,
             column_split_retry: true,
             table_reread: false,
+            table_routing: super::TableRoutingSelector::Auto,
+            rescue_model: None,
             structure_reread: StructureRereadMode::DefaultBestEffort,
             layout_model: None,
             layout_regions: None,
@@ -7408,6 +7791,7 @@ model=ok-ft
                 output_dir: None,
                 pages: None,
                 model: "ovisocr3".to_owned(),
+                rescue_model: None,
                 profile: "auto".to_owned(),
                 pdf_mode: "auto".to_owned(),
                 quality_tier: "l2".to_owned(),
@@ -7428,6 +7812,7 @@ model=ok-ft
                 column_split_retry: true,
                 model_explicit: false,
                 table_reread: false,
+                table_routing: super::TableRoutingSelector::Auto,
                 structure_reread: StructureRereadMode::DefaultBestEffort,
                 layout_model: None,
                 layout_regions: None,
@@ -7646,6 +8031,63 @@ model=ok-ft
         assert_eq!(final_scan_exit(false, false, &[2]), 2);
         assert_eq!(final_scan_exit(false, false, &[10]), 10);
         assert_eq!(final_scan_exit(false, false, &[]), 0);
+    }
+
+    #[test]
+    fn refresh_publication_covers_every_r8blk1_path() {
+        use super::{RefreshOutcome, refresh_publication};
+        // Persisted + clean recount: stdout refreshed, exit 0.
+        assert_eq!(
+            refresh_publication(RefreshOutcome::Persisted, true, 10),
+            (0, true)
+        );
+        // Persisted but still partial: stdout refreshed, exit unchanged.
+        assert_eq!(
+            refresh_publication(RefreshOutcome::Persisted, false, 10),
+            (10, true)
+        );
+        // Write failure: exit 5 (initial result.json commit contract),
+        // stdout keeps the pre-rescue entry — no success beside a stale
+        // partial on disk.
+        assert_eq!(
+            refresh_publication(RefreshOutcome::WriteFailed, true, 10),
+            (5, false)
+        );
+        // Counters unreadable: pre-rescue exit, nothing published.
+        assert_eq!(
+            refresh_publication(RefreshOutcome::CountersUnreadable, false, 10),
+            (10, false)
+        );
+    }
+
+    #[test]
+    fn replace_stdout_result_entry_truncates_only_the_result_entry() {
+        // R5-1: single-input JSON stdout can hold earlier error entries
+        // (json_errors_on_stderr is false for single input). The refresh
+        // must drop exactly the result entry pushed pre-rescue, keeping
+        // those errors intact.
+        let mut stdout = String::new();
+        stdout.push_str("{\"error\":\"doc-failure\"}\n");
+        let offset = stdout.len();
+        stdout.push_str("{\"status\":\"partial\",\"failed_pages\":2}\n");
+        super::replace_stdout_result_entry(
+            &mut stdout,
+            Some(offset),
+            "{\"status\":\"success\",\"failed_pages\":0}",
+        );
+        assert_eq!(
+            stdout,
+            "{\"error\":\"doc-failure\"}\n{\"status\":\"success\",\"failed_pages\":0}\n"
+        );
+    }
+
+    #[test]
+    fn replace_stdout_result_entry_appends_without_offset() {
+        // No original entry was emitted (e.g. the pre-rescue push never
+        // ran): the refreshed entry simply appends.
+        let mut stdout = String::new();
+        super::replace_stdout_result_entry(&mut stdout, None, "{\"status\":\"success\"}");
+        assert_eq!(stdout, "{\"status\":\"success\"}\n");
     }
 
     #[test]

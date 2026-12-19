@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "analysis_id": "paddleocr-vl-full-routed-official",
+  "date": "2026-12-10",
+  "headline": "PaddleOCR-VL-1.8 with route-B table routing scores Overall 84.24 on the full OmniDocBench v1.6 set (1,651 pages) — +26.05 over the naked-transcription tier, with table TEDS 0.0021 -> 0.7876.",
+  "arm": {
+    "model": "paddleocr-vl (quality, BF16 official GGUF, revision 160d75ae)",
+    "routing": "route-B layout (pp-doclayout-v4-onnx, first-party export, revision 70eac533) -> table-region crop -> \"Table Recognition:\" tag -> cell-token-to-HTML; --table-routing auto (armed for the paddleocr-vl adapter)",
+    "binary": "release + ocrx cuda feature (llama.cpp 0.1.161 pinned)",
+    "hardware": "NVIDIA GeForce RTX 4090 D, 24 GiB",
+    "protocol": "OmniDocBench v1.6 full set, 1,651 pages, dpi 300, official quick_match (Docker repro-ubuntu2204), all/en/zh splits"
+  },
+  "official_numbers": {
+    "overall": { "all": 84.24, "en": 87.05, "zh": 77.80 },
+    "components_all": { "text_1_minus_edit": 0.8480, "formula_cdm": 0.8915, "table_teds": 0.7876, "reading_1_minus_edit": 0.7680 },
+    "vs_naked_baseline": {
+      "overall_delta": 26.05,
+      "table_teds_delta": 0.7855,
+      "text_delta": -0.0042,
+      "formula_cdm_delta": 0.0,
+      "reading_delta": 0.009
+    },
+    "cross_validation": {
+      "method": "hybrid replacement eval (naked full set + 150 routed pages) scored 66.19-equivalent at 30.8% table coverage; the full routed run at ~97% coverage lands 84.24 — the coverage->score curve is linear and both measurements agree.",
+      "note": "subset-only quick_match is invalid (1,651-GT fuzzy pairing breaks on partial prediction sets) — full-set or hybrid protocols only."
+    }
+  },
+  "speed_ledger": {
+    "full_routed_scan": { "total_min": 135.2, "median_s_per_page": 2.67, "mean_s_per_page": 4.91, "p95_s": 10.4, "effective_pages_per_min": 12.2, "pages": 1651 },
+    "naked_full_scan": { "total_min": 94.1, "median_s_per_page": 1.38, "effective_pages_per_min": 17.5 },
+    "cost_of_routing": "+41 min per 1,651 pages (+44% wall, +1.29 s median) for table TEDS 0.002 -> 0.788 and Overall +26; --table-routing off reproduces the fast naked path exactly"
+  },
+  "residuals": {
+    "partial_pages": 100,
+    "partial_cause": "big-table decode failures (eastmoney/newspaper/research_report classes) — table-task token budget / chunked decode is the named follow-up",
+    "remaining_gap_to_ovisocr3_90_87": "text 0.848 vs 0.928 (markdown heading assembly from layout labels), reading 0.768 vs 0.842, the 100 partial pages, formula 0.892 vs 0.940"
+  },
+  "projection_check": {
+    "hybrid_66_at_30_8pct_coverage": "measured (reports/paddleocr-vl-hybrid-quick_*)",
+    "full_routed_84_24_at_full_coverage": "measured (this analysis)",
+    "consistency": "coverage->delta curve linear (Δ+7.8 at 30.8% vs Δ+26.05 at ~97% ≈ 26.05x0.31=8.1) — methodology cross-validated"
+  },
+  "artifacts": {
+    "scan": "scans/paddleocr-vl-full-routed/",
+    "predictions": "predictions/paddleocr-vl-full-routed/",
+    "reports": "reports/paddleocr-vl-full-routed-{all,en,zh}_quick_match_*"
+  }
+}

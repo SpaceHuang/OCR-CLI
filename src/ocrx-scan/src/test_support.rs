@@ -43,6 +43,9 @@ pub fn side() -> ScanOcrSide {
         reread_rules_generation: 0,
         table_structure_reread: None,
         regions_sha256: String::new(),
+        table_routing_model_id: String::new(),
+        table_routing_assets_sha256: String::new(),
+        table_routing_pipeline: String::new(),
     }
 }
 
@@ -121,6 +124,9 @@ pub fn ocr_compatibility() -> ScanCompatibility {
             reread_rules_generation: 0,
             table_structure_reread: None,
             regions_sha256: String::new(),
+            table_routing_model_id: String::new(),
+            table_routing_assets_sha256: String::new(),
+            table_routing_pipeline: String::new(),
         },
     )
 }
@@ -128,6 +134,7 @@ pub fn ocr_compatibility() -> ScanCompatibility {
 #[must_use]
 pub fn v6_ocr(page: u32) -> V6Checkpoint {
     V6Checkpoint {
+        rescued_by: None,
         page_number: page,
         status: V6Status::Complete,
         compatibility: ocr_compatibility(),
@@ -153,6 +160,7 @@ pub fn v5_ocr_complete(page: u32) -> V5Disposition {
 #[must_use]
 pub fn v5_pending(page: u32) -> V5Disposition {
     V5Disposition::PendingOcr(V6Checkpoint {
+        rescued_by: None,
         page_number: page,
         status: V6Status::PendingOcr,
         compatibility: ScanCompatibility::native_or_empty(

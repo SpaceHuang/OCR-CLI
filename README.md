@@ -205,7 +205,7 @@ Models that share the architecture but carry different weights join as pure data
 ```text
 --output-dir <DIR>          Write artifacts to an explicit directory (required for multi-input)
 --pages <SELECTION>         Process selected pages, e.g. 1,3-5
---model <MODEL>             ovisocr3 (default) | ovisocr2
+--model <MODEL>             ovisocr3 (default) | ovisocr2 | paddleocr-vl
 --model-profile <PROFILE>   auto|compact|balanced|quality|reference
 --device <DEVICE>           auto|cpu|metal|cuda|vulkan
 --pdf-mode <MODE>           auto|text|ocr — route text-layer pages to native extraction

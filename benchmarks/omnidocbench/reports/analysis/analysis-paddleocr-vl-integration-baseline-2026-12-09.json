@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "analysis_id": "paddleocr-vl-integration-baseline",
+  "date": "2026-12-09",
+  "arm": {
+    "model": "paddleocr-vl",
+    "profile": "quality",
+    "quantization": "BF16",
+    "revision": "160d75aebaf1c56c6bd3b8b195e14d2a2b9b52a2",
+    "binary": "release + ocrx cuda feature (llama.cpp 0.1.161 pinned, native paddleocr arch)",
+    "prompt_pack": "ocr-tag-v1 (\"User: OCR:\\nAssistant:\\n\", whole-page naked transcription)",
+    "hardware": "NVIDIA GeForce RTX 4090 D, 24 GiB",
+    "protocol": "OmniDocBench v1.6 full set, 1,651 pages, dpi 300, official quick_match (Docker repro-ubuntu2204)"
+  },
+  "baseline_arm": {
+    "name": "ovisocr3 m23-m2rung-balanced-all (Overall 90.87)",
+    "report": "reports/m23-m2rung-balanced-all_quick_match_metric_result.json"
+  },
+  "quality": {
+    "overall": { "paddleocr_vl_all": 58.19, "paddleocr_vl_en": 61.90, "paddleocr_vl_zh": 51.49, "ovisocr3_all": 90.87 },
+    "components_all": {
+      "text_block_1_minus_edit": { "paddleocr_vl": 0.8522, "ovisocr3": 0.9277, "delta": -0.0755 },
+      "display_formula_cdm": { "paddleocr_vl": 0.8915, "ovisocr3": 0.9399, "delta": -0.0484 },
+      "table_teds": { "paddleocr_vl": 0.0021, "ovisocr3": 0.8476, "delta": -0.8455 },
+      "reading_order_1_minus_edit": { "paddleocr_vl": 0.7590, "ovisocr3": 0.8422, "delta": -0.0832 }
+    },
+    "splits": {
+      "en": { "text": 0.9061, "cdm": 0.9468, "teds": 0.0040, "reading": 0.8278 },
+      "zh": { "text": 0.7911, "cdm": 0.7521, "teds": 0.0014, "reading": 0.6851 }
+    }
+  },
+  "speed": {
+    "pages": 1651,
+    "total_wall_s": 5646.3,
+    "median_s_per_page": 1.38,
+    "mean_s_per_page": 3.42,
+    "p90_s": 3.99,
+    "p95_s": 6.75,
+    "p99_s": 59.27,
+    "max_s": 119.1,
+    "effective_pages_per_min": 17.5,
+    "baselines_median_s_per_page": { "ovisocr2_balanced": 1.64, "ovisocr2_compact": 1.55, "ovisocr3_0161_full": [2.08, 2.23] },
+    "note": "median beats every baseline; degeneration-retry long tail (p99 59s, 1 empty degenerated page) drags effective throughput to ovisocr2-balanced parity"
+  },
+  "root_cause": "The whole-page naked \"OCR:\" transcription emits plain text: no <table> HTML -> TEDS collapses to ~0 on 665 table samples (structural, not model capability; official PaddleOCR-VL pipeline scores 96.3 via layout+region routing); no markdown heading hierarchy -> text/reading-order gaps. This run anchors the whole-page naked-transcription tier predicted by the integration spike.",
+  "recovery_estimate": "Overall delta -32.7 decomposes as table ~-25 (TEDS weight ~0.3 x 0.8455) + text/reading/formula ~-7. Table task-tag routing (layout crop -> \"Table Recognition:\" -> cell-token-to-HTML) recovers the ~25-point block; markdown assembly from layout labels addresses the rest. Requires the layout workstream (PP-DocLayout V3 ONNX or V2 sidecar regions).",
+  "anomalies": {
+    "empty_predictions": 1,
+    "empty_page": "color_textbook_zhonggaokao_小学_13.人教新起点英语（4-5年级）_人教新起点五年级英语上册_课本_人教新起点英语5A电子课本_page_004",
+    "empty_page_status": "degenerated (repetition loop) — matches the 119s max-time tail"
+  },
+  "artifacts": {
+    "scans": "scans/paddleocr-vl/",
+    "predictions": "predictions/paddleocr-vl/",
+    "reports": "reports/paddleocr-vl-{all,en,zh}_quick_match_*",
+    "scan_summary": "scans/paddleocr-vl/scan-summary.json"
+  }
+}

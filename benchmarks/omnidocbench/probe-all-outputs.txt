@@ -1,0 +1,23 @@
+===== probe-newspaper.png
+  fetch_0: shape=(300, 10) dtype=float32 min=-2.6367 max=823.0125 mean=312.4486 uniq=1987
+  fetch_1: shape=(1,) dtype=int32 min=300.0000 max=300.0000 mean=300.0000 uniq=1
+  fetch_2: shape=(1, 300) dtype=int64 min=0.0000 max=299.0000 mean=117.1300 uniq=209
+  fetch_3: shape=(1, 300, 300) dtype=float32 min=-122.4902 max=122.4902 mean=0.0000 uniq=89627
+  fetch_4: shape=(1, 300, 300) dtype=float32 min=-10009.0830 max=9.9930 mean=-42.2973 uniq=89841
+  fetch_5: shape=(1, 5) dtype=float32 min=-0.0572 max=1.0000 mean=0.2678 uniq=5
+  conf_rows=94
+  fetch_2@conf: [31 32 26 29  2 50  8  0  6  4]  fetch_2@rest: [86 91 84 87 86]
+  fetch_5: [-5.7220459e-02  9.9996066e-01  3.9640370e-01  9.2130114e-04
+ -8.3064055e-04]
+  fetch_3 uniq=89627 nonzero=89700/90000
+===== probe-ppt.png
+  fetch_0: shape=(300, 10) dtype=float32 min=0.0000 max=755.2536 mean=292.9677 uniq=1235
+  fetch_1: shape=(1,) dtype=int32 min=300.0000 max=300.0000 mean=300.0000 uniq=1
+  fetch_2: shape=(1, 300) dtype=int64 min=0.0000 max=298.0000 mean=81.6467 uniq=114
+  fetch_3: shape=(1, 300, 300) dtype=float32 min=-49.2088 max=49.2088 mean=0.0000 uniq=89585
+  fetch_4: shape=(1, 300, 300) dtype=float32 min=-10002.1484 max=9.0054 mean=-35.8099 uniq=89854
+  fetch_5: shape=(1, 5) dtype=float32 min=-0.4396 max=1.0000 mean=0.1061 uniq=5
+  conf_rows=15
+  fetch_2@conf: [ 3  0  2  1  5  4  6 10  7 12]  fetch_2@rest: [ 8  9 10  6  7]
+  fetch_5: [-0.02357483  0.99999213 -0.4395895  -0.00128424 -0.00482684]
+  fetch_3 uniq=89585 nonzero=89700/90000

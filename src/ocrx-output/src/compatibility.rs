@@ -166,6 +166,17 @@ pub struct OcrIdentity {
     /// byte-identical; a regions change invalidates reread products.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub regions_sha256: String,
+    /// Table-routing arm identity (paddleocr-vl route-B layout): the
+    /// layout model id, its pinned asset hash, and the routing-pipeline
+    /// behavior version (decode inputs change on routed pages, so a
+    /// pipeline switch must reprocess). All omitted when empty — OFF
+    /// products stay byte-identical.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub table_routing_model_id: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub table_routing_assets_sha256: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub table_routing_pipeline: String,
 }
 
 /// Versioned structured scan compatibility (`schema_version = 1`).
@@ -262,6 +273,10 @@ pub struct ScanOcrSide {
     pub table_structure_reread: Option<StructureRereadIdentity>,
     /// M4.2 BLOCK-1 — see [`OcrIdentity`].
     pub regions_sha256: String,
+    /// Table-routing arm identity — see [`OcrIdentity`].
+    pub table_routing_model_id: String,
+    pub table_routing_assets_sha256: String,
+    pub table_routing_pipeline: String,
 }
 
 fn scan_side_matches(ocr: &OcrIdentity, side: &ScanOcrSide) -> bool {
@@ -283,6 +298,9 @@ fn scan_side_matches(ocr: &OcrIdentity, side: &ScanOcrSide) -> bool {
         && ocr.reread_rules_generation == side.reread_rules_generation
         && ocr.table_structure_reread == side.table_structure_reread
         && ocr.regions_sha256 == side.regions_sha256
+        && ocr.table_routing_model_id == side.table_routing_model_id
+        && ocr.table_routing_assets_sha256 == side.table_routing_assets_sha256
+        && ocr.table_routing_pipeline == side.table_routing_pipeline
 }
 
 /// Phase 1 — static pre-comparison (RBLK-2/RBLK-4, prepare-free fast path).
@@ -350,6 +368,9 @@ pub fn ocr_final_compare(stored: &ScanCompatibility, identity: &InferenceIdentit
             reread_rules_generation: ocr.reread_rules_generation,
             table_structure_reread: ocr.table_structure_reread.clone(),
             regions_sha256: ocr.regions_sha256.clone(),
+            table_routing_model_id: ocr.table_routing_model_id.clone(),
+            table_routing_assets_sha256: ocr.table_routing_assets_sha256.clone(),
+            table_routing_pipeline: ocr.table_routing_pipeline.clone(),
         },
     ) && ocr.inference.backend == identity.backend
         && ocr.inference.batch_depth == identity.batch_depth
@@ -430,6 +451,9 @@ mod tests {
             reread_prompt_version: String::new(),
             reread_rules_generation: 0,
             regions_sha256: String::new(),
+            table_routing_model_id: String::new(),
+            table_routing_assets_sha256: String::new(),
+            table_routing_pipeline: String::new(),
             table_structure_reread: None,
         }
     }
@@ -465,6 +489,9 @@ mod tests {
                 reread_prompt_version: String::new(),
                 reread_rules_generation: 0,
                 regions_sha256: String::new(),
+                table_routing_model_id: String::new(),
+                table_routing_assets_sha256: String::new(),
+                table_routing_pipeline: String::new(),
                 table_structure_reread: None,
             },
         )

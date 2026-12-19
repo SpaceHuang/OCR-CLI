@@ -213,7 +213,7 @@ fn validate_manifest(manifest: &UserManifest, mode: SourceMode) -> Result<(), Re
             ),
         )
         .with_rule(
-            "manifest field \"adapter\" must be one of: ovisocr2, ovisocr3 \
+            "manifest field \"adapter\" must be one of: ovisocr2, ovisocr3, paddleocr-vl \
              (requirement §5.1-1)",
             "if the weights are Ovis-family (OvisOCR2/3 or a same-base \
              finetune), set \"adapter\" accordingly and re-run check; \
@@ -326,7 +326,7 @@ fn validate_model_id(id: &str) -> Result<(), RegistrationError> {
             "lowercase letters, digits, and hyphens only",
         ));
     }
-    if id == "ovisocr2" || id == "ovisocr3" {
+    if matches!(id, "ovisocr2" | "ovisocr3" | "paddleocr-vl") {
         return Err(RegistrationError::new(
             kind::MODEL_ID_CONFLICT,
             format!("model id '{id}' collides with a builtin model"),
@@ -649,7 +649,7 @@ mod tests {
         let error = parse_ok(&json).validate(SourceMode::Remote).unwrap_err();
         assert_eq!(error.kind, kind::MODEL_ID_INVALID);
         // Builtin ids collide → model_id_conflict (B-07).
-        for builtin in ["ovisocr2", "ovisocr3"] {
+        for builtin in ["ovisocr2", "ovisocr3", "paddleocr-vl"] {
             let json = REMOTE_JSON.replace("my-ovis2-finetune", builtin);
             let error = parse_ok(&json).validate(SourceMode::Remote).unwrap_err();
             assert_eq!(error.kind, kind::MODEL_ID_CONFLICT, "builtin {builtin}");

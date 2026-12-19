@@ -1,0 +1,728 @@
+[
+    {
+        "gt_idx": [
+            0
+        ],
+        "gt": "$$\\left(\\begin{array}{cccccccccccc}1 & {\\chi}_{80}^9 & {\\chi}_{20}^5 & {\\chi}_{20}^5 & {\\chi}_{20}^5 & {\\chi}_{20}^5 & {\\chi}_{20}^5 & {\\chi}_{20}^5 & {\\chi}_{80}^8 & {\\chi}_{80}^8\\\\ {\\chi}_{80}^9 & 1 & {\\chi}_{20}^5 & {\\chi}_{20}^5 & {\\chi}_{20}^5 & {\\chi}_{20}^5 & {\\chi}_{20}^5 & {\\chi}_{20}^5 & -{\\chi}_{80}^8 & -{\\chi}_{80}^8\\\\ {\\chi}_{50}^5 & {\\chi}_{20}^5 &  &  &  &  &  &  & 0 & 0\\\\ {\\chi}_{20}^5 & {\\chi}_{20}^5 &  &  &  &  &  &  & 0 & 0\\\\ {\\chi}_{20}^5 & {\\chi}_{20}^5 &  &  &  ***&  &  &  & 0 & 0\\\\ {\\chi}_{20}^5 & {\\chi}_{20}^5 &  &  &  &  &  &  & 0 & 0\\\\ {\\chi}_{20}^5 & {\\chi}_{20}^5 &  &  &  &  &  &  & 0 & 0\\\\ {\\chi}_{20}^5 & {\\chi}_{20}^5 &  &  &  &  &  &  & 0 & 0\\\\ {\\chi}_{80}^8 & {-\\chi}_{80}^8 & 0 & 0 & 0 & 0 & 0 & 0 & {-\\chi}_{20}^6 & {\\chi}_{180}^{14}\\\\ {\\chi}_{80}^8 & {-\\chi}_{80}^8 & 0 & 0 & 0 & 0 & 0 & 0 & {\\chi}_{180}^{14} & {-\\chi}_{20}^6\\end{array}\\right)\\tag{17}$$",
+        "pred_idx": [
+            5
+        ],
+        "pred": "\\[ (\\chi_{20}^{6})^{2} , we \\]",
+        "gt_position": [
+            2
+        ],
+        "pred_position": 66,
+        "norm_gt": "(1{\\chi}_80^9{\\chi}_20^5{\\chi}_20^5{\\chi}_20^5{\\chi}_20^5{\\chi}_20^5{\\chi}_20^5{\\chi}_80^8{\\chi}_80^8\\\\{\\chi}_80^91{\\chi}_20^5{\\chi}_20^5{\\chi}_20^5{\\chi}_20^5{\\chi}_20^5{\\chi}_20^5-{\\chi}_80^8-{\\chi}_80^8\\\\{\\chi}_50^5{\\chi}_20^500\\\\{\\chi}_20^5{\\chi}_20^500\\\\{\\chi}_20^5{\\chi}_20^5***00\\\\{\\chi}_20^5{\\chi}_20^500\\\\{\\chi}_20^5{\\chi}_20^500\\\\{\\chi}_20^5{\\chi}_20^500\\\\{\\chi}_80^8-\\chi_80^8000000-\\chi_20^6{\\chi}_180^14\\\\{\\chi}_80^8-\\chi_80^8000000{\\chi}_180^14-\\chi_20^6)",
+        "norm_pred": "(\\chi_20^6)^2,we",
+        "gt_category_type": "equation_isolated",
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "edit": 0.9744136460554371,
+        "img_id": "page-b4b6b1d1-5fa6-42ce-8a62-8a6ddd4608f6.png",
+        "gt_cdm": "\\left(\\begin{array}{cccccccccccc}1 & {\\chi}_{80}^9 & {\\chi}_{20}^5 & {\\chi}_{20}^5 & {\\chi}_{20}^5 & {\\chi}_{20}^5 & {\\chi}_{20}^5 & {\\chi}_{20}^5 & {\\chi}_{80}^8 & {\\chi}_{80}^8\\\\ {\\chi}_{80}^9 & 1 & {\\chi}_{20}^5 & {\\chi}_{20}^5 & {\\chi}_{20}^5 & {\\chi}_{20}^5 & {\\chi}_{20}^5 & {\\chi}_{20}^5 & -{\\chi}_{80}^8 & -{\\chi}_{80}^8\\\\ {\\chi}_{50}^5 & {\\chi}_{20}^5 &  &  &  &  &  &  & 0 & 0\\\\ {\\chi}_{20}^5 & {\\chi}_{20}^5 &  &  &  &  &  &  & 0 & 0\\\\ {\\chi}_{20}^5 & {\\chi}_{20}^5 &  &  &  ***&  &  &  & 0 & 0\\\\ {\\chi}_{20}^5 & {\\chi}_{20}^5 &  &  &  &  &  &  & 0 & 0\\\\ {\\chi}_{20}^5 & {\\chi}_{20}^5 &  &  &  &  &  &  & 0 & 0\\\\ {\\chi}_{20}^5 & {\\chi}_{20}^5 &  &  &  &  &  &  & 0 & 0\\\\ {\\chi}_{80}^8 & {-\\chi}_{80}^8 & 0 & 0 & 0 & 0 & 0 & 0 & {-\\chi}_{20}^6 & {\\chi}_{180}^{14}\\\\ {\\chi}_{80}^8 & {-\\chi}_{80}^8 & 0 & 0 & 0 & 0 & 0 & 0 & {\\chi}_{180}^{14} & {-\\chi}_{20}^6\\end{array}\\right)",
+        "image_name": "page-b4b6b1d1-5fa6-42ce-8a62-8a6ddd4608f6.png",
+        "upper_len": 469,
+        "metric": {
+            "Edit_dist": 0.9744136460554371,
+            "CDM": 0.03
+        },
+        "Edit_num": 457,
+        "img_id_cdm": "0",
+        "pred_cdm": "(\\chi_{20}^{6})^{2} , we"
+    },
+    {
+        "gt_idx": [
+            1
+        ],
+        "gt": "$${\\rho }_{1}\\left( \\mathfrak{s}\\right)  = \\frac{-1}{\\sqrt{5}}\\left( \\begin{array}{ccc} 1 & \\sqrt{2} & \\sqrt{2} \\\\  \\sqrt{2} & 2\\cos \\frac{2\\pi }{5} & 2\\cos \\frac{6\\pi }{5} \\\\  \\sqrt{2} & 2\\cos \\frac{6\\pi }{5} & 2\\cos \\frac{2\\pi }{5} \\end{array}\\right) \\text{ and }{\\rho }_{1}\\left( \\mathfrak{t}\\right)  = \\operatorname{diag}\\left( {1,{\\zeta }_{5}^{2},{\\zeta }_{5}^{3}}\\right) .$$",
+        "pred_idx": [
+            23
+        ],
+        "pred": "\\[\\dim(\\mathcal{D}) = 2(\\chi_{80}^8)^2 + (\\chi_{180}^{14})^2 +\\]",
+        "gt_position": [
+            5
+        ],
+        "pred_position": 586,
+        "norm_gt": "{\\rho}_1(s)=\\frac-1{\\sqrt5}(1\\sqrt2\\sqrt2\\\\\\sqrt22\\cos\\frac{2\\pi}52\\cos\\frac{6\\pi}5\\\\\\sqrt22\\cos\\frac{6\\pi}52\\cos\\frac{2\\pi}5)and{\\rho}_1(t)=diag({1,{\\zeta}_5^2,{\\zeta}_5^3})",
+        "norm_pred": "\\dim(d)=2(\\chi_80^8)^2+(\\chi_180^14)^2+",
+        "gt_category_type": "equation_isolated",
+        "pred_category_type": "equation_inline",
+        "gt_attribute": [
+            {}
+        ],
+        "edit": 0.9022988505747126,
+        "img_id": "page-b4b6b1d1-5fa6-42ce-8a62-8a6ddd4608f6.png",
+        "gt_cdm": "{\\rho }_{1}\\left( \\mathfrak{s}\\right)  = \\frac{-1}{\\sqrt{5}}\\left( \\begin{array}{ccc} 1 & \\sqrt{2} & \\sqrt{2} \\\\  \\sqrt{2} & 2\\cos \\frac{2\\pi }{5} & 2\\cos \\frac{6\\pi }{5} \\\\  \\sqrt{2} & 2\\cos \\frac{6\\pi }{5} & 2\\cos \\frac{2\\pi }{5} \\end{array}\\right) \\text{ and }{\\rho }_{1}\\left( \\mathfrak{t}\\right)  = \\operatorname{diag}\\left( {1,{\\zeta }_{5}^{2},{\\zeta }_{5}^{3}}\\right) .",
+        "image_name": "page-b4b6b1d1-5fa6-42ce-8a62-8a6ddd4608f6.png",
+        "upper_len": 174,
+        "metric": {
+            "Edit_dist": 0.9022988505747126,
+            "CDM": 0.21
+        },
+        "Edit_num": 157,
+        "img_id_cdm": "1",
+        "pred_cdm": "\\dim(\\mathcal{D}) = 2(\\chi_{80}^8)^2 + (\\chi_{180}^{14})^2 +"
+    },
+    {
+        "gt_idx": [
+            2
+        ],
+        "gt": "$${\\rho }_{2}\\left( \\mathfrak{s}\\right)  = \\frac{1}{2}\\left( \\begin{array}{ccc}  - 1 & 1 & \\sqrt{2} \\\\  1 &  - 1 & \\sqrt{2} \\\\  \\sqrt{2} &  - \\sqrt{2} & 0 \\end{array}\\right) ,{\\rho }_{2}\\left( \\mathfrak{t}\\right)  = \\operatorname{diag}\\left( {{\\zeta }_{4},{\\zeta }_{4}^{3},1}\\right) ,$$",
+        "pred_idx": [
+            12
+        ],
+        "pred": "\\[\\rho_{2}, \\rho_{3}\\]",
+        "gt_position": [
+            7
+        ],
+        "pred_position": 263,
+        "norm_gt": "{\\rho}_2(s)=\\frac12(-11\\sqrt2\\\\1-1\\sqrt2\\\\\\sqrt2-\\sqrt20),{\\rho}_2(t)=diag({\\zeta}_4,{\\zeta}_4^3,1}),",
+        "norm_pred": "\\rho_2,\\rho_3",
+        "gt_category_type": "equation_isolated",
+        "pred_category_type": "equation_inline",
+        "gt_attribute": [
+            {}
+        ],
+        "edit": 0.8712871287128713,
+        "img_id": "page-b4b6b1d1-5fa6-42ce-8a62-8a6ddd4608f6.png",
+        "gt_cdm": "{\\rho }_{2}\\left( \\mathfrak{s}\\right)  = \\frac{1}{2}\\left( \\begin{array}{ccc}  - 1 & 1 & \\sqrt{2} \\\\  1 &  - 1 & \\sqrt{2} \\\\  \\sqrt{2} &  - \\sqrt{2} & 0 \\end{array}\\right) ,{\\rho }_{2}\\left( \\mathfrak{t}\\right)  = \\operatorname{diag}\\left( {{\\zeta }_{4},{\\zeta }_{4}^{3},1}\\right) ,",
+        "image_name": "page-b4b6b1d1-5fa6-42ce-8a62-8a6ddd4608f6.png",
+        "upper_len": 101,
+        "metric": {
+            "Edit_dist": 0.8712871287128713,
+            "CDM": 0.111
+        },
+        "Edit_num": 88,
+        "img_id_cdm": "2",
+        "pred_cdm": "\\rho_{2}, \\rho_{3}"
+    },
+    {
+        "gt_idx": [
+            3
+        ],
+        "gt": "$${\\rho }_{3}\\left( \\mathfrak{s}\\right)  = \\frac{1}{2}\\left( \\begin{array}{cc} {\\zeta }_{4} & \\sqrt{3}{\\zeta }_{4} \\\\  \\sqrt{3}{\\zeta }_{4} &  - {\\zeta }_{4} \\end{array}\\right) ,{\\rho }_{3}\\left( \\mathfrak{t}\\right)  = \\operatorname{diag}\\left( {{\\zeta }_{4},{\\zeta }_{4}^{3}}\\right) ,$$",
+        "pred_idx": [
+            11
+        ],
+        "pred": "\\[ are \\rho_{2}, \\rho_{3} , \\]",
+        "gt_position": [
+            8
+        ],
+        "pred_position": 236,
+        "norm_gt": "{\\rho}_3(s)=\\frac12({\\zeta}_4\\sqrt3{\\zeta}_4\\\\\\sqrt3{\\zeta}_4-{\\zeta}_4),{\\rho}_3(t)=diag({\\zeta}_4,{\\zeta}_4^3}),",
+        "norm_pred": "are\\rho_2,\\rho_3,",
+        "gt_category_type": "equation_isolated",
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "edit": 0.8771929824561403,
+        "img_id": "page-b4b6b1d1-5fa6-42ce-8a62-8a6ddd4608f6.png",
+        "gt_cdm": "{\\rho }_{3}\\left( \\mathfrak{s}\\right)  = \\frac{1}{2}\\left( \\begin{array}{cc} {\\zeta }_{4} & \\sqrt{3}{\\zeta }_{4} \\\\  \\sqrt{3}{\\zeta }_{4} &  - {\\zeta }_{4} \\end{array}\\right) ,{\\rho }_{3}\\left( \\mathfrak{t}\\right)  = \\operatorname{diag}\\left( {{\\zeta }_{4},{\\zeta }_{4}^{3}}\\right) ,",
+        "image_name": "page-b4b6b1d1-5fa6-42ce-8a62-8a6ddd4608f6.png",
+        "upper_len": 114,
+        "metric": {
+            "Edit_dist": 0.8771929824561403,
+            "CDM": 0.226
+        },
+        "Edit_num": 100,
+        "img_id_cdm": "3",
+        "pred_cdm": "are \\rho_{2}, \\rho_{3} ,"
+    },
+    {
+        "gt_idx": [
+            4
+        ],
+        "gt": "$$\\rho_4(\\mathfrak{s}) = \\zeta_4^3, \\quad \\rho_4( \\mathfrak{t}) = \\zeta_4, \\quad \\rho_5(\\mathfrak{s}) = \\zeta_4, \\quad \\rho_5( \\mathfrak{t}) = \\zeta_4^3.$$",
+        "pred_idx": [
+            16
+        ],
+        "pred": "\\[\\theta_{W_5} = \\zeta_5^3\\]",
+        "gt_position": [
+            9
+        ],
+        "pred_position": 336,
+        "norm_gt": "\\rho_4(s)=\\zeta_4^3,\\rho_4(t)=\\zeta_4,\\rho_5(s)=\\zeta_4,\\rho_5(t)=\\zeta_4^3",
+        "norm_pred": "\\theta_w_5=\\zeta_5^3",
+        "gt_category_type": "equation_isolated",
+        "pred_category_type": "equation_inline",
+        "gt_attribute": [
+            {}
+        ],
+        "edit": 0.7466666666666667,
+        "img_id": "page-b4b6b1d1-5fa6-42ce-8a62-8a6ddd4608f6.png",
+        "gt_cdm": "\\rho_4(\\mathfrak{s}) = \\zeta_4^3, \\quad \\rho_4( \\mathfrak{t}) = \\zeta_4, \\quad \\rho_5(\\mathfrak{s}) = \\zeta_4, \\quad \\rho_5( \\mathfrak{t}) = \\zeta_4^3.",
+        "image_name": "page-b4b6b1d1-5fa6-42ce-8a62-8a6ddd4608f6.png",
+        "upper_len": 75,
+        "metric": {
+            "Edit_dist": 0.7466666666666667,
+            "CDM": 0.133
+        },
+        "Edit_num": 56,
+        "img_id_cdm": "4",
+        "pred_cdm": "\\theta_{W_5} = \\zeta_5^3"
+    },
+    {
+        "gt_idx": [
+            5
+        ],
+        "gt": "$${\\rho }_{1} \\oplus  2{\\rho }_{2} \\oplus  {\\rho }_{0},\\quad{\\rho }_{1} \\oplus  {\\rho }_{2} \\oplus  {\\rho }_{3} \\oplus  2{\\rho }_{0},\\quad{\\rho }_{1} \\oplus  {\\rho }_{2} \\oplus  {\\rho }_{4} \\oplus  {\\rho }_{5} \\oplus  2{\\rho }_{0}.$$",
+        "pred_idx": [
+            26
+        ],
+        "pred": "\\begin{pmatrix}{{{1}}}\\&{{{\\chi_{80}^{9}}}}\\&{{{\\chi_{20}^{5",
+        "gt_position": [
+            11
+        ],
+        "pred_position": 706,
+        "norm_gt": "{\\rho}_1\\oplus2{\\rho}_2\\oplus{\\rho}_0,{\\rho}_1\\oplus{\\rho}_2\\oplus{\\rho}_3\\oplus2{\\rho}_0,{\\rho}_1\\oplus{\\rho}_2\\oplus{\\rho}_4\\oplus{\\rho}_5\\oplus2{\\rho}_0",
+        "norm_pred": "1\\&\\chi_80^9\\&{\\chi_20^{5",
+        "gt_category_type": "equation_isolated",
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "edit": 0.9032258064516129,
+        "img_id": "page-b4b6b1d1-5fa6-42ce-8a62-8a6ddd4608f6.png",
+        "gt_cdm": "{\\rho }_{1} \\oplus  2{\\rho }_{2} \\oplus  {\\rho }_{0},\\quad{\\rho }_{1} \\oplus  {\\rho }_{2} \\oplus  {\\rho }_{3} \\oplus  2{\\rho }_{0},\\quad{\\rho }_{1} \\oplus  {\\rho }_{2} \\oplus  {\\rho }_{4} \\oplus  {\\rho }_{5} \\oplus  2{\\rho }_{0}.",
+        "image_name": "page-b4b6b1d1-5fa6-42ce-8a62-8a6ddd4608f6.png",
+        "upper_len": 155,
+        "metric": {
+            "Edit_dist": 0.9032258064516129,
+            "CDM": 0.0
+        },
+        "Edit_num": 140,
+        "img_id_cdm": "5",
+        "pred_cdm": "\\begin{pmatrix}{{{1}}}\\&{{{\\chi_{80}^{9}}}}\\&{{{\\chi_{20}^{5"
+    },
+    {
+        "gt_idx": [
+            0
+        ],
+        "gt": "$$\\delta \\left( t\\right)  = \\mathop{\\lim }\\limits_{{{t}_{0} \\rightarrow  0}}\\frac{1\\left( t\\right)  - 1\\left( {t - {t}_{0}}\\right) }{{t}_{0}}$$",
+        "pred_idx": [
+            1
+        ],
+        "pred": "\\[ \\delta(t)=\\lim_{t_{0}\\to0}\\frac{1(t)-1(t-t_{0})}{t_{0}} \\]",
+        "gt_position": [
+            10
+        ],
+        "pred_position": 127,
+        "norm_gt": "\\delta(t)=\\mathop{\\lim}\\limits_t_0arrow0\\frac1(t)-1(t-t_0)t_0",
+        "norm_pred": "\\delta(t)=\\lim_t_0\\to0\\frac1(t)-1(t-t_0)t_0",
+        "gt_category_type": "equation_isolated",
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "edit": 0.32786885245901637,
+        "img_id": "page-aee8f1d9-7240-4517-b615-389594556d57.png",
+        "gt_cdm": "\\delta \\left( t\\right)  = \\mathop{\\lim }\\limits_{{{t}_{0} \\rightarrow  0}}\\frac{1\\left( t\\right)  - 1\\left( {t - {t}_{0}}\\right) }{{t}_{0}}",
+        "image_name": "page-aee8f1d9-7240-4517-b615-389594556d57.png",
+        "upper_len": 61,
+        "metric": {
+            "Edit_dist": 0.32786885245901637,
+            "CDM": 1.0
+        },
+        "Edit_num": 20,
+        "img_id_cdm": "6",
+        "pred_cdm": "\\delta(t)=\\lim_{t_{0}\\to0}\\frac{1(t)-1(t-t_{0})}{t_{0}}"
+    },
+    {
+        "gt_idx": [
+            1
+        ],
+        "gt": "$$L\\left\\lbrack  {\\delta \\left( t\\right) }\\right\\rbrack   = {\\int }_{0}^{\\infty }\\delta \\left( t\\right) {e}^{-{st}}{dt} = {\\int }_{0}^{\\infty }\\mathop{\\lim }\\limits_{{{t}_{0} \\rightarrow  0}}\\frac{1\\left( t\\right)  - 1\\left( {t - {t}_{0}}\\right) }{{t}_{0}}{e}^{-{st}}{dt}$$",
+        "pred_idx": [
+            2
+        ],
+        "pred": "\\[L[\\delta(t)]&=\\int_{0}^{\\infty}\\delta(t)e^{-st}dt=\\int_{0}^{\\infty}\\lim_{t_{0}\\to0}\\frac{1(t)-1(t-t_{0})}{t_{0}}e^{-st}dt\\]",
+        "gt_position": [
+            11
+        ],
+        "pred_position": 208,
+        "norm_gt": "l\\lbrack\\delta(t)\\rbrack={\\int}_0^{\\infty}\\delta(t)e^-stdt={\\int}_0^{\\infty}\\mathop{\\lim}\\limits_t_0arrow0\\frac1(t)-1(t-t_0)t_0e^-stdt",
+        "norm_pred": "l[\\delta(t)]=\\int_0^{\\infty}\\delta(t)e^-stdt=\\int_0^{\\infty}\\lim_t_0\\to0\\frac1(t)-1(t-t_0)t_0e^-stdt",
+        "gt_category_type": "equation_isolated",
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "edit": 0.2835820895522388,
+        "img_id": "page-aee8f1d9-7240-4517-b615-389594556d57.png",
+        "gt_cdm": "L\\left\\lbrack  {\\delta \\left( t\\right) }\\right\\rbrack   = {\\int }_{0}^{\\infty }\\delta \\left( t\\right) {e}^{-{st}}{dt} = {\\int }_{0}^{\\infty }\\mathop{\\lim }\\limits_{{{t}_{0} \\rightarrow  0}}\\frac{1\\left( t\\right)  - 1\\left( {t - {t}_{0}}\\right) }{{t}_{0}}{e}^{-{st}}{dt}",
+        "image_name": "page-aee8f1d9-7240-4517-b615-389594556d57.png",
+        "upper_len": 134,
+        "metric": {
+            "Edit_dist": 0.2835820895522388,
+            "CDM": 1.0
+        },
+        "Edit_num": 38,
+        "img_id_cdm": "7",
+        "pred_cdm": "L[\\delta(t)]&=\\int_{0}^{\\infty}\\delta(t)e^{-st}dt=\\int_{0}^{\\infty}\\lim_{t_{0}\\to0}\\frac{1(t)-1(t-t_{0})}{t_{0}}e^{-st}dt"
+    },
+    {
+        "gt_idx": [
+            2
+        ],
+        "gt": "$$= \\mathop{\\lim }\\limits_{{{t}_{0} \\rightarrow  0}}\\left\\lbrack  {{\\int }_{0}^{\\infty }\\frac{{e}^{-{st}}}{{t}_{0}}{dt} - \\frac{1\\left( {t - {t}_{0}}\\right) {e}^{-s\\left( {t - {t}_{0}}\\right) }}{{t}_{0}}{e}^{-s{t}_{0}}{dt}}\\right\\rbrack   = \\mathop{\\lim }\\limits_{{{t}_{0} \\rightarrow  0}}\\frac{1 - {e}^{-{t}_{0}s}}{{t}_{0}s} = 1$$",
+        "pred_idx": [
+            3
+        ],
+        "pred": "\\[&=\\lim_{t_{0}\\to0}\\left[\\int_{0}^{\\infty}\\frac{e^{-st}}{t_{0}}dt-\\frac{1(t-t_{0})e^{-s(t-t_{0})}}{t_{0}}e^{-st_{0}}dt\\right]=\\lim_{t_{0}\\to0}\\frac{1-e^{-t_{0}s}}{t_{0}s}=1\\]",
+        "gt_position": [
+            12
+        ],
+        "pred_position": 331,
+        "norm_gt": "=\\mathop{\\lim}\\limits_t_0arrow0\\lbrack{\\int}_0^{\\infty}\\frac{e^-stt_0dt-\\frac1(t-t_0)e^-s(t-t_0)t_0e^-st_0dt\\rbrack=\\mathop{\\lim}\\limits_t_0arrow0\\frac{1-e^-t_0st_0s=1",
+        "norm_pred": "=\\lim_t_0\\to0[\\int_0^{\\infty}\\frace^-stt_0dt-\\frac{1(t-t_0)e^-s(t-t_0)t_0e^-st_0dt]=\\lim_t_0\\to0\\frac{1-e^-t_0st_0s=1",
+        "gt_category_type": "equation_isolated",
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "edit": 0.3473053892215569,
+        "img_id": "page-aee8f1d9-7240-4517-b615-389594556d57.png",
+        "gt_cdm": "= \\mathop{\\lim }\\limits_{{{t}_{0} \\rightarrow  0}}\\left\\lbrack  {{\\int }_{0}^{\\infty }\\frac{{e}^{-{st}}}{{t}_{0}}{dt} - \\frac{1\\left( {t - {t}_{0}}\\right) {e}^{-s\\left( {t - {t}_{0}}\\right) }}{{t}_{0}}{e}^{-s{t}_{0}}{dt}}\\right\\rbrack   = \\mathop{\\lim }\\limits_{{{t}_{0} \\rightarrow  0}}\\frac{1 - {e}^{-{t}_{0}s}}{{t}_{0}s} = 1",
+        "image_name": "page-aee8f1d9-7240-4517-b615-389594556d57.png",
+        "upper_len": 167,
+        "metric": {
+            "Edit_dist": 0.3473053892215569,
+            "CDM": 1.0
+        },
+        "Edit_num": 58,
+        "img_id_cdm": "8",
+        "pred_cdm": "&=\\lim_{t_{0}\\to0}\\left[\\int_{0}^{\\infty}\\frac{e^{-st}}{t_{0}}dt-\\frac{1(t-t_{0})e^{-s(t-t_{0})}}{t_{0}}e^{-st_{0}}dt\\right]=\\lim_{t_{0}\\to0}\\frac{1-e^{-t_{0}s}}{t_{0}s}=1"
+    },
+    {
+        "gt_idx": [
+            17
+        ],
+        "gt": "$$\n\\frac{3} {8} \\quad\\frac{4} {9} \\quad0. 6 2 5 \\quad0. 5 \\quad0. 3 7 \\quad\\frac{9} {1 0}\n$$",
+        "pred_idx": [
+            ""
+        ],
+        "pred": "",
+        "edit": 1,
+        "gt_category_type": "equation_isolated",
+        "gt_position": [
+            18
+        ],
+        "pred_position": "",
+        "pred_category_type": "",
+        "gt_attribute": [
+            {}
+        ],
+        "img_id": "jiaocaineedrop_jiaocai_needrop_en_1349.jpg",
+        "norm_gt": "\\frac38\\frac490.6250.50.37\\frac910",
+        "norm_pred": "",
+        "gt_cdm": "\\frac{3} {8} \\quad\\frac{4} {9} \\quad0. 6 2 5 \\quad0. 5 \\quad0. 3 7 \\quad\\frac{9} {1 0}",
+        "image_name": "jiaocaineedrop_jiaocai_needrop_en_1349.jpg",
+        "upper_len": 34,
+        "metric": {
+            "Edit_dist": 1.0,
+            "CDM": 0.0
+        },
+        "Edit_num": 34,
+        "img_id_cdm": "9",
+        "pred_cdm": ""
+    },
+    {
+        "gt_idx": [
+            10
+        ],
+        "gt": "\\[5.076 \\ \\mathrm{m}^{2}=( \\qquad\\qquad) \\mathrm{d m}^{2}~~~~~~~~~~2.5L=\\left (  \\right ) mL\\]",
+        "pred_idx": [
+            ""
+        ],
+        "pred": "",
+        "edit": 1,
+        "gt_category_type": "equation_isolated",
+        "gt_position": [
+            9.001
+        ],
+        "pred_position": "",
+        "pred_category_type": "",
+        "gt_attribute": [
+            {}
+        ],
+        "img_id": "jiaocaineedrop_jiaocai_needrop_en_2211.jpg",
+        "norm_gt": "5.076\\m^2=()dm^22.5l=()ml",
+        "norm_pred": "",
+        "gt_cdm": "5.076 \\ \\mathrm{m}^{2}=( \\qquad\\qquad) \\mathrm{d m}^{2}~~~~~~~~~~2.5L=\\left (  \\right ) mL",
+        "image_name": "jiaocaineedrop_jiaocai_needrop_en_2211.jpg",
+        "upper_len": 25,
+        "metric": {
+            "Edit_dist": 1.0,
+            "CDM": 0.0
+        },
+        "Edit_num": 25,
+        "img_id_cdm": "10",
+        "pred_cdm": ""
+    },
+    {
+        "gt_idx": [
+            11
+        ],
+        "gt": "\\[5 \\mathrm{m}^{3}24\\mathrm{dm}^{3}=(\\qquad\\qquad)\\mathrm{dm}^{3}~~~~~~~0.15m^{3}=( \\qquad\\qquad) \\mathrm{dm}^{3}=( \\qquad\\qquad)\\mathrm{cm}^{3}\\]",
+        "pred_idx": [
+            ""
+        ],
+        "pred": "",
+        "edit": 1,
+        "gt_category_type": "equation_isolated",
+        "gt_position": [
+            9.002
+        ],
+        "pred_position": "",
+        "pred_category_type": "",
+        "gt_attribute": [
+            {}
+        ],
+        "img_id": "jiaocaineedrop_jiaocai_needrop_en_2211.jpg",
+        "norm_gt": "5m^324dm^3=()dm^30.15m^3=()dm^3=()cm^3",
+        "norm_pred": "",
+        "gt_cdm": "5 \\mathrm{m}^{3}24\\mathrm{dm}^{3}=(\\qquad\\qquad)\\mathrm{dm}^{3}~~~~~~~0.15m^{3}=( \\qquad\\qquad) \\mathrm{dm}^{3}=( \\qquad\\qquad)\\mathrm{cm}^{3}",
+        "image_name": "jiaocaineedrop_jiaocai_needrop_en_2211.jpg",
+        "upper_len": 38,
+        "metric": {
+            "Edit_dist": 1.0,
+            "CDM": 0.0
+        },
+        "Edit_num": 38,
+        "img_id_cdm": "11",
+        "pred_cdm": ""
+    },
+    {
+        "gt_idx": [
+            12
+        ],
+        "gt": "\\[1.05~{\\mathrm{L}}\\!=\\!(\\phantom{-}\\!\\!\\!\\!\\!\\phantom{\\frac{1}{\\mathrm{d}\\mathrm{m}^{+}}})\\mathrm{d}\\mathrm{m}^{3}=\\left(\\right)mL\\]",
+        "pred_idx": [
+            ""
+        ],
+        "pred": "",
+        "edit": 1,
+        "gt_category_type": "equation_isolated",
+        "gt_position": [
+            9.003
+        ],
+        "pred_position": "",
+        "pred_category_type": "",
+        "gt_attribute": [
+            {}
+        ],
+        "img_id": "jiaocaineedrop_jiaocai_needrop_en_2211.jpg",
+        "norm_gt": "1.05l=()dm^3=()ml",
+        "norm_pred": "",
+        "gt_cdm": "1.05~{\\mathrm{L}}\\!=\\!(\\phantom{-}\\!\\!\\!\\!\\!\\phantom{\\frac{1}{\\mathrm{d}\\mathrm{m}^{+}}})\\mathrm{d}\\mathrm{m}^{3}=\\left(\\right)mL",
+        "image_name": "jiaocaineedrop_jiaocai_needrop_en_2211.jpg",
+        "upper_len": 17,
+        "metric": {
+            "Edit_dist": 1.0,
+            "CDM": 0.0
+        },
+        "Edit_num": 17,
+        "img_id_cdm": "12",
+        "pred_cdm": ""
+    },
+    {
+        "gt_idx": [
+            3
+        ],
+        "gt": "$$\n\\max\\{a,b,c\\} \\geq (abc)^{1/3} \\geq (2r)^{1/3} > r^{1/3}.\n$$",
+        "pred_idx": [
+            3
+        ],
+        "pred": "\\[ \\max\\{a,b,c\\}\\geq(abc)^{1/3}\\geq(2r)^{1/3}>r^{1/3}. \\]",
+        "edit": 0.0,
+        "gt_category_type": "equation_isolated",
+        "gt_position": [
+            3
+        ],
+        "pred_position": 379,
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "img_id": "exam_paper_en-file-putnam-archive_2000_Solutions_2000s_page_002.png",
+        "norm_gt": "\\maxa,b,c\\geq(abc)^{1/3}\\geq(2r)^{1/3}>r^{1/3}",
+        "norm_pred": "\\maxa,b,c\\geq(abc)^{1/3}\\geq(2r)^{1/3}>r^{1/3}",
+        "gt_cdm": "\\max\\{a,b,c\\} \\geq (abc)^{1/3} \\geq (2r)^{1/3} > r^{1/3}.",
+        "image_name": "exam_paper_en-file-putnam-archive_2000_Solutions_2000s_page_002.png",
+        "upper_len": 46,
+        "metric": {
+            "Edit_dist": 0.0,
+            "CDM": 1.0
+        },
+        "Edit_num": 0,
+        "img_id_cdm": "13",
+        "pred_cdm": "\\max\\{a,b,c\\}\\geq(abc)^{1/3}\\geq(2r)^{1/3}>r^{1/3}."
+    },
+    {
+        "gt_idx": [
+            6
+        ],
+        "gt": "$$\na_{0}=a_{m}=a_{m+2}=f(f(a_{0}))=a_{2}.\n$$",
+        "pred_idx": [
+            6
+        ],
+        "pred": "\\[ a_0 = a_m = a_{m+2} = f(f(a_0)) = a_2. \\]",
+        "edit": 0.0,
+        "gt_category_type": "equation_isolated",
+        "gt_position": [
+            6
+        ],
+        "pred_position": 1254,
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "img_id": "exam_paper_en-file-putnam-archive_2000_Solutions_2000s_page_002.png",
+        "norm_gt": "a_0=a_m=a_m+2=f(f(a_0))=a_2",
+        "norm_pred": "a_0=a_m=a_m+2=f(f(a_0))=a_2",
+        "gt_cdm": "a_{0}=a_{m}=a_{m+2}=f(f(a_{0}))=a_{2}.",
+        "image_name": "exam_paper_en-file-putnam-archive_2000_Solutions_2000s_page_002.png",
+        "upper_len": 27,
+        "metric": {
+            "Edit_dist": 0.0,
+            "CDM": 1.0
+        },
+        "Edit_num": 0,
+        "img_id_cdm": "14",
+        "pred_cdm": "a_0 = a_m = a_{m+2} = f(f(a_0)) = a_2."
+    },
+    {
+        "gt_idx": [
+            9
+        ],
+        "gt": "$$ \\frac{\\gcd(m,n)}{n} \\binom{n}{m} $$",
+        "pred_idx": [
+            9
+        ],
+        "pred": "\\[ \\frac{\\gcd(m, n)}{n}\\binom{n}{m} \\]",
+        "edit": 0.0,
+        "gt_category_type": "equation_isolated",
+        "gt_position": [
+            9
+        ],
+        "pred_position": 1935,
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "img_id": "exam_paper_en-file-putnam-archive_2000_Solutions_2000s_page_002.png",
+        "norm_gt": "\\frac\\gcd(m,n)n\\binomnm",
+        "norm_pred": "\\frac\\gcd(m,n)n\\binomnm",
+        "gt_cdm": "\\frac{\\gcd(m,n)}{n} \\binom{n}{m}",
+        "image_name": "exam_paper_en-file-putnam-archive_2000_Solutions_2000s_page_002.png",
+        "upper_len": 23,
+        "metric": {
+            "Edit_dist": 0.0,
+            "CDM": 1.0
+        },
+        "Edit_num": 0,
+        "img_id_cdm": "15",
+        "pred_cdm": "\\frac{\\gcd(m, n)}{n}\\binom{n}{m}"
+    },
+    {
+        "gt_idx": [
+            11
+        ],
+        "gt": "$$\n\\frac{m}{n} \\binom{n}{m} = \\binom{n-1}{m-1} \\quad \\text{and} \\quad \\frac{n}{n} \\binom{n}{m} = \\binom{n}{m}\n$$",
+        "pred_idx": [
+            11
+        ],
+        "pred": "\\[ \\frac{m}{n}\\binom{n}{m}=\\binom{n-1}{m-1}\\text{and}\\frac{n}{n}\\binom{n}{m}=\\binom{n}{m} \\]",
+        "edit": 0.0,
+        "gt_category_type": "equation_isolated",
+        "gt_position": [
+            11
+        ],
+        "pred_position": 2025,
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "img_id": "exam_paper_en-file-putnam-archive_2000_Solutions_2000s_page_002.png",
+        "norm_gt": "\\fracmn\\binomnm=\\binomn-1m-1and\\fracnn\\binomnm=\\binomnm",
+        "norm_pred": "\\fracmn\\binomnm=\\binomn-1m-1and\\fracnn\\binomnm=\\binomnm",
+        "gt_cdm": "\\frac{m}{n} \\binom{n}{m} = \\binom{n-1}{m-1} \\quad \\text{and} \\quad \\frac{n}{n} \\binom{n}{m} = \\binom{n}{m}",
+        "image_name": "exam_paper_en-file-putnam-archive_2000_Solutions_2000s_page_002.png",
+        "upper_len": 55,
+        "metric": {
+            "Edit_dist": 0.0,
+            "CDM": 1.0
+        },
+        "Edit_num": 0,
+        "img_id_cdm": "16",
+        "pred_cdm": "\\frac{m}{n}\\binom{n}{m}=\\binom{n-1}{m-1}\\text{and}\\frac{n}{n}\\binom{n}{m}=\\binom{n}{m}"
+    },
+    {
+        "gt_idx": [
+            16
+        ],
+        "gt": "$$f_{4k}(t) = \\frac{1}{2i} \\sum_{j=1}^{N} j^{4k} a_j (z^j - z^{-j})$$",
+        "pred_idx": [
+            16
+        ],
+        "pred": "\\[ f_{4k}(t)=\\frac{1}{2i}\\sum_{j=1}^N j^{4k}a_j(z^j - z^{-j}) \\]",
+        "edit": 0.0,
+        "gt_category_type": "equation_isolated",
+        "gt_position": [
+            16
+        ],
+        "pred_position": 2920,
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "img_id": "exam_paper_en-file-putnam-archive_2000_Solutions_2000s_page_002.png",
+        "norm_gt": "f_4k(t)=\\frac12i\\sum_j=1^nj^4ka_j(z^j-z^-j)",
+        "norm_pred": "f_4k(t)=\\frac12i\\sum_j=1^nj^4ka_j(z^j-z^-j)",
+        "gt_cdm": "f_{4k}(t) = \\frac{1}{2i} \\sum_{j=1}^{N} j^{4k} a_j (z^j - z^{-j})",
+        "image_name": "exam_paper_en-file-putnam-archive_2000_Solutions_2000s_page_002.png",
+        "upper_len": 43,
+        "metric": {
+            "Edit_dist": 0.0,
+            "CDM": 1.0
+        },
+        "Edit_num": 0,
+        "img_id_cdm": "17",
+        "pred_cdm": "f_{4k}(t)=\\frac{1}{2i}\\sum_{j=1}^N j^{4k}a_j(z^j - z^{-j})"
+    },
+    {
+        "gt_idx": [
+            19
+        ],
+        "gt": "$$\nf_{k}(t) = \\sum_{j=1}^{N} j^{4k} a_{j} \\sin(2\\pi jt)\n$$",
+        "pred_idx": [
+            19
+        ],
+        "pred": "\\[ f_k(t)=\\sum_{j=1}^N j^{4k}a_j\\sin(2\\pi jt) \\]",
+        "edit": 0.0,
+        "gt_category_type": "equation_isolated",
+        "gt_position": [
+            19
+        ],
+        "pred_position": 3258,
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "img_id": "exam_paper_en-file-putnam-archive_2000_Solutions_2000s_page_002.png",
+        "norm_gt": "f_k(t)=\\sum_j=1^nj^4ka_j\\sin(2\\pijt)",
+        "norm_pred": "f_k(t)=\\sum_j=1^nj^4ka_j\\sin(2\\pijt)",
+        "gt_cdm": "f_{k}(t) = \\sum_{j=1}^{N} j^{4k} a_{j} \\sin(2\\pi jt)",
+        "image_name": "exam_paper_en-file-putnam-archive_2000_Solutions_2000s_page_002.png",
+        "upper_len": 36,
+        "metric": {
+            "Edit_dist": 0.0,
+            "CDM": 1.0
+        },
+        "Edit_num": 0,
+        "img_id_cdm": "18",
+        "pred_cdm": "f_k(t)=\\sum_{j=1}^N j^{4k}a_j\\sin(2\\pi jt)"
+    },
+    {
+        "gt_idx": [
+            21
+        ],
+        "gt": "$$|a_{N}|N^{4k} > |a_{1}|1^{4k} + \\cdots + |a_{N-1}|(N-1)^{4k},$$",
+        "pred_idx": [
+            21
+        ],
+        "pred": "\\[ |a_N|N^{4k}>|a_1|^{4k}+\\cdots+|a_{N-1}|(N-1)^{4k}, \\]",
+        "edit": 0.023255813953488372,
+        "gt_category_type": "equation_isolated",
+        "gt_position": [
+            21
+        ],
+        "pred_position": 3496,
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "img_id": "exam_paper_en-file-putnam-archive_2000_Solutions_2000s_page_002.png",
+        "norm_gt": "|a_n|n^4k>|a_1|1^4k+\\cdots+|a_n-1|(n-1)^4k,",
+        "norm_pred": "|a_n|n^4k>|a_1|^4k+\\cdots+|a_n-1|(n-1)^4k,",
+        "gt_cdm": "|a_{N}|N^{4k} > |a_{1}|1^{4k} + \\cdots + |a_{N-1}|(N-1)^{4k},",
+        "image_name": "exam_paper_en-file-putnam-archive_2000_Solutions_2000s_page_002.png",
+        "upper_len": 43,
+        "metric": {
+            "Edit_dist": 0.023255813953488372,
+            "CDM": 0.985
+        },
+        "Edit_num": 1,
+        "img_id_cdm": "19",
+        "pred_cdm": "|a_N|N^{4k}>|a_1|^{4k}+\\cdots+|a_{N-1}|(N-1)^{4k},"
+    },
+    {
+        "gt_idx": [
+            24
+        ],
+        "gt": "$$g(2t) = \\frac{f(2\\cos^2 t - 1)}{\\sin(2t)} = \\frac{2(\\cos t)f(\\cos t)}{\\sin(2t)} = g(t).$$",
+        "pred_idx": [
+            24
+        ],
+        "pred": "\\[ g(2t)=\\frac{f(2\\cos^2 t-1)}{\\sin(2t)}=\\frac{2(\\cos t)f(\\cos t)}{\\sin(2t)}=g(t). \\]",
+        "edit": 0.0,
+        "gt_category_type": "equation_isolated",
+        "gt_position": [
+            24
+        ],
+        "pred_position": 4000,
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "img_id": "exam_paper_en-file-putnam-archive_2000_Solutions_2000s_page_002.png",
+        "norm_gt": "g(2t)=\\fracf(2\\cos^2t-1)\\sin(2t)=\\frac2(\\cost)f(\\cost)\\sin(2t)=g(t)",
+        "norm_pred": "g(2t)=\\fracf(2\\cos^2t-1)\\sin(2t)=\\frac2(\\cost)f(\\cost)\\sin(2t)=g(t)",
+        "gt_cdm": "g(2t) = \\frac{f(2\\cos^2 t - 1)}{\\sin(2t)} = \\frac{2(\\cos t)f(\\cos t)}{\\sin(2t)} = g(t).",
+        "image_name": "exam_paper_en-file-putnam-archive_2000_Solutions_2000s_page_002.png",
+        "upper_len": 67,
+        "metric": {
+            "Edit_dist": 0.0,
+            "CDM": 1.0
+        },
+        "Edit_num": 0,
+        "img_id_cdm": "20",
+        "pred_cdm": "g(2t)=\\frac{f(2\\cos^2 t-1)}{\\sin(2t)}=\\frac{2(\\cos t)f(\\cos t)}{\\sin(2t)}=g(t)."
+    },
+    {
+        "gt_idx": [
+            26
+        ],
+        "gt": "$$\ng(1 + {n\\pi}/{2^k}) = g(2^k + n\\pi) = g(2^k) = g(1).\n$$",
+        "pred_idx": [
+            27
+        ],
+        "pred": "\\[ g(1+n\\pi/2^k)=g(2^k+n\\pi)=g(2^k)=g(1). \\]",
+        "edit": 0.05128205128205128,
+        "gt_category_type": "equation_isolated",
+        "gt_position": [
+            26
+        ],
+        "pred_position": 4140,
+        "pred_category_type": "equation_isolated",
+        "gt_attribute": [
+            {}
+        ],
+        "img_id": "exam_paper_en-file-putnam-archive_2000_Solutions_2000s_page_002.png",
+        "norm_gt": "g(1+{n\\pi}/2^k)=g(2^k+n\\pi)=g(2^k)=g(1)",
+        "norm_pred": "g(1+n\\pi/2^k)=g(2^k+n\\pi)=g(2^k)=g(1)",
+        "gt_cdm": "g(1 + {n\\pi}/{2^k}) = g(2^k + n\\pi) = g(2^k) = g(1).",
+        "image_name": "exam_paper_en-file-putnam-archive_2000_Solutions_2000s_page_002.png",
+        "upper_len": 39,
+        "metric": {
+            "Edit_dist": 0.05128205128205128,
+            "CDM": 1.0
+        },
+        "Edit_num": 2,
+        "img_id_cdm": "21",
+        "pred_cdm": "g(1+n\\pi/2^k)=g(2^k+n\\pi)=g(2^k)=g(1)."
+    }
+]

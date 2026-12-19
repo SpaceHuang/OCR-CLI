@@ -197,13 +197,16 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
         let composed = compose(Some(root.clone()));
         // model list through the manager: ovisocr2 first (declaration
-        // order), then the OvisOCR3 addition (§8.3 expected difference ①).
+        // order), then the OvisOCR3 addition (§8.3 expected difference ①),
+        // then the PaddleOCR-VL addition.
         let summaries = composed.inference.manager().list().unwrap();
-        assert_eq!(summaries.len(), 2);
+        assert_eq!(summaries.len(), 3);
         assert_eq!(summaries[0].model.as_str(), "ovisocr2");
         assert_eq!(summaries[0].display.display_name, "OvisOCR2");
         assert_eq!(summaries[1].model.as_str(), "ovisocr3");
         assert_eq!(summaries[1].display.display_name, "OvisOCR3");
+        assert_eq!(summaries[2].model.as_str(), "paddleocr-vl");
+        assert_eq!(summaries[2].display.display_name, "PaddleOCR-VL");
         // Device manager reports the doctor overview without a model load.
         let diagnostics = composed.inference.devices().diagnose();
         assert_eq!(diagnostics.profiles.len(), 4);

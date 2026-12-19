@@ -1,0 +1,3124 @@
+{
+ "schema_version": 1,
+ "set_id": "m4m5-crop-probe",
+ "purpose": "M4/M5 crop-reread feasibility probe selection (proposal 2026-11-14)",
+ "seed": 20261114,
+ "bad_stems_n": 121,
+ "counts": {
+  "table:worst": 15,
+  "table:mid": 20,
+  "table:good-en": 20,
+  "table:good-zh": 20,
+  "table:bad-low": 20,
+  "formula:eq-worst": 9,
+  "formula:eq-random-en": 15,
+  "formula:eq-random-zh": 15,
+  "formula:eq-bad": 7
+ },
+ "crops": 141,
+ "full_2048_pages": 115,
+ "samples": [
+  {
+   "kind": "table",
+   "orig_stem": "newspaper_The Guardian UK_0801@magazinesclubnew_page_052",
+   "det_idx": 3,
+   "cat_idx": 0,
+   "orig_image": "newspaper_The Guardian UK_0801@magazinesclubnew_page_052.png",
+   "band": "worst",
+   "lang": "english",
+   "source": "newspaper",
+   "landing_teds": -0.03333333333333344,
+   "crop_box": [
+    245,
+    1826,
+    1135,
+    2714
+   ],
+   "crop_size": [
+    890,
+    888
+   ],
+   "crop_stem": "newspaper_The Guardian UK_0801@magazinesclubnew_page_052_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "page-d29fe4d2-832a-4ad6-ac80-dc01cf8b0e16",
+   "det_idx": 2,
+   "cat_idx": 0,
+   "orig_image": "page-d29fe4d2-832a-4ad6-ac80-dc01cf8b0e16.png",
+   "band": "worst",
+   "lang": "simplified_chinese",
+   "source": "research_report",
+   "landing_teds": 0.0,
+   "crop_box": [
+    52,
+    392,
+    2301,
+    1551
+   ],
+   "crop_size": [
+    2249,
+    1159
+   ],
+   "crop_stem": "page-d29fe4d2-832a-4ad6-ac80-dc01cf8b0e16_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "page-c7771a62-5b6b-48f0-b591-6b657d26e125",
+   "det_idx": 4,
+   "cat_idx": 1,
+   "orig_image": "page-c7771a62-5b6b-48f0-b591-6b657d26e125.png",
+   "band": "worst",
+   "lang": "english",
+   "source": "academic_literature",
+   "landing_teds": 0.0,
+   "crop_box": [
+    52,
+    1227,
+    1562,
+    2017
+   ],
+   "crop_size": [
+    1510,
+    790
+   ],
+   "crop_stem": "page-c7771a62-5b6b-48f0-b591-6b657d26e125_table1"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "docstructbench_llm-raw-scihub-o.O-s00374-006-0103-8.pdf_11",
+   "det_idx": 0,
+   "cat_idx": 0,
+   "orig_image": "docstructbench_llm-raw-scihub-o.O-s00374-006-0103-8.pdf_11.jpg",
+   "band": "worst",
+   "lang": "english",
+   "source": "academic_literature",
+   "landing_teds": 0.0,
+   "crop_box": [
+    110,
+    116,
+    1544,
+    1310
+   ],
+   "crop_size": [
+    1434,
+    1194
+   ],
+   "crop_stem": "docstructbench_llm-raw-scihub-o.O-s00374-006-0103-8.pdf_11_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "docstructbench_llm-raw-scihub-o.O-s00374-006-0103-8.pdf_11",
+   "det_idx": 4,
+   "cat_idx": 1,
+   "orig_image": "docstructbench_llm-raw-scihub-o.O-s00374-006-0103-8.pdf_11.jpg",
+   "band": "worst",
+   "lang": "english",
+   "source": "academic_literature",
+   "landing_teds": 0.0,
+   "crop_box": [
+    120,
+    1579,
+    1530,
+    1997
+   ],
+   "crop_size": [
+    1410,
+    418
+   ],
+   "crop_stem": "docstructbench_llm-raw-scihub-o.O-s00374-006-0103-8.pdf_11_table1"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "docstructbench_llm-raw-scihub-o.O-s0167-8655%2801%2900019-8.pdf_10",
+   "det_idx": 1,
+   "cat_idx": 0,
+   "orig_image": "docstructbench_llm-raw-scihub-o.O-s0167-8655%2801%2900019-8.pdf_10.jpg",
+   "band": "worst",
+   "lang": "english",
+   "source": "academic_literature",
+   "landing_teds": 0.0,
+   "crop_box": [
+    108,
+    317,
+    1400,
+    781
+   ],
+   "crop_size": [
+    1292,
+    464
+   ],
+   "crop_stem": "docstructbench_llm-raw-scihub-o.O-s0167-8655%2801%2900019-8.pdf_10_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "yanbaopptmerge_70a45bf10fb90ae0c91d44a11e0a97a8f9515d85626b54eb50a80b6146e5c2bf.pdf_10",
+   "det_idx": 3,
+   "cat_idx": 0,
+   "orig_image": "yanbaopptmerge_70a45bf10fb90ae0c91d44a11e0a97a8f9515d85626b54eb50a80b6146e5c2bf.pdf_10.jpg",
+   "band": "worst",
+   "lang": "simplified_chinese",
+   "source": "research_report",
+   "landing_teds": 0.0,
+   "crop_box": [
+    95,
+    482,
+    710,
+    638
+   ],
+   "crop_size": [
+    615,
+    156
+   ],
+   "crop_stem": "yanbaopptmerge_70a45bf10fb90ae0c91d44a11e0a97a8f9515d85626b54eb50a80b6146e5c2bf.pdf_10_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "newspaper_Chicago Tribune_0801@magazinesclubnew_page_019",
+   "det_idx": 29,
+   "cat_idx": 4,
+   "orig_image": "newspaper_Chicago Tribune_0801@magazinesclubnew_page_019.png",
+   "band": "worst",
+   "lang": "english",
+   "source": "newspaper",
+   "landing_teds": 0.0,
+   "crop_box": [
+    1096,
+    896,
+    1387,
+    1413
+   ],
+   "crop_size": [
+    291,
+    517
+   ],
+   "crop_stem": "newspaper_Chicago Tribune_0801@magazinesclubnew_page_019_table4"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "newspaper_Chicago Tribune_0801@magazinesclubnew_page_019",
+   "det_idx": 33,
+   "cat_idx": 6,
+   "orig_image": "newspaper_Chicago Tribune_0801@magazinesclubnew_page_019.png",
+   "band": "worst",
+   "lang": "english",
+   "source": "newspaper",
+   "landing_teds": 0.0,
+   "crop_box": [
+    1104,
+    1974,
+    1382,
+    2148
+   ],
+   "crop_size": [
+    278,
+    174
+   ],
+   "crop_stem": "newspaper_Chicago Tribune_0801@magazinesclubnew_page_019_table6"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "newspaper_The Globe and Mail - 2025-1-8@magazinesclubnew_page_014",
+   "det_idx": 46,
+   "cat_idx": 4,
+   "orig_image": "newspaper_The Globe and Mail - 2025-1-8@magazinesclubnew_page_014.png",
+   "band": "worst",
+   "lang": "english",
+   "source": "newspaper",
+   "landing_teds": 0.0,
+   "crop_box": [
+    1256,
+    1221,
+    1524,
+    1289
+   ],
+   "crop_size": [
+    268,
+    68
+   ],
+   "crop_stem": "newspaper_The Globe and Mail - 2025-1-8@magazinesclubnew_page_014_table4"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "magazine_TheEconomist.2024.02.24_page_076",
+   "det_idx": 7,
+   "cat_idx": 2,
+   "orig_image": "magazine_TheEconomist.2024.02.24_page_076.png",
+   "band": "worst",
+   "lang": "english",
+   "source": "magazine",
+   "landing_teds": 0.0,
+   "crop_box": [
+    1614,
+    4104,
+    2940,
+    5207
+   ],
+   "crop_size": [
+    1326,
+    1103
+   ],
+   "crop_stem": "magazine_TheEconomist.2024.02.24_page_076_table2"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "magazine_TheEconomist.2024.02.24_page_076",
+   "det_idx": 9,
+   "cat_idx": 3,
+   "orig_image": "magazine_TheEconomist.2024.02.24_page_076.png",
+   "band": "worst",
+   "lang": "english",
+   "source": "magazine",
+   "landing_teds": 0.0,
+   "crop_box": [
+    1628,
+    5385,
+    2927,
+    5659
+   ],
+   "crop_size": [
+    1299,
+    274
+   ],
+   "crop_stem": "magazine_TheEconomist.2024.02.24_page_076_table3"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "page-b23ec9d4-e4aa-458f-8e65-c2c7f8e9dd46",
+   "det_idx": 8,
+   "cat_idx": 1,
+   "orig_image": "page-b23ec9d4-e4aa-458f-8e65-c2c7f8e9dd46.png",
+   "band": "worst",
+   "lang": "english",
+   "source": "academic_literature",
+   "landing_teds": 0.022717842323651483,
+   "crop_box": [
+    80,
+    1157,
+    1562,
+    2075
+   ],
+   "crop_size": [
+    1482,
+    918
+   ],
+   "crop_stem": "page-b23ec9d4-e4aa-458f-8e65-c2c7f8e9dd46_table1"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "page-d2cdac80-318c-4157-ac6e-bdab333f66bd",
+   "det_idx": 3,
+   "cat_idx": 0,
+   "orig_image": "page-d2cdac80-318c-4157-ac6e-bdab333f66bd.png",
+   "band": "worst",
+   "lang": "english",
+   "source": "academic_literature",
+   "landing_teds": 0.07105364893766186,
+   "crop_box": [
+    136,
+    601,
+    1519,
+    1414
+   ],
+   "crop_size": [
+    1383,
+    813
+   ],
+   "crop_stem": "page-d2cdac80-318c-4157-ac6e-bdab333f66bd_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "newspaper_The Globe and Mail - 2025-1-8@magazinesclubnew_page_014",
+   "det_idx": 4,
+   "cat_idx": 1,
+   "orig_image": "newspaper_The Globe and Mail - 2025-1-8@magazinesclubnew_page_014.png",
+   "band": "worst",
+   "lang": "english",
+   "source": "newspaper",
+   "landing_teds": 0.0714285714285714,
+   "crop_box": [
+    49,
+    811,
+    313,
+    938
+   ],
+   "crop_size": [
+    264,
+    127
+   ],
+   "crop_stem": "newspaper_The Globe and Mail - 2025-1-8@magazinesclubnew_page_014_table1"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "scihub_s11661-013-1726-7.pdf_2",
+   "det_idx": 6,
+   "cat_idx": 0,
+   "orig_image": "scihub_s11661-013-1726-7.pdf_2.jpg",
+   "band": "mid",
+   "lang": "english",
+   "source": "academic_literature",
+   "landing_teds": 0.6234381149153876,
+   "crop_box": [
+    65,
+    1071,
+    1480,
+    1325
+   ],
+   "crop_size": [
+    1415,
+    254
+   ],
+   "crop_stem": "scihub_s11661-013-1726-7.pdf_2_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "page-b9d507e7-1239-42de-b70a-d7ca65393dc9",
+   "det_idx": 7,
+   "cat_idx": 1,
+   "orig_image": "page-b9d507e7-1239-42de-b70a-d7ca65393dc9.png",
+   "band": "mid",
+   "lang": "traditional_chinese",
+   "source": "research_report",
+   "landing_teds": 0.5536723163841808,
+   "crop_box": [
+    152,
+    1564,
+    1471,
+    1792
+   ],
+   "crop_size": [
+    1319,
+    228
+   ],
+   "crop_stem": "page-b9d507e7-1239-42de-b70a-d7ca65393dc9_table1"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "page-fd7003ba-9af2-4b60-8c45-1e2ac1c7f474",
+   "det_idx": 7,
+   "cat_idx": 1,
+   "orig_image": "page-fd7003ba-9af2-4b60-8c45-1e2ac1c7f474.png",
+   "band": "mid",
+   "lang": "traditional_chinese",
+   "source": "research_report",
+   "landing_teds": 0.5,
+   "crop_box": [
+    109,
+    1383,
+    1454,
+    1524
+   ],
+   "crop_size": [
+    1345,
+    141
+   ],
+   "crop_stem": "page-fd7003ba-9af2-4b60-8c45-1e2ac1c7f474_table1"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "page-232d386f-6c9d-4b50-9463-89dedce995e5",
+   "det_idx": 1,
+   "cat_idx": 0,
+   "orig_image": "page-232d386f-6c9d-4b50-9463-89dedce995e5.png",
+   "band": "mid",
+   "lang": "english",
+   "source": "academic_literature",
+   "landing_teds": 0.523523447211085,
+   "crop_box": [
+    138,
+    467,
+    836,
+    1191
+   ],
+   "crop_size": [
+    698,
+    724
+   ],
+   "crop_stem": "page-232d386f-6c9d-4b50-9463-89dedce995e5_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "docstructbench_dianzishu_zhongwenzaixian-o.O-61523162.pdf_276",
+   "det_idx": 5,
+   "cat_idx": 0,
+   "orig_image": "docstructbench_dianzishu_zhongwenzaixian-o.O-61523162.pdf_276.jpg",
+   "band": "mid",
+   "lang": "simplified_chinese",
+   "source": "book",
+   "landing_teds": 0.5088827838827839,
+   "crop_box": [
+    216,
+    1020,
+    1300,
+    1869
+   ],
+   "crop_size": [
+    1084,
+    849
+   ],
+   "crop_stem": "docstructbench_dianzishu_zhongwenzaixian-o.O-61523162.pdf_276_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "scihub_mol.66.4.921.pdf_1",
+   "det_idx": 9,
+   "cat_idx": 0,
+   "orig_image": "scihub_mol.66.4.921.pdf_1.jpg",
+   "band": "mid",
+   "lang": "english",
+   "source": "academic_literature",
+   "landing_teds": 0.8191948598242716,
+   "crop_box": [
+    82,
+    1374,
+    1549,
+    2049
+   ],
+   "crop_size": [
+    1467,
+    675
+   ],
+   "crop_stem": "scihub_mol.66.4.921.pdf_1_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "notes_1ba14cb325bc448f7201b20502ecf2b5_79",
+   "det_idx": 4,
+   "cat_idx": 1,
+   "orig_image": "notes_1ba14cb325bc448f7201b20502ecf2b5_79.jpg",
+   "band": "mid",
+   "lang": "simplified_chinese",
+   "source": "note",
+   "landing_teds": 0.604665071770335,
+   "crop_box": [
+    125,
+    1202,
+    1301,
+    1862
+   ],
+   "crop_size": [
+    1176,
+    660
+   ],
+   "crop_stem": "notes_1ba14cb325bc448f7201b20502ecf2b5_79_table1"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "notes_1ba14cb325bc448f7201b20502ecf2b5_33",
+   "det_idx": 6,
+   "cat_idx": 1,
+   "orig_image": "notes_1ba14cb325bc448f7201b20502ecf2b5_33.jpg",
+   "band": "mid",
+   "lang": "simplified_chinese",
+   "source": "note",
+   "landing_teds": 0.8,
+   "crop_box": [
+    164,
+    1243,
+    1271,
+    1382
+   ],
+   "crop_size": [
+    1107,
+    139
+   ],
+   "crop_stem": "notes_1ba14cb325bc448f7201b20502ecf2b5_33_table1"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "docstructbench_llm-raw-scihub-o.O-hup.908.pdf_5",
+   "det_idx": 6,
+   "cat_idx": 0,
+   "orig_image": "docstructbench_llm-raw-scihub-o.O-hup.908.pdf_5.jpg",
+   "band": "mid",
+   "lang": "english",
+   "source": "academic_literature",
+   "landing_teds": 0.844849537037037,
+   "crop_box": [
+    764,
+    225,
+    1396,
+    695
+   ],
+   "crop_size": [
+    632,
+    470
+   ],
+   "crop_stem": "docstructbench_llm-raw-scihub-o.O-hup.908.pdf_5_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "page-573c437e-c309-4483-a038-ef2f440b104a",
+   "det_idx": 1,
+   "cat_idx": 0,
+   "orig_image": "page-573c437e-c309-4483-a038-ef2f440b104a.png",
+   "band": "mid",
+   "lang": "english",
+   "source": "book",
+   "landing_teds": 0.8467516063275496,
+   "crop_box": [
+    266,
+    386,
+    1332,
+    1188
+   ],
+   "crop_size": [
+    1066,
+    802
+   ],
+   "crop_stem": "page-573c437e-c309-4483-a038-ef2f440b104a_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "page-c7792da7-4167-4f5c-a7ca-ec0f8833f83b",
+   "det_idx": 0,
+   "cat_idx": 0,
+   "orig_image": "page-c7792da7-4167-4f5c-a7ca-ec0f8833f83b.png",
+   "band": "mid",
+   "lang": "traditional_chinese",
+   "source": "research_report",
+   "landing_teds": 0.8143441141821902,
+   "crop_box": [
+    158,
+    321,
+    1516,
+    2030
+   ],
+   "crop_size": [
+    1358,
+    1709
+   ],
+   "crop_stem": "page-c7792da7-4167-4f5c-a7ca-ec0f8833f83b_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "page-2deb83b3-abe2-442c-a544-0b6a8db464f1",
+   "det_idx": 2,
+   "cat_idx": 0,
+   "orig_image": "page-2deb83b3-abe2-442c-a544-0b6a8db464f1.png",
+   "band": "mid",
+   "lang": "english",
+   "source": "academic_literature",
+   "landing_teds": 0.7317067705152227,
+   "crop_box": [
+    237,
+    248,
+    876,
+    1915
+   ],
+   "crop_size": [
+    639,
+    1667
+   ],
+   "crop_stem": "page-2deb83b3-abe2-442c-a544-0b6a8db464f1_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "notes_1ba14cb325bc448f7201b20502ecf2b5_78",
+   "det_idx": 5,
+   "cat_idx": 1,
+   "orig_image": "notes_1ba14cb325bc448f7201b20502ecf2b5_78.jpg",
+   "band": "mid",
+   "lang": "simplified_chinese",
+   "source": "note",
+   "landing_teds": 0.7525252525252525,
+   "crop_box": [
+    135,
+    1310,
+    1342,
+    1840
+   ],
+   "crop_size": [
+    1207,
+    530
+   ],
+   "crop_stem": "notes_1ba14cb325bc448f7201b20502ecf2b5_78_table1"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "page-349417c3-e5f4-4dae-b018-7323ef36b04e",
+   "det_idx": 7,
+   "cat_idx": 1,
+   "orig_image": "page-349417c3-e5f4-4dae-b018-7323ef36b04e.png",
+   "band": "mid",
+   "lang": "simplified_chinese",
+   "source": "research_report",
+   "landing_teds": 0.6842105263157895,
+   "crop_box": [
+    389,
+    978,
+    1471,
+    1590
+   ],
+   "crop_size": [
+    1082,
+    612
+   ],
+   "crop_stem": "page-349417c3-e5f4-4dae-b018-7323ef36b04e_table1"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "eastmoney_bdbfdb8a6ab56be3ab1b40009ee648b6d250013ce653c146f2d2023bd8d14772.pdf_26",
+   "det_idx": 5,
+   "cat_idx": 0,
+   "orig_image": "eastmoney_bdbfdb8a6ab56be3ab1b40009ee648b6d250013ce653c146f2d2023bd8d14772.pdf_26.jpg",
+   "band": "mid",
+   "lang": "simplified_chinese",
+   "source": "research_report",
+   "landing_teds": 0.8391812865497076,
+   "crop_box": [
+    196,
+    539,
+    1506,
+    1102
+   ],
+   "crop_size": [
+    1310,
+    563
+   ],
+   "crop_stem": "eastmoney_bdbfdb8a6ab56be3ab1b40009ee648b6d250013ce653c146f2d2023bd8d14772.pdf_26_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "page-e7681b54-2c4a-40a2-9abe-caebba01cefb",
+   "det_idx": 4,
+   "cat_idx": 0,
+   "orig_image": "page-e7681b54-2c4a-40a2-9abe-caebba01cefb.png",
+   "band": "mid",
+   "lang": "simplified_chinese",
+   "source": "research_report",
+   "landing_teds": 0.8220812715549557,
+   "crop_box": [
+    227,
+    373,
+    1476,
+    898
+   ],
+   "crop_size": [
+    1249,
+    525
+   ],
+   "crop_stem": "page-e7681b54-2c4a-40a2-9abe-caebba01cefb_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "newspaper_2a6b4fa088699701a6fa9ccecfb5c25d_2",
+   "det_idx": 4,
+   "cat_idx": 0,
+   "orig_image": "newspaper_2a6b4fa088699701a6fa9ccecfb5c25d_2.jpg",
+   "band": "mid",
+   "lang": "english",
+   "source": "newspaper",
+   "landing_teds": 0.8437412802541142,
+   "crop_box": [
+    105,
+    306,
+    1593,
+    828
+   ],
+   "crop_size": [
+    1488,
+    522
+   ],
+   "crop_stem": "newspaper_2a6b4fa088699701a6fa9ccecfb5c25d_2_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "jiaocaineedrop_jiaocai_needrop_en_2839",
+   "det_idx": 3,
+   "cat_idx": 0,
+   "orig_image": "jiaocaineedrop_jiaocai_needrop_en_2839.jpg",
+   "band": "mid",
+   "lang": "simplified_chinese",
+   "source": "exam_paper",
+   "landing_teds": 0.7,
+   "crop_box": [
+    134,
+    224,
+    673,
+    289
+   ],
+   "crop_size": [
+    539,
+    65
+   ],
+   "crop_stem": "jiaocaineedrop_jiaocai_needrop_en_2839_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "yanbaor2_yanbaoPPT_569",
+   "det_idx": 1,
+   "cat_idx": 0,
+   "orig_image": "yanbaor2_yanbaoPPT_569.jpg",
+   "band": "mid",
+   "lang": "simplified_chinese",
+   "source": "book",
+   "landing_teds": 0.7729640167944759,
+   "crop_box": [
+    198,
+    245,
+    1468,
+    1996
+   ],
+   "crop_size": [
+    1270,
+    1751
+   ],
+   "crop_stem": "yanbaor2_yanbaoPPT_569_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "scihub_s12237-014-9873-7.pdf_4",
+   "det_idx": 1,
+   "cat_idx": 0,
+   "orig_image": "scihub_s12237-014-9873-7.pdf_4.jpg",
+   "band": "mid",
+   "lang": "english",
+   "source": "academic_literature",
+   "landing_teds": 0.8397295360191731,
+   "crop_box": [
+    421,
+    106,
+    1242,
+    2024
+   ],
+   "crop_size": [
+    821,
+    1918
+   ],
+   "crop_stem": "scihub_s12237-014-9873-7.pdf_4_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "PPT_LEP power point presentation-English-FINAL-10-31-07_page_011",
+   "det_idx": 0,
+   "cat_idx": 0,
+   "orig_image": "PPT_LEP power point presentation-English-FINAL-10-31-07_page_011.png",
+   "band": "good-en",
+   "lang": "english",
+   "source": "PPT2PDF",
+   "landing_teds": 0.9763090980200405,
+   "crop_box": [
+    15,
+    10,
+    1985,
+    1500
+   ],
+   "crop_size": [
+    1970,
+    1490
+   ],
+   "crop_stem": "PPT_LEP power point presentation-English-FINAL-10-31-07_page_011_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "docstructbench_llm-raw-scihub-o.O-s00396-003-0935-9.pdf_2",
+   "det_idx": 13,
+   "cat_idx": 0,
+   "orig_image": "docstructbench_llm-raw-scihub-o.O-s00396-003-0935-9.pdf_2.jpg",
+   "band": "good-en",
+   "lang": "english",
+   "source": "academic_literature",
+   "landing_teds": 0.9988161181709568,
+   "crop_box": [
+    124,
+    1581,
+    1528,
+    1938
+   ],
+   "crop_size": [
+    1404,
+    357
+   ],
+   "crop_stem": "docstructbench_llm-raw-scihub-o.O-s00396-003-0935-9.pdf_2_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "newspaper_2a6b4fa088699701a6fa9ccecfb5c25d_18",
+   "det_idx": 29,
+   "cat_idx": 1,
+   "orig_image": "newspaper_2a6b4fa088699701a6fa9ccecfb5c25d_18.jpg",
+   "band": "good-en",
+   "lang": "english",
+   "source": "newspaper",
+   "landing_teds": 0.9530322655377941,
+   "crop_box": [
+    114,
+    1809,
+    1590,
+    2057
+   ],
+   "crop_size": [
+    1476,
+    248
+   ],
+   "crop_stem": "newspaper_2a6b4fa088699701a6fa9ccecfb5c25d_18_table1"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "page-9390721f-e06c-47ea-8b21-0f27c72df7b7",
+   "det_idx": 1,
+   "cat_idx": 0,
+   "orig_image": "page-9390721f-e06c-47ea-8b21-0f27c72df7b7.png",
+   "band": "good-en",
+   "lang": "english",
+   "source": "academic_literature",
+   "landing_teds": 0.9780621875801413,
+   "crop_box": [
+    130,
+    168,
+    1523,
+    1050
+   ],
+   "crop_size": [
+    1393,
+    882
+   ],
+   "crop_stem": "page-9390721f-e06c-47ea-8b21-0f27c72df7b7_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "jiaocaineedrop_Chapter9.pdf_46",
+   "det_idx": 12,
+   "cat_idx": 0,
+   "orig_image": "jiaocaineedrop_Chapter9.pdf_46.jpg",
+   "band": "good-en",
+   "lang": "english",
+   "source": "exam_paper",
+   "landing_teds": 1.0,
+   "crop_box": [
+    952,
+    1149,
+    1323,
+    1414
+   ],
+   "crop_size": [
+    371,
+    265
+   ],
+   "crop_stem": "jiaocaineedrop_Chapter9.pdf_46_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "scihub_journal.pone.0166577.pdf_5",
+   "det_idx": 1,
+   "cat_idx": 0,
+   "orig_image": "scihub_journal.pone.0166577.pdf_5.jpg",
+   "band": "good-en",
+   "lang": "english",
+   "source": "academic_literature",
+   "landing_teds": 0.9572973097508523,
+   "crop_box": [
+    124,
+    170,
+    1341,
+    2005
+   ],
+   "crop_size": [
+    1217,
+    1835
+   ],
+   "crop_stem": "scihub_journal.pone.0166577.pdf_5_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "page-5d58cdf7-6d00-4ea5-97b2-358cbc0cab21",
+   "det_idx": 5,
+   "cat_idx": 0,
+   "orig_image": "page-5d58cdf7-6d00-4ea5-97b2-358cbc0cab21.png",
+   "band": "good-en",
+   "lang": "english",
+   "source": "academic_literature",
+   "landing_teds": 0.8754212533150216,
+   "crop_box": [
+    74,
+    354,
+    1582,
+    2093
+   ],
+   "crop_size": [
+    1508,
+    1739
+   ],
+   "crop_stem": "page-5d58cdf7-6d00-4ea5-97b2-358cbc0cab21_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "docstructbench_llm-raw-the-eye-o.O-TFT-Traveller.pdf_6",
+   "det_idx": 3,
+   "cat_idx": 1,
+   "orig_image": "docstructbench_llm-raw-the-eye-o.O-TFT-Traveller.pdf_6.jpg",
+   "band": "good-en",
+   "lang": "english",
+   "source": "magazine",
+   "landing_teds": 1.0,
+   "crop_box": [
+    85,
+    995,
+    315,
+    1281
+   ],
+   "crop_size": [
+    230,
+    286
+   ],
+   "crop_stem": "docstructbench_llm-raw-the-eye-o.O-TFT-Traveller.pdf_6_table1"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "scihub_j.ejcts.2011.04.042.pdf_3",
+   "det_idx": 1,
+   "cat_idx": 0,
+   "orig_image": "scihub_j.ejcts.2011.04.042.pdf_3.jpg",
+   "band": "good-en",
+   "lang": "english",
+   "source": "academic_literature",
+   "landing_teds": 0.9905270655270655,
+   "crop_box": [
+    155,
+    266,
+    1544,
+    506
+   ],
+   "crop_size": [
+    1389,
+    240
+   ],
+   "crop_stem": "scihub_j.ejcts.2011.04.042.pdf_3_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "page-14a6b411-9097-4eec-86da-92075868d243",
+   "det_idx": 0,
+   "cat_idx": 0,
+   "orig_image": "page-14a6b411-9097-4eec-86da-92075868d243.png",
+   "band": "good-en",
+   "lang": "english",
+   "source": "academic_literature",
+   "landing_teds": 0.9047928931655347,
+   "crop_box": [
+    143,
+    131,
+    831,
+    1121
+   ],
+   "crop_size": [
+    688,
+    990
+   ],
+   "crop_stem": "page-14a6b411-9097-4eec-86da-92075868d243_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "jiaocaineedrop_chem-354334.pdf_20",
+   "det_idx": 12,
+   "cat_idx": 1,
+   "orig_image": "jiaocaineedrop_chem-354334.pdf_20.jpg",
+   "band": "good-en",
+   "lang": "english",
+   "source": "colorful_textbook",
+   "landing_teds": 0.9722222222222222,
+   "crop_box": [
+    163,
+    1787,
+    1537,
+    1948
+   ],
+   "crop_size": [
+    1374,
+    161
+   ],
+   "crop_stem": "jiaocaineedrop_chem-354334.pdf_20_table1"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "jiaocaineedrop_jiaocai_needrop_en_854",
+   "det_idx": 2,
+   "cat_idx": 0,
+   "orig_image": "jiaocaineedrop_jiaocai_needrop_en_854.jpg",
+   "band": "good-en",
+   "lang": "english",
+   "source": "exam_paper",
+   "landing_teds": 0.9921717171717171,
+   "crop_box": [
+    238,
+    314,
+    1292,
+    508
+   ],
+   "crop_size": [
+    1054,
+    194
+   ],
+   "crop_stem": "jiaocaineedrop_jiaocai_needrop_en_854_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "docstructbench_llm-raw-scihub-o.O-bf03175144.pdf_4",
+   "det_idx": 7,
+   "cat_idx": 2,
+   "orig_image": "docstructbench_llm-raw-scihub-o.O-bf03175144.pdf_4.jpg",
+   "band": "good-en",
+   "lang": "english",
+   "source": "academic_literature",
+   "landing_teds": 0.950075075075075,
+   "crop_box": [
+    136,
+    1440,
+    1521,
+    1897
+   ],
+   "crop_size": [
+    1385,
+    457
+   ],
+   "crop_stem": "docstructbench_llm-raw-scihub-o.O-bf03175144.pdf_4_table2"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "page-fd04ea51-677c-4de2-8e8e-adfd791e2957",
+   "det_idx": 5,
+   "cat_idx": 0,
+   "orig_image": "page-fd04ea51-677c-4de2-8e8e-adfd791e2957.png",
+   "band": "good-en",
+   "lang": "english",
+   "source": "academic_literature",
+   "landing_teds": 1.0,
+   "crop_box": [
+    124,
+    996,
+    1418,
+    1242
+   ],
+   "crop_size": [
+    1294,
+    246
+   ],
+   "crop_stem": "page-fd04ea51-677c-4de2-8e8e-adfd791e2957_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "docstructbench_llm-raw-scihub-o.O-bf03175144.pdf_4",
+   "det_idx": 1,
+   "cat_idx": 0,
+   "orig_image": "docstructbench_llm-raw-scihub-o.O-bf03175144.pdf_4.jpg",
+   "band": "good-en",
+   "lang": "english",
+   "source": "academic_literature",
+   "landing_teds": 0.9516994266994266,
+   "crop_box": [
+    138,
+    246,
+    1520,
+    704
+   ],
+   "crop_size": [
+    1382,
+    458
+   ],
+   "crop_stem": "docstructbench_llm-raw-scihub-o.O-bf03175144.pdf_4_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "PPT_8076_MEYER_Chapter_2_-_Language_Change_page_021",
+   "det_idx": 2,
+   "cat_idx": 0,
+   "orig_image": "PPT_8076_MEYER_Chapter_2_-_Language_Change_page_021.png",
+   "band": "good-en",
+   "lang": "english",
+   "source": "PPT2PDF",
+   "landing_teds": 1.0,
+   "crop_box": [
+    100,
+    571,
+    643,
+    1029
+   ],
+   "crop_size": [
+    543,
+    458
+   ],
+   "crop_stem": "PPT_8076_MEYER_Chapter_2_-_Language_Change_page_021_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "scihub_s00586-010-1656-7.pdf_3",
+   "det_idx": 3,
+   "cat_idx": 1,
+   "orig_image": "scihub_s00586-010-1656-7.pdf_3.jpg",
+   "band": "good-en",
+   "lang": "english",
+   "source": "academic_literature",
+   "landing_teds": 1.0,
+   "crop_box": [
+    483,
+    570,
+    1525,
+    831
+   ],
+   "crop_size": [
+    1042,
+    261
+   ],
+   "crop_stem": "scihub_s00586-010-1656-7.pdf_3_table1"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "scihub_ijcac.2012040101.pdf_5",
+   "det_idx": 1,
+   "cat_idx": 0,
+   "orig_image": "scihub_ijcac.2012040101.pdf_5.jpg",
+   "band": "good-en",
+   "lang": "english",
+   "source": "academic_literature",
+   "landing_teds": 1.0,
+   "crop_box": [
+    194,
+    253,
+    1256,
+    467
+   ],
+   "crop_size": [
+    1062,
+    214
+   ],
+   "crop_stem": "scihub_ijcac.2012040101.pdf_5_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "docstructbench_llm-raw-scihub-o.O-s003950050126.pdf_6",
+   "det_idx": 1,
+   "cat_idx": 0,
+   "orig_image": "docstructbench_llm-raw-scihub-o.O-s003950050126.pdf_6.jpg",
+   "band": "good-en",
+   "lang": "english",
+   "source": "academic_literature",
+   "landing_teds": 0.9996655582310897,
+   "crop_box": [
+    111,
+    220,
+    1535,
+    1072
+   ],
+   "crop_size": [
+    1424,
+    852
+   ],
+   "crop_stem": "docstructbench_llm-raw-scihub-o.O-s003950050126.pdf_6_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "scihub_iccwamtip51612.2020.9317329.pdf_4",
+   "det_idx": 1,
+   "cat_idx": 0,
+   "orig_image": "scihub_iccwamtip51612.2020.9317329.pdf_4.jpg",
+   "band": "good-en",
+   "lang": "english",
+   "source": "academic_literature",
+   "landing_teds": 1.0,
+   "crop_box": [
+    153,
+    414,
+    1540,
+    582
+   ],
+   "crop_size": [
+    1387,
+    168
+   ],
+   "crop_stem": "scihub_iccwamtip51612.2020.9317329.pdf_4_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "docstructbench_dianzishu_zhongwenzaixian-o.O-61520814.pdf_185",
+   "det_idx": 2,
+   "cat_idx": 0,
+   "orig_image": "docstructbench_dianzishu_zhongwenzaixian-o.O-61520814.pdf_185.jpg",
+   "band": "good-zh",
+   "lang": "simplified_chinese",
+   "source": "magazine",
+   "landing_teds": 0.9356237816764132,
+   "crop_box": [
+    201,
+    475,
+    1364,
+    803
+   ],
+   "crop_size": [
+    1163,
+    328
+   ],
+   "crop_stem": "docstructbench_dianzishu_zhongwenzaixian-o.O-61520814.pdf_185_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "jiaocaineedrop_jiaocai_needrop_en_1826",
+   "det_idx": 2,
+   "cat_idx": 0,
+   "orig_image": "jiaocaineedrop_jiaocai_needrop_en_1826.jpg",
+   "band": "good-zh",
+   "lang": "simplified_chinese",
+   "source": "colorful_textbook",
+   "landing_teds": 1.0,
+   "crop_box": [
+    213,
+    483,
+    1441,
+    1618
+   ],
+   "crop_size": [
+    1228,
+    1135
+   ],
+   "crop_stem": "jiaocaineedrop_jiaocai_needrop_en_1826_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "jiaocaineedrop_jiaocai_needrop_en_3274",
+   "det_idx": 26,
+   "cat_idx": 0,
+   "orig_image": "jiaocaineedrop_jiaocai_needrop_en_3274.jpg",
+   "band": "good-zh",
+   "lang": "simplified_chinese",
+   "source": "colorful_textbook",
+   "landing_teds": 1.0,
+   "crop_box": [
+    718,
+    1336,
+    1184,
+    1419
+   ],
+   "crop_size": [
+    466,
+    83
+   ],
+   "crop_stem": "jiaocaineedrop_jiaocai_needrop_en_3274_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "jiaocaineedrop_jiaocai_needrop_en_1920",
+   "det_idx": 7,
+   "cat_idx": 0,
+   "orig_image": "jiaocaineedrop_jiaocai_needrop_en_1920.jpg",
+   "band": "good-zh",
+   "lang": "simplified_chinese",
+   "source": "exam_paper",
+   "landing_teds": 1.0,
+   "crop_box": [
+    1324,
+    1082,
+    1753,
+    1234
+   ],
+   "crop_size": [
+    429,
+    152
+   ],
+   "crop_stem": "jiaocaineedrop_jiaocai_needrop_en_1920_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "book_zh_GB115041989_extracted_page_9",
+   "det_idx": 8,
+   "cat_idx": 0,
+   "orig_image": "book_zh_GB115041989_extracted_page_9.png",
+   "band": "good-zh",
+   "lang": "simplified_chinese",
+   "source": "book",
+   "landing_teds": 0.9688920454545454,
+   "crop_box": [
+    283,
+    1234,
+    2232,
+    1617
+   ],
+   "crop_size": [
+    1949,
+    383
+   ],
+   "crop_stem": "book_zh_GB115041989_extracted_page_9_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "yanbaor2_3e1be78252e2fdfe1adf12bba38ec2a7b30699e152d61269aa6e5827f5adcc35.pdf_13",
+   "det_idx": 3,
+   "cat_idx": 0,
+   "orig_image": "yanbaor2_3e1be78252e2fdfe1adf12bba38ec2a7b30699e152d61269aa6e5827f5adcc35.pdf_13.jpg",
+   "band": "good-zh",
+   "lang": "simplified_chinese",
+   "source": "magazine",
+   "landing_teds": 0.9130434782608696,
+   "crop_box": [
+    143,
+    850,
+    1394,
+    1425
+   ],
+   "crop_size": [
+    1251,
+    575
+   ],
+   "crop_stem": "yanbaor2_3e1be78252e2fdfe1adf12bba38ec2a7b30699e152d61269aa6e5827f5adcc35.pdf_13_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "yanbaopptmerge_4304d65458262c3161cf5d0440c6a56851222ce1da3d7886cdd2320ce2222c4a.pdf_7",
+   "det_idx": 13,
+   "cat_idx": 1,
+   "orig_image": "yanbaopptmerge_4304d65458262c3161cf5d0440c6a56851222ce1da3d7886cdd2320ce2222c4a.pdf_7.jpg",
+   "band": "good-zh",
+   "lang": "simplified_chinese",
+   "source": "research_report",
+   "landing_teds": 0.9949494949494949,
+   "crop_box": [
+    465,
+    1940,
+    1382,
+    2055
+   ],
+   "crop_size": [
+    917,
+    115
+   ],
+   "crop_stem": "yanbaopptmerge_4304d65458262c3161cf5d0440c6a56851222ce1da3d7886cdd2320ce2222c4a.pdf_7_table1"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "page-3f872a77-3faf-47d6-8574-bd2e5806ff98",
+   "det_idx": 7,
+   "cat_idx": 1,
+   "orig_image": "page-3f872a77-3faf-47d6-8574-bd2e5806ff98.png",
+   "band": "good-zh",
+   "lang": "simplified_chinese",
+   "source": "research_report",
+   "landing_teds": 0.9835526315789473,
+   "crop_box": [
+    300,
+    1389,
+    1620,
+    1532
+   ],
+   "crop_size": [
+    1320,
+    143
+   ],
+   "crop_stem": "page-3f872a77-3faf-47d6-8574-bd2e5806ff98_table1"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "page-3c690b07-30d7-4e77-bf20-012f0080fb1d",
+   "det_idx": 3,
+   "cat_idx": 0,
+   "orig_image": "page-3c690b07-30d7-4e77-bf20-012f0080fb1d.png",
+   "band": "good-zh",
+   "lang": "simplified_chinese",
+   "source": "research_report",
+   "landing_teds": 0.9809502947641922,
+   "crop_box": [
+    164,
+    396,
+    1509,
+    2004
+   ],
+   "crop_size": [
+    1345,
+    1608
+   ],
+   "crop_stem": "page-3c690b07-30d7-4e77-bf20-012f0080fb1d_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "jiaocaineedrop_33137159.pdf_3",
+   "det_idx": 10,
+   "cat_idx": 0,
+   "orig_image": "jiaocaineedrop_33137159.pdf_3.jpg",
+   "band": "good-zh",
+   "lang": "simplified_chinese",
+   "source": "exam_paper",
+   "landing_teds": 1.0,
+   "crop_box": [
+    214,
+    1143,
+    467,
+    1272
+   ],
+   "crop_size": [
+    253,
+    129
+   ],
+   "crop_stem": "jiaocaineedrop_33137159.pdf_3_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "jiaocaineedrop_jiaocai_needrop_en_625",
+   "det_idx": 10,
+   "cat_idx": 1,
+   "orig_image": "jiaocaineedrop_jiaocai_needrop_en_625.jpg",
+   "band": "good-zh",
+   "lang": "simplified_chinese",
+   "source": "exam_paper",
+   "landing_teds": 1.0,
+   "crop_box": [
+    234,
+    1419,
+    544,
+    1510
+   ],
+   "crop_size": [
+    310,
+    91
+   ],
+   "crop_stem": "jiaocaineedrop_jiaocai_needrop_en_625_table1"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "docstructbench_dianzishu_zhongwenzaixian-o.O-60368448.pdf_343",
+   "det_idx": 4,
+   "cat_idx": 1,
+   "orig_image": "docstructbench_dianzishu_zhongwenzaixian-o.O-60368448.pdf_343.jpg",
+   "band": "good-zh",
+   "lang": "simplified_chinese",
+   "source": "book",
+   "landing_teds": 0.9958937198067633,
+   "crop_box": [
+    143,
+    849,
+    1364,
+    1919
+   ],
+   "crop_size": [
+    1221,
+    1070
+   ],
+   "crop_stem": "docstructbench_dianzishu_zhongwenzaixian-o.O-60368448.pdf_343_table1"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "eastmoney_d2bb183f5254ede5760932ac3118524aa7eddad551935713b435541f1525c1ee.pdf_7",
+   "det_idx": 3,
+   "cat_idx": 0,
+   "orig_image": "eastmoney_d2bb183f5254ede5760932ac3118524aa7eddad551935713b435541f1525c1ee.pdf_7.jpg",
+   "band": "good-zh",
+   "lang": "simplified_chinese",
+   "source": "research_report",
+   "landing_teds": 0.9406207827260459,
+   "crop_box": [
+    120,
+    561,
+    1158,
+    754
+   ],
+   "crop_size": [
+    1038,
+    193
+   ],
+   "crop_stem": "eastmoney_d2bb183f5254ede5760932ac3118524aa7eddad551935713b435541f1525c1ee.pdf_7_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "yanbaopptmerge_bde265c4886a63cc9a96575991522f2abfce961325fcd4884fabd9a79c423ffa.pdf_2",
+   "det_idx": 7,
+   "cat_idx": 1,
+   "orig_image": "yanbaopptmerge_bde265c4886a63cc9a96575991522f2abfce961325fcd4884fabd9a79c423ffa.pdf_2.jpg",
+   "band": "good-zh",
+   "lang": "simplified_chinese",
+   "source": "research_report",
+   "landing_teds": 1.0,
+   "crop_box": [
+    374,
+    1586,
+    1547,
+    2140
+   ],
+   "crop_size": [
+    1173,
+    554
+   ],
+   "crop_stem": "yanbaopptmerge_bde265c4886a63cc9a96575991522f2abfce961325fcd4884fabd9a79c423ffa.pdf_2_table1"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "eastmoney_8f87670d793f4415afca95380e8e46cc8517d6f97fa65a6680308bfc34fa7b5e.pdf_4",
+   "det_idx": 7,
+   "cat_idx": 1,
+   "orig_image": "eastmoney_8f87670d793f4415afca95380e8e46cc8517d6f97fa65a6680308bfc34fa7b5e.pdf_4.jpg",
+   "band": "good-zh",
+   "lang": "simplified_chinese",
+   "source": "research_report",
+   "landing_teds": 1.0,
+   "crop_box": [
+    89,
+    1450,
+    1575,
+    2147
+   ],
+   "crop_size": [
+    1486,
+    697
+   ],
+   "crop_stem": "eastmoney_8f87670d793f4415afca95380e8e46cc8517d6f97fa65a6680308bfc34fa7b5e.pdf_4_table1"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "page-632fad6b-6da9-4567-bd2d-a4763a03a314",
+   "det_idx": 3,
+   "cat_idx": 1,
+   "orig_image": "page-632fad6b-6da9-4567-bd2d-a4763a03a314.png",
+   "band": "good-zh",
+   "lang": "simplified_chinese",
+   "source": "research_report",
+   "landing_teds": 0.9722222222222222,
+   "crop_box": [
+    187,
+    692,
+    1469,
+    891
+   ],
+   "crop_size": [
+    1282,
+    199
+   ],
+   "crop_stem": "page-632fad6b-6da9-4567-bd2d-a4763a03a314_table1"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "eastmoney_6e1cdb75430fe7d7a7757754d163d1a4a8a1c2a3fca38b74a8a2e8df009f2ce0.pdf_2",
+   "det_idx": 4,
+   "cat_idx": 2,
+   "orig_image": "eastmoney_6e1cdb75430fe7d7a7757754d163d1a4a8a1c2a3fca38b74a8a2e8df009f2ce0.pdf_2.jpg",
+   "band": "good-zh",
+   "lang": "simplified_chinese",
+   "source": "research_report",
+   "landing_teds": 1.0,
+   "crop_box": [
+    825,
+    432,
+    1555,
+    1229
+   ],
+   "crop_size": [
+    730,
+    797
+   ],
+   "crop_stem": "eastmoney_6e1cdb75430fe7d7a7757754d163d1a4a8a1c2a3fca38b74a8a2e8df009f2ce0.pdf_2_table2"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "notes_1ba14cb325bc448f7201b20502ecf2b5_13",
+   "det_idx": 5,
+   "cat_idx": 0,
+   "orig_image": "notes_1ba14cb325bc448f7201b20502ecf2b5_13.jpg",
+   "band": "good-zh",
+   "lang": "simplified_chinese",
+   "source": "note",
+   "landing_teds": 0.9764428961491385,
+   "crop_box": [
+    122,
+    995,
+    1360,
+    1657
+   ],
+   "crop_size": [
+    1238,
+    662
+   ],
+   "crop_stem": "notes_1ba14cb325bc448f7201b20502ecf2b5_13_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "page-2ff22832-e343-46a7-b94f-47ed864ce486",
+   "det_idx": 5,
+   "cat_idx": 2,
+   "orig_image": "page-2ff22832-e343-46a7-b94f-47ed864ce486.png",
+   "band": "good-zh",
+   "lang": "simplified_chinese",
+   "source": "research_report",
+   "landing_teds": 0.9979166666666667,
+   "crop_box": [
+    235,
+    1679,
+    1446,
+    2149
+   ],
+   "crop_size": [
+    1211,
+    470
+   ],
+   "crop_stem": "page-2ff22832-e343-46a7-b94f-47ed864ce486_table2"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "eastmoney_34d623c64d12b5f02ffe4bff74f464b368270b1d6930192876bfe353d8fd6c30.pdf_0",
+   "det_idx": 6,
+   "cat_idx": 0,
+   "orig_image": "eastmoney_34d623c64d12b5f02ffe4bff74f464b368270b1d6930192876bfe353d8fd6c30.pdf_0.jpg",
+   "band": "good-zh",
+   "lang": "simplified_chinese",
+   "source": "research_report",
+   "landing_teds": 1.0,
+   "crop_box": [
+    101,
+    663,
+    632,
+    957
+   ],
+   "crop_size": [
+    531,
+    294
+   ],
+   "crop_stem": "eastmoney_34d623c64d12b5f02ffe4bff74f464b368270b1d6930192876bfe353d8fd6c30.pdf_0_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "eastmoney_2dea7cdb5a3e018ffec3c80eb4435de524f2a14bd32735b78f563adc355272ab.pdf_6",
+   "det_idx": 10,
+   "cat_idx": 3,
+   "orig_image": "eastmoney_2dea7cdb5a3e018ffec3c80eb4435de524f2a14bd32735b78f563adc355272ab.pdf_6.jpg",
+   "band": "bad-low",
+   "lang": "simplified_chinese",
+   "source": "research_report",
+   "landing_teds": -0.11097308488612834,
+   "crop_box": [
+    87,
+    1682,
+    1582,
+    1967
+   ],
+   "crop_size": [
+    1495,
+    285
+   ],
+   "crop_stem": "eastmoney_2dea7cdb5a3e018ffec3c80eb4435de524f2a14bd32735b78f563adc355272ab.pdf_6_table3"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "eastmoney_7f55aa1223310144165074707803522240cf20120b15f5d78fdf61eb4dcefba3.pdf_2",
+   "det_idx": 2,
+   "cat_idx": 1,
+   "orig_image": "eastmoney_7f55aa1223310144165074707803522240cf20120b15f5d78fdf61eb4dcefba3.pdf_2.jpg",
+   "band": "bad-low",
+   "lang": "simplified_chinese",
+   "source": "research_report",
+   "landing_teds": -0.09562890812890834,
+   "crop_box": [
+    31,
+    805,
+    895,
+    1717
+   ],
+   "crop_size": [
+    864,
+    912
+   ],
+   "crop_stem": "eastmoney_7f55aa1223310144165074707803522240cf20120b15f5d78fdf61eb4dcefba3.pdf_2_table1"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "page-e6c5454d-90ad-495c-85db-a416b7cd6452",
+   "det_idx": 10,
+   "cat_idx": 2,
+   "orig_image": "page-e6c5454d-90ad-495c-85db-a416b7cd6452.png",
+   "band": "bad-low",
+   "lang": "simplified_chinese",
+   "source": "research_report",
+   "landing_teds": -0.06563390313390305,
+   "crop_box": [
+    224,
+    1721,
+    1507,
+    2068
+   ],
+   "crop_size": [
+    1283,
+    347
+   ],
+   "crop_stem": "page-e6c5454d-90ad-495c-85db-a416b7cd6452_table2"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "page-dca64e05-1ce6-49ee-857a-9b5d05a87357",
+   "det_idx": 0,
+   "cat_idx": 0,
+   "orig_image": "page-dca64e05-1ce6-49ee-857a-9b5d05a87357.png",
+   "band": "bad-low",
+   "lang": "english",
+   "source": "academic_literature",
+   "landing_teds": 0.0,
+   "crop_box": [
+    355,
+    170,
+    1099,
+    2109
+   ],
+   "crop_size": [
+    744,
+    1939
+   ],
+   "crop_stem": "page-dca64e05-1ce6-49ee-857a-9b5d05a87357_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "page-69c15957-4d6d-485c-a244-04a1a8d29d37",
+   "det_idx": 5,
+   "cat_idx": 0,
+   "orig_image": "page-69c15957-4d6d-485c-a244-04a1a8d29d37.png",
+   "band": "bad-low",
+   "lang": "simplified_chinese",
+   "source": "research_report",
+   "landing_teds": 0.0,
+   "crop_box": [
+    316,
+    651,
+    1484,
+    1986
+   ],
+   "crop_size": [
+    1168,
+    1335
+   ],
+   "crop_stem": "page-69c15957-4d6d-485c-a244-04a1a8d29d37_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "page-0cbdcfa9-3248-4e54-8704-2bc73e6d29e7",
+   "det_idx": 1,
+   "cat_idx": 0,
+   "orig_image": "page-0cbdcfa9-3248-4e54-8704-2bc73e6d29e7.png",
+   "band": "bad-low",
+   "lang": "english",
+   "source": "academic_literature",
+   "landing_teds": 0.0,
+   "crop_box": [
+    147,
+    174,
+    1564,
+    1819
+   ],
+   "crop_size": [
+    1417,
+    1645
+   ],
+   "crop_stem": "page-0cbdcfa9-3248-4e54-8704-2bc73e6d29e7_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "page-35ecd651-17dd-43e6-8a6f-8f55d6796d96",
+   "det_idx": 1,
+   "cat_idx": 0,
+   "orig_image": "page-35ecd651-17dd-43e6-8a6f-8f55d6796d96.png",
+   "band": "bad-low",
+   "lang": "english",
+   "source": "academic_literature",
+   "landing_teds": 0.0,
+   "crop_box": [
+    69,
+    241,
+    1632,
+    1594
+   ],
+   "crop_size": [
+    1563,
+    1353
+   ],
+   "crop_stem": "page-35ecd651-17dd-43e6-8a6f-8f55d6796d96_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "docstructbench_dianzishu_zhongwenzaixian-o.O-61518266.pdf_149",
+   "det_idx": 4,
+   "cat_idx": 0,
+   "orig_image": "docstructbench_dianzishu_zhongwenzaixian-o.O-61518266.pdf_149.jpg",
+   "band": "bad-low",
+   "lang": "simplified_chinese",
+   "source": "book",
+   "landing_teds": 0.0,
+   "crop_box": [
+    102,
+    423,
+    1326,
+    873
+   ],
+   "crop_size": [
+    1224,
+    450
+   ],
+   "crop_stem": "docstructbench_dianzishu_zhongwenzaixian-o.O-61518266.pdf_149_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "docstructbench_dianzishu_zhongwenzaixian-o.O-61518266.pdf_149",
+   "det_idx": 8,
+   "cat_idx": 1,
+   "orig_image": "docstructbench_dianzishu_zhongwenzaixian-o.O-61518266.pdf_149.jpg",
+   "band": "bad-low",
+   "lang": "simplified_chinese",
+   "source": "book",
+   "landing_teds": 0.0,
+   "crop_box": [
+    99,
+    936,
+    1322,
+    1384
+   ],
+   "crop_size": [
+    1223,
+    448
+   ],
+   "crop_stem": "docstructbench_dianzishu_zhongwenzaixian-o.O-61518266.pdf_149_table1"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "docstructbench_llm-raw-scihub-o.O-s10555-005-1578-8.pdf_5",
+   "det_idx": 1,
+   "cat_idx": 0,
+   "orig_image": "docstructbench_llm-raw-scihub-o.O-s10555-005-1578-8.pdf_5.jpg",
+   "band": "bad-low",
+   "lang": "english",
+   "source": "academic_literature",
+   "landing_teds": 0.0,
+   "crop_box": [
+    222,
+    354,
+    1427,
+    948
+   ],
+   "crop_size": [
+    1205,
+    594
+   ],
+   "crop_stem": "docstructbench_llm-raw-scihub-o.O-s10555-005-1578-8.pdf_5_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "docstructbench_llm-raw-scihub-o.O-s10555-005-1578-8.pdf_5",
+   "det_idx": 6,
+   "cat_idx": 1,
+   "orig_image": "docstructbench_llm-raw-scihub-o.O-s10555-005-1578-8.pdf_5.jpg",
+   "band": "bad-low",
+   "lang": "english",
+   "source": "academic_literature",
+   "landing_teds": 0.0,
+   "crop_box": [
+    320,
+    1421,
+    1332,
+    1908
+   ],
+   "crop_size": [
+    1012,
+    487
+   ],
+   "crop_stem": "docstructbench_llm-raw-scihub-o.O-s10555-005-1578-8.pdf_5_table1"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "docstructbench_llm-raw-the-eye-o.O-Character%20Sheet%20-%20Form%20Fillable.pdf_2",
+   "det_idx": 0,
+   "cat_idx": 0,
+   "orig_image": "docstructbench_llm-raw-the-eye-o.O-Character%20Sheet%20-%20Form%20Fillable.pdf_2.jpg",
+   "band": "bad-low",
+   "lang": "english",
+   "source": "exam_paper",
+   "landing_teds": 0.0,
+   "crop_box": [
+    86,
+    79,
+    584,
+    327
+   ],
+   "crop_size": [
+    498,
+    248
+   ],
+   "crop_stem": "docstructbench_llm-raw-the-eye-o.O-Character%20Sheet%20-%20Form%20Fillable.pdf_2_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "docstructbench_llm-raw-the-eye-o.O-Character%20Sheet%20-%20Form%20Fillable.pdf_2",
+   "det_idx": 2,
+   "cat_idx": 2,
+   "orig_image": "docstructbench_llm-raw-the-eye-o.O-Character%20Sheet%20-%20Form%20Fillable.pdf_2.jpg",
+   "band": "bad-low",
+   "lang": "english",
+   "source": "exam_paper",
+   "landing_teds": 0.0,
+   "crop_box": [
+    593,
+    70,
+    1563,
+    532
+   ],
+   "crop_size": [
+    970,
+    462
+   ],
+   "crop_stem": "docstructbench_llm-raw-the-eye-o.O-Character%20Sheet%20-%20Form%20Fillable.pdf_2_table2"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "docstructbench_llm-raw-the-eye-o.O-Character%20Sheet%20-%20Form%20Fillable.pdf_2",
+   "det_idx": 4,
+   "cat_idx": 4,
+   "orig_image": "docstructbench_llm-raw-the-eye-o.O-Character%20Sheet%20-%20Form%20Fillable.pdf_2.jpg",
+   "band": "bad-low",
+   "lang": "english",
+   "source": "exam_paper",
+   "landing_teds": 0.0,
+   "crop_box": [
+    589,
+    1594,
+    1565,
+    1955
+   ],
+   "crop_size": [
+    976,
+    361
+   ],
+   "crop_stem": "docstructbench_llm-raw-the-eye-o.O-Character%20Sheet%20-%20Form%20Fillable.pdf_2_table4"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "docstructbench_llm-raw-the-eye-o.O-Character%20Sheet%20-%20Form%20Fillable.pdf_2",
+   "det_idx": 5,
+   "cat_idx": 5,
+   "orig_image": "docstructbench_llm-raw-the-eye-o.O-Character%20Sheet%20-%20Form%20Fillable.pdf_2.jpg",
+   "band": "bad-low",
+   "lang": "english",
+   "source": "exam_paper",
+   "landing_teds": 0.0,
+   "crop_box": [
+    600,
+    1954,
+    1563,
+    2255
+   ],
+   "crop_size": [
+    963,
+    301
+   ],
+   "crop_stem": "docstructbench_llm-raw-the-eye-o.O-Character%20Sheet%20-%20Form%20Fillable.pdf_2_table5"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "jiaocaineedrop_2017.pdf_0",
+   "det_idx": 6,
+   "cat_idx": 0,
+   "orig_image": "jiaocaineedrop_2017.pdf_0.jpg",
+   "band": "bad-low",
+   "lang": "simplified_chinese",
+   "source": "exam_paper",
+   "landing_teds": 0.0,
+   "crop_box": [
+    188,
+    707,
+    1466,
+    982
+   ],
+   "crop_size": [
+    1278,
+    275
+   ],
+   "crop_stem": "jiaocaineedrop_2017.pdf_0_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "jiaocaineedrop_jiaocai_needrop_en_1349",
+   "det_idx": 2,
+   "cat_idx": 0,
+   "orig_image": "jiaocaineedrop_jiaocai_needrop_en_1349.jpg",
+   "band": "bad-low",
+   "lang": "simplified_chinese",
+   "source": "exam_paper",
+   "landing_teds": 0.0,
+   "crop_box": [
+    76,
+    195,
+    638,
+    261
+   ],
+   "crop_size": [
+    562,
+    66
+   ],
+   "crop_stem": "jiaocaineedrop_jiaocai_needrop_en_1349_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "jiaocaineedrop_jiaocai_needrop_en_1358",
+   "det_idx": 2,
+   "cat_idx": 0,
+   "orig_image": "jiaocaineedrop_jiaocai_needrop_en_1358.jpg",
+   "band": "bad-low",
+   "lang": "en_ch_mixed",
+   "source": "exam_paper",
+   "landing_teds": 0.0,
+   "crop_box": [
+    253,
+    577,
+    1951,
+    897
+   ],
+   "crop_size": [
+    1698,
+    320
+   ],
+   "crop_stem": "jiaocaineedrop_jiaocai_needrop_en_1358_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "jiaocaineedrop_jiaocai_needrop_en_2211",
+   "det_idx": 3,
+   "cat_idx": 0,
+   "orig_image": "jiaocaineedrop_jiaocai_needrop_en_2211.jpg",
+   "band": "bad-low",
+   "lang": "simplified_chinese",
+   "source": "exam_paper",
+   "landing_teds": 0.0,
+   "crop_box": [
+    77,
+    196,
+    640,
+    263
+   ],
+   "crop_size": [
+    563,
+    67
+   ],
+   "crop_stem": "jiaocaineedrop_jiaocai_needrop_en_2211_table0"
+  },
+  {
+   "kind": "table",
+   "orig_stem": "jiaocaineedrop_jiaocai_needrop_en_3713",
+   "det_idx": 2,
+   "cat_idx": 0,
+   "orig_image": "jiaocaineedrop_jiaocai_needrop_en_3713.jpg",
+   "band": "bad-low",
+   "lang": "simplified_chinese",
+   "source": "exam_paper",
+   "landing_teds": 0.0,
+   "crop_box": [
+    259,
+    396,
+    1272,
+    506
+   ],
+   "crop_size": [
+    1013,
+    110
+   ],
+   "crop_stem": "jiaocaineedrop_jiaocai_needrop_en_3713_table0"
+  },
+  {
+   "kind": "formula",
+   "orig_stem": "page-cdd33cf6-76ce-42bb-a99c-342c861afed0",
+   "det_idx": 3,
+   "cat_idx": 0,
+   "orig_image": "page-cdd33cf6-76ce-42bb-a99c-342c861afed0.png",
+   "band": "eq-worst",
+   "lang": "simplified_chinese",
+   "source": "book",
+   "landing_teds": null,
+   "crop_box": [
+    237,
+    884,
+    1276,
+    1334
+   ],
+   "crop_size": [
+    1039,
+    450
+   ],
+   "crop_stem": "page-cdd33cf6-76ce-42bb-a99c-342c861afed0_formula0"
+  },
+  {
+   "kind": "formula",
+   "orig_stem": "page-cdb92c2f-f43f-45ef-ace7-91d4664a7834",
+   "det_idx": 1,
+   "cat_idx": 0,
+   "orig_image": "page-cdb92c2f-f43f-45ef-ace7-91d4664a7834.png",
+   "band": "eq-worst",
+   "lang": "english",
+   "source": "academic_literature",
+   "landing_teds": null,
+   "crop_box": [
+    471,
+    426,
+    1496,
+    511
+   ],
+   "crop_size": [
+    1025,
+    85
+   ],
+   "crop_stem": "page-cdb92c2f-f43f-45ef-ace7-91d4664a7834_formula0"
+  },
+  {
+   "kind": "formula",
+   "orig_stem": "page-cdb92c2f-f43f-45ef-ace7-91d4664a7834",
+   "det_idx": 3,
+   "cat_idx": 1,
+   "orig_image": "page-cdb92c2f-f43f-45ef-ace7-91d4664a7834.png",
+   "band": "eq-worst",
+   "lang": "english",
+   "source": "academic_literature",
+   "landing_teds": null,
+   "crop_box": [
+    330,
+    556,
+    719,
+    597
+   ],
+   "crop_size": [
+    389,
+    41
+   ],
+   "crop_stem": "page-cdb92c2f-f43f-45ef-ace7-91d4664a7834_formula1"
+  },
+  {
+   "kind": "formula",
+   "orig_stem": "page-dc728bd5-50a9-41e8-9e5a-d4b01e6664a2",
+   "det_idx": 1,
+   "cat_idx": 0,
+   "orig_image": "page-dc728bd5-50a9-41e8-9e5a-d4b01e6664a2.png",
+   "band": "eq-worst",
+   "lang": "english",
+   "source": "academic_literature",
+   "landing_teds": null,
+   "crop_box": [
+    270,
+    366,
+    1475,
+    513
+   ],
+   "crop_size": [
+    1205,
+    147
+   ],
+   "crop_stem": "page-dc728bd5-50a9-41e8-9e5a-d4b01e6664a2_formula0"
+  },
+  {
+   "kind": "formula",
+   "orig_stem": "page-dc728bd5-50a9-41e8-9e5a-d4b01e6664a2",
+   "det_idx": 17,
+   "cat_idx": 10,
+   "orig_image": "page-dc728bd5-50a9-41e8-9e5a-d4b01e6664a2.png",
+   "band": "eq-worst",
+   "lang": "english",
+   "source": "academic_literature",
+   "landing_teds": null,
+   "crop_box": [
+    247,
+    1423,
+    1191,
+    1520
+   ],
+   "crop_size": [
+    944,
+    97
+   ],
+   "crop_stem": "page-dc728bd5-50a9-41e8-9e5a-d4b01e6664a2_formula10"
+  },
+  {
+   "kind": "formula",
+   "orig_stem": "page-404e0471-bd71-426a-8e5a-81b8327f88e5",
+   "det_idx": 0,
+   "cat_idx": 0,
+   "orig_image": "page-404e0471-bd71-426a-8e5a-81b8327f88e5.png",
+   "band": "eq-worst",
+   "lang": "english",
+   "source": "academic_literature",
+   "landing_teds": null,
+   "crop_box": [
+    263,
+    223,
+    1376,
+    336
+   ],
+   "crop_size": [
+    1113,
+    113
+   ],
+   "crop_stem": "page-404e0471-bd71-426a-8e5a-81b8327f88e5_formula0"
+  },
+  {
+   "kind": "formula",
+   "orig_stem": "page-404e0471-bd71-426a-8e5a-81b8327f88e5",
+   "det_idx": 2,
+   "cat_idx": 1,
+   "orig_image": "page-404e0471-bd71-426a-8e5a-81b8327f88e5.png",
+   "band": "eq-worst",
+   "lang": "english",
+   "source": "academic_literature",
+   "landing_teds": null,
+   "crop_box": [
+    195,
+    565,
+    789,
+    636
+   ],
+   "crop_size": [
+    594,
+    71
+   ],
+   "crop_stem": "page-404e0471-bd71-426a-8e5a-81b8327f88e5_formula1"
+  },
+  {
+   "kind": "formula",
+   "orig_stem": "notes_1ba14cb325bc448f7201b20502ecf2b5_16",
+   "det_idx": 3,
+   "cat_idx": 0,
+   "orig_image": "notes_1ba14cb325bc448f7201b20502ecf2b5_16.jpg",
+   "band": "eq-worst",
+   "lang": "simplified_chinese",
+   "source": "note",
+   "landing_teds": null,
+   "crop_box": [
+    261,
+    505,
+    957,
+    556
+   ],
+   "crop_size": [
+    696,
+    51
+   ],
+   "crop_stem": "notes_1ba14cb325bc448f7201b20502ecf2b5_16_formula0"
+  },
+  {
+   "kind": "formula",
+   "orig_stem": "notes_1ba14cb325bc448f7201b20502ecf2b5_16",
+   "det_idx": 4,
+   "cat_idx": 1,
+   "orig_image": "notes_1ba14cb325bc448f7201b20502ecf2b5_16.jpg",
+   "band": "eq-worst",
+   "lang": "simplified_chinese",
+   "source": "note",
+   "landing_teds": null,
+   "crop_box": [
+    259,
+    571,
+    936,
+    617
+   ],
+   "crop_size": [
+    677,
+    46
+   ],
+   "crop_stem": "notes_1ba14cb325bc448f7201b20502ecf2b5_16_formula1"
+  },
+  {
+   "kind": "formula",
+   "orig_stem": "page-8524b54d-6372-4f9e-a662-5254349cfda3",
+   "det_idx": 18,
+   "cat_idx": 10,
+   "orig_image": "page-8524b54d-6372-4f9e-a662-5254349cfda3.png",
+   "band": "eq-random-en",
+   "lang": "english",
+   "source": "academic_literature",
+   "landing_teds": null,
+   "crop_box": [
+    619,
+    924,
+    1408,
+    990
+   ],
+   "crop_size": [
+    789,
+    66
+   ],
+   "crop_stem": "page-8524b54d-6372-4f9e-a662-5254349cfda3_formula10"
+  },
+  {
+   "kind": "formula",
+   "orig_stem": "page-8524b54d-6372-4f9e-a662-5254349cfda3",
+   "det_idx": 22,
+   "cat_idx": 14,
+   "orig_image": "page-8524b54d-6372-4f9e-a662-5254349cfda3.png",
+   "band": "eq-random-en",
+   "lang": "english",
+   "source": "academic_literature",
+   "landing_teds": null,
+   "crop_box": [
+    430,
+    1382,
+    1344,
+    1454
+   ],
+   "crop_size": [
+    914,
+    72
+   ],
+   "crop_stem": "page-8524b54d-6372-4f9e-a662-5254349cfda3_formula14"
+  },
+  {
+   "kind": "formula",
+   "orig_stem": "exam_paper_en-file-putnam-archive_1993_Problems_1993_page_001",
+   "det_idx": 8,
+   "cat_idx": 1,
+   "orig_image": "exam_paper_en-file-putnam-archive_1993_Problems_1993_page_001.png",
+   "band": "eq-random-en",
+   "lang": "english",
+   "source": "exam_paper",
+   "landing_teds": null,
+   "crop_box": [
+    326,
+    1154,
+    653,
+    1433
+   ],
+   "crop_size": [
+    327,
+    279
+   ],
+   "crop_stem": "exam_paper_en-file-putnam-archive_1993_Problems_1993_page_001_formula1"
+  },
+  {
+   "kind": "formula",
+   "orig_stem": "page-e13fef95-c179-4a0f-94f9-1cc970aab788",
+   "det_idx": 19,
+   "cat_idx": 16,
+   "orig_image": "page-e13fef95-c179-4a0f-94f9-1cc970aab788.png",
+   "band": "eq-random-en",
+   "lang": "english",
+   "source": "academic_literature",
+   "landing_teds": null,
+   "crop_box": [
+    219,
+    1913,
+    542,
+    1999
+   ],
+   "crop_size": [
+    323,
+    86
+   ],
+   "crop_stem": "page-e13fef95-c179-4a0f-94f9-1cc970aab788_formula16"
+  },
+  {
+   "kind": "formula",
+   "orig_stem": "exam_paper_en-file-putnam-archive_2003_Solutions_2003s_page_001",
+   "det_idx": 18,
+   "cat_idx": 5,
+   "orig_image": "exam_paper_en-file-putnam-archive_2003_Solutions_2003s_page_001.png",
+   "band": "eq-random-en",
+   "lang": "english",
+   "source": "exam_paper",
+   "landing_teds": null,
+   "crop_box": [
+    1113,
+    669,
+    1328,
+    709
+   ],
+   "crop_size": [
+    215,
+    40
+   ],
+   "crop_stem": "exam_paper_en-file-putnam-archive_2003_Solutions_2003s_page_001_formula5"
+  },
+  {
+   "kind": "formula",
+   "orig_stem": "page-1ce383cc-63a3-43c9-b6f2-7498a952b65c",
+   "det_idx": 17,
+   "cat_idx": 10,
+   "orig_image": "page-1ce383cc-63a3-43c9-b6f2-7498a952b65c.png",
+   "band": "eq-random-en",
+   "lang": "english",
+   "source": "academic_literature",
+   "landing_teds": null,
+   "crop_box": [
+    270,
+    1718,
+    1034,
+    1772
+   ],
+   "crop_size": [
+    764,
+    54
+   ],
+   "crop_stem": "page-1ce383cc-63a3-43c9-b6f2-7498a952b65c_formula10"
+  },
+  {
+   "kind": "formula",
+   "orig_stem": "yanbaopptmerge_9081a70ff98b3e7d640660a9412c447d.pdf_1287",
+   "det_idx": 84,
+   "cat_idx": 45,
+   "orig_image": "yanbaopptmerge_9081a70ff98b3e7d640660a9412c447d.pdf_1287.jpg",
+   "band": "eq-random-en",
+   "lang": "english",
+   "source": "book",
+   "landing_teds": null,
+   "crop_box": [
+    1061,
+    1338,
+    1167,
+    1418
+   ],
+   "crop_size": [
+    106,
+    80
+   ],
+   "crop_stem": "yanbaopptmerge_9081a70ff98b3e7d640660a9412c447d.pdf_1287_formula45"
+  },
+  {
+   "kind": "formula",
+   "orig_stem": "page-ae356bde-652d-44a9-9e21-76cadf5a9dea",
+   "det_idx": 5,
+   "cat_idx": 2,
+   "orig_image": "page-ae356bde-652d-44a9-9e21-76cadf5a9dea.png",
+   "band": "eq-random-en",
+   "lang": "english",
+   "source": "book",
+   "landing_teds": null,
+   "crop_box": [
+    493,
+    471,
+    1223,
+    541
+   ],
+   "crop_size": [
+    730,
+    70
+   ],
+   "crop_stem": "page-ae356bde-652d-44a9-9e21-76cadf5a9dea_formula2"
+  },
+  {
+   "kind": "formula",
+   "orig_stem": "page-37a801d0-4422-4ddb-8b45-73b259396212",
+   "det_idx": 12,
+   "cat_idx": 3,
+   "orig_image": "page-37a801d0-4422-4ddb-8b45-73b259396212.png",
+   "band": "eq-random-en",
+   "lang": "english",
+   "source": "book",
+   "landing_teds": null,
+   "crop_box": [
+    319,
+    1772,
+    1384,
+    1875
+   ],
+   "crop_size": [
+    1065,
+    103
+   ],
+   "crop_stem": "page-37a801d0-4422-4ddb-8b45-73b259396212_formula3"
+  },
+  {
+   "kind": "formula",
+   "orig_stem": "exam_paper_en-file-putnam-archive_1999_Solutions_1999s_page_002",
+   "det_idx": 31,
+   "cat_idx": 11,
+   "orig_image": "exam_paper_en-file-putnam-archive_1999_Solutions_1999s_page_002.png",
+   "band": "eq-random-en",
+   "lang": "english",
+   "source": "exam_paper",
+   "landing_teds": null,
+   "crop_box": [
+    1070,
+    1931,
+    1372,
+    2020
+   ],
+   "crop_size": [
+    302,
+    89
+   ],
+   "crop_stem": "exam_paper_en-file-putnam-archive_1999_Solutions_1999s_page_002_formula11"
+  },
+  {
+   "kind": "formula",
+   "orig_stem": "page-e721a819-6dbf-453a-a7ad-857c24f9aa3e",
+   "det_idx": 15,
+   "cat_idx": 6,
+   "orig_image": "page-e721a819-6dbf-453a-a7ad-857c24f9aa3e.png",
+   "band": "eq-random-en",
+   "lang": "english",
+   "source": "academic_literature",
+   "landing_teds": null,
+   "crop_box": [
+    383,
+    518,
+    1041,
+    644
+   ],
+   "crop_size": [
+    658,
+    126
+   ],
+   "crop_stem": "page-e721a819-6dbf-453a-a7ad-857c24f9aa3e_formula6"
+  },
+  {
+   "kind": "formula",
+   "orig_stem": "page-85377cdf-d6a2-4611-bd50-08795bf7acb6",
+   "det_idx": 22,
+   "cat_idx": 17,
+   "orig_image": "page-85377cdf-d6a2-4611-bd50-08795bf7acb6.png",
+   "band": "eq-random-en",
+   "lang": "english",
+   "source": "academic_literature",
+   "landing_teds": null,
+   "crop_box": [
+    279,
+    1936,
+    1041,
+    2020
+   ],
+   "crop_size": [
+    762,
+    84
+   ],
+   "crop_stem": "page-85377cdf-d6a2-4611-bd50-08795bf7acb6_formula17"
+  },
+  {
+   "kind": "formula",
+   "orig_stem": "page-3ec8e45c-1c38-41d2-bb9d-c50745232f2a",
+   "det_idx": 11,
+   "cat_idx": 4,
+   "orig_image": "page-3ec8e45c-1c38-41d2-bb9d-c50745232f2a.png",
+   "band": "eq-random-en",
+   "lang": "english",
+   "source": "book",
+   "landing_teds": null,
+   "crop_box": [
+    559,
+    1227,
+    1137,
+    1274
+   ],
+   "crop_size": [
+    578,
+    47
+   ],
+   "crop_stem": "page-3ec8e45c-1c38-41d2-bb9d-c50745232f2a_formula4"
+  },
+  {
+   "kind": "formula",
+   "orig_stem": "yanbaopptmerge_9081a70ff98b3e7d640660a9412c447d.pdf_1287",
+   "det_idx": 37,
+   "cat_idx": 19,
+   "orig_image": "yanbaopptmerge_9081a70ff98b3e7d640660a9412c447d.pdf_1287.jpg",
+   "band": "eq-random-en",
+   "lang": "english",
+   "source": "book",
+   "landing_teds": null,
+   "crop_box": [
+    1064,
+    646,
+    1145,
+    680
+   ],
+   "crop_size": [
+    81,
+    34
+   ],
+   "crop_stem": "yanbaopptmerge_9081a70ff98b3e7d640660a9412c447d.pdf_1287_formula19"
+  },
+  {
+   "kind": "formula",
+   "orig_stem": "page-1ce383cc-63a3-43c9-b6f2-7498a952b65c",
+   "det_idx": 10,
+   "cat_idx": 3,
+   "orig_image": "page-1ce383cc-63a3-43c9-b6f2-7498a952b65c.png",
+   "band": "eq-random-en",
+   "lang": "english",
+   "source": "academic_literature",
+   "landing_teds": null,
+   "crop_box": [
+    259,
+    511,
+    1371,
+    569
+   ],
+   "crop_size": [
+    1112,
+    58
+   ],
+   "crop_stem": "page-1ce383cc-63a3-43c9-b6f2-7498a952b65c_formula3"
+  },
+  {
+   "kind": "formula",
+   "orig_stem": "yanbaopptmerge_yanbaoPPT_1465",
+   "det_idx": 3,
+   "cat_idx": 0,
+   "orig_image": "yanbaopptmerge_yanbaoPPT_1465.jpg",
+   "band": "eq-random-zh",
+   "lang": "simplified_chinese",
+   "source": "PPT2PDF",
+   "landing_teds": null,
+   "crop_box": [
+    183,
+    1030,
+    1429,
+    1104
+   ],
+   "crop_size": [
+    1246,
+    74
+   ],
+   "crop_stem": "yanbaopptmerge_yanbaoPPT_1465_formula0"
+  },
+  {
+   "kind": "formula",
+   "orig_stem": "page-b21c7247-a843-4316-a44d-c3365077f077",
+   "det_idx": 11,
+   "cat_idx": 0,
+   "orig_image": "page-b21c7247-a843-4316-a44d-c3365077f077.png",
+   "band": "eq-random-zh",
+   "lang": "simplified_chinese",
+   "source": "book",
+   "landing_teds": null,
+   "crop_box": [
+    247,
+    1429,
+    1112,
+    1562
+   ],
+   "crop_size": [
+    865,
+    133
+   ],
+   "crop_stem": "page-b21c7247-a843-4316-a44d-c3365077f077_formula0"
+  },
+  {
+   "kind": "formula",
+   "orig_stem": "page-4b8f8a9d-e061-4207-a42e-ebf9b7090099",
+   "det_idx": 6,
+   "cat_idx": 0,
+   "orig_image": "page-4b8f8a9d-e061-4207-a42e-ebf9b7090099.png",
+   "band": "eq-random-zh",
+   "lang": "simplified_chinese",
+   "source": "book",
+   "landing_teds": null,
+   "crop_box": [
+    614,
+    1043,
+    1041,
+    1136
+   ],
+   "crop_size": [
+    427,
+    93
+   ],
+   "crop_stem": "page-4b8f8a9d-e061-4207-a42e-ebf9b7090099_formula0"
+  },
+  {
+   "kind": "formula",
+   "orig_stem": "jiaocaineedrop_33137159.pdf_3",
+   "det_idx": 5,
+   "cat_idx": 4,
+   "orig_image": "jiaocaineedrop_33137159.pdf_3.jpg",
+   "band": "eq-random-zh",
+   "lang": "simplified_chinese",
+   "source": "exam_paper",
+   "landing_teds": null,
+   "crop_box": [
+    667,
+    658,
+    865,
+    758
+   ],
+   "crop_size": [
+    198,
+    100
+   ],
+   "crop_stem": "jiaocaineedrop_33137159.pdf_3_formula4"
+  },
+  {
+   "kind": "formula",
+   "orig_stem": "jiaocaineedrop_jiaocai_needrop_en_541",
+   "det_idx": 3,
+   "cat_idx": 3,
+   "orig_image": "jiaocaineedrop_jiaocai_needrop_en_541.jpg",
+   "band": "eq-random-zh",
+   "lang": "simplified_chinese",
+   "source": "colorful_textbook",
+   "landing_teds": null,
+   "crop_box": [
+    606,
+    474,
+    804,
+    521
+   ],
+   "crop_size": [
+    198,
+    47
+   ],
+   "crop_stem": "jiaocaineedrop_jiaocai_needrop_en_541_formula3"
+  },
+  {
+   "kind": "formula",
+   "orig_stem": "page-e2fbf592-51f5-431a-8ae6-0c62e3349e89",
+   "det_idx": 10,
+   "cat_idx": 2,
+   "orig_image": "page-e2fbf592-51f5-431a-8ae6-0c62e3349e89.png",
+   "band": "eq-random-zh",
+   "lang": "simplified_chinese",
+   "source": "book",
+   "landing_teds": null,
+   "crop_box": [
+    622,
+    1081,
+    1462,
+    1167
+   ],
+   "crop_size": [
+    840,
+    86
+   ],
+   "crop_stem": "page-e2fbf592-51f5-431a-8ae6-0c62e3349e89_formula2"
+  },
+  {
+   "kind": "formula",
+   "orig_stem": "jiaocaineedrop_jiaocai_needrop_en_1496",
+   "det_idx": 10,
+   "cat_idx": 8,
+   "orig_image": "jiaocaineedrop_jiaocai_needrop_en_1496.jpg",
+   "band": "eq-random-zh",
+   "lang": "simplified_chinese",
+   "source": "colorful_textbook",
+   "landing_teds": null,
+   "crop_box": [
+    153,
+    1084,
+    380,
+    1161
+   ],
+   "crop_size": [
+    227,
+    77
+   ],
+   "crop_stem": "jiaocaineedrop_jiaocai_needrop_en_1496_formula8"
+  },
+  {
+   "kind": "formula",
+   "orig_stem": "jiaocaineedrop_jiaocai_needrop_en_2518",
+   "det_idx": 8,
+   "cat_idx": 3,
+   "orig_image": "jiaocaineedrop_jiaocai_needrop_en_2518.jpg",
+   "band": "eq-random-zh",
+   "lang": "simplified_chinese",
+   "source": "exam_paper",
+   "landing_teds": null,
+   "crop_box": [
+    191,
+    1548,
+    404,
+    1584
+   ],
+   "crop_size": [
+    213,
+    36
+   ],
+   "crop_stem": "jiaocaineedrop_jiaocai_needrop_en_2518_formula3"
+  },
+  {
+   "kind": "formula",
+   "orig_stem": "jiaocaineedrop_jiaocai_needrop_en_1761",
+   "det_idx": 11,
+   "cat_idx": 1,
+   "orig_image": "jiaocaineedrop_jiaocai_needrop_en_1761.jpg",
+   "band": "eq-random-zh",
+   "lang": "simplified_chinese",
+   "source": "colorful_textbook",
+   "landing_teds": null,
+   "crop_box": [
+    250,
+    1001,
+    426,
+    1049
+   ],
+   "crop_size": [
+    176,
+    48
+   ],
+   "crop_stem": "jiaocaineedrop_jiaocai_needrop_en_1761_formula1"
+  },
+  {
+   "kind": "formula",
+   "orig_stem": "page-74c7629d-b064-4b8f-8667-bf943f5ba367",
+   "det_idx": 19,
+   "cat_idx": 7,
+   "orig_image": "page-74c7629d-b064-4b8f-8667-bf943f5ba367.png",
+   "band": "eq-random-zh",
+   "lang": "simplified_chinese",
+   "source": "book",
+   "landing_teds": null,
+   "crop_box": [
+    240,
+    1368,
+    958,
+    1706
+   ],
+   "crop_size": [
+    718,
+    338
+   ],
+   "crop_stem": "page-74c7629d-b064-4b8f-8667-bf943f5ba367_formula7"
+  },
+  {
+   "kind": "formula",
+   "orig_stem": "jiaocaineedrop_jiaocai_needrop_en_2518",
+   "det_idx": 38,
+   "cat_idx": 24,
+   "orig_image": "jiaocaineedrop_jiaocai_needrop_en_2518.jpg",
+   "band": "eq-random-zh",
+   "lang": "simplified_chinese",
+   "source": "exam_paper",
+   "landing_teds": null,
+   "crop_box": [
+    606,
+    713,
+    829,
+    745
+   ],
+   "crop_size": [
+    223,
+    32
+   ],
+   "crop_stem": "jiaocaineedrop_jiaocai_needrop_en_2518_formula24"
+  },
+  {
+   "kind": "formula",
+   "orig_stem": "page-74c7629d-b064-4b8f-8667-bf943f5ba367",
+   "det_idx": 30,
+   "cat_idx": 14,
+   "orig_image": "page-74c7629d-b064-4b8f-8667-bf943f5ba367.png",
+   "band": "eq-random-zh",
+   "lang": "simplified_chinese",
+   "source": "book",
+   "landing_teds": null,
+   "crop_box": [
+    516,
+    1017,
+    696,
+    1050
+   ],
+   "crop_size": [
+    180,
+    33
+   ],
+   "crop_stem": "page-74c7629d-b064-4b8f-8667-bf943f5ba367_formula14"
+  },
+  {
+   "kind": "formula",
+   "orig_stem": "page-c9654418-0624-48d4-8be7-6065f45dd1f9",
+   "det_idx": 1,
+   "cat_idx": 1,
+   "orig_image": "page-c9654418-0624-48d4-8be7-6065f45dd1f9.png",
+   "band": "eq-random-zh",
+   "lang": "simplified_chinese",
+   "source": "book",
+   "landing_teds": null,
+   "crop_box": [
+    451,
+    314,
+    1182,
+    405
+   ],
+   "crop_size": [
+    731,
+    91
+   ],
+   "crop_stem": "page-c9654418-0624-48d4-8be7-6065f45dd1f9_formula1"
+  },
+  {
+   "kind": "formula",
+   "orig_stem": "book_zh_CNASGL0262018_extracted_page_82",
+   "det_idx": 2,
+   "cat_idx": 1,
+   "orig_image": "book_zh_CNASGL0262018_extracted_page_82.png",
+   "band": "eq-random-zh",
+   "lang": "simplified_chinese",
+   "source": "book",
+   "landing_teds": null,
+   "crop_box": [
+    143,
+    162,
+    370,
+    196
+   ],
+   "crop_size": [
+    227,
+    34
+   ],
+   "crop_stem": "book_zh_CNASGL0262018_extracted_page_82_formula1"
+  },
+  {
+   "kind": "formula",
+   "orig_stem": "book_zh_CNASGL0072018_extracted_page_48",
+   "det_idx": 9,
+   "cat_idx": 3,
+   "orig_image": "book_zh_CNASGL0072018_extracted_page_48.png",
+   "band": "eq-random-zh",
+   "lang": "simplified_chinese",
+   "source": "book",
+   "landing_teds": null,
+   "crop_box": [
+    147,
+    455,
+    273,
+    499
+   ],
+   "crop_size": [
+    126,
+    44
+   ],
+   "crop_stem": "book_zh_CNASGL0072018_extracted_page_48_formula3"
+  },
+  {
+   "kind": "formula",
+   "orig_stem": "page-b4b6b1d1-5fa6-42ce-8a62-8a6ddd4608f6",
+   "det_idx": 2,
+   "cat_idx": 0,
+   "orig_image": "page-b4b6b1d1-5fa6-42ce-8a62-8a6ddd4608f6.png",
+   "band": "eq-bad",
+   "lang": "english",
+   "source": "academic_literature",
+   "landing_teds": null,
+   "crop_box": [
+    411,
+    423,
+    1512,
+    836
+   ],
+   "crop_size": [
+    1101,
+    413
+   ],
+   "crop_stem": "page-b4b6b1d1-5fa6-42ce-8a62-8a6ddd4608f6_formula0"
+  },
+  {
+   "kind": "formula",
+   "orig_stem": "page-b4b6b1d1-5fa6-42ce-8a62-8a6ddd4608f6",
+   "det_idx": 5,
+   "cat_idx": 1,
+   "orig_image": "page-b4b6b1d1-5fa6-42ce-8a62-8a6ddd4608f6.png",
+   "band": "eq-bad",
+   "lang": "english",
+   "source": "academic_literature",
+   "landing_teds": null,
+   "crop_box": [
+    371,
+    1227,
+    1327,
+    1365
+   ],
+   "crop_size": [
+    956,
+    138
+   ],
+   "crop_stem": "page-b4b6b1d1-5fa6-42ce-8a62-8a6ddd4608f6_formula1"
+  },
+  {
+   "kind": "formula",
+   "orig_stem": "page-b4b6b1d1-5fa6-42ce-8a62-8a6ddd4608f6",
+   "det_idx": 7,
+   "cat_idx": 2,
+   "orig_image": "page-b4b6b1d1-5fa6-42ce-8a62-8a6ddd4608f6.png",
+   "band": "eq-bad",
+   "lang": "english",
+   "source": "academic_literature",
+   "landing_teds": null,
+   "crop_box": [
+    461,
+    1503,
+    1236,
+    1638
+   ],
+   "crop_size": [
+    775,
+    135
+   ],
+   "crop_stem": "page-b4b6b1d1-5fa6-42ce-8a62-8a6ddd4608f6_formula2"
+  },
+  {
+   "kind": "formula",
+   "orig_stem": "page-b4b6b1d1-5fa6-42ce-8a62-8a6ddd4608f6",
+   "det_idx": 8,
+   "cat_idx": 3,
+   "orig_image": "page-b4b6b1d1-5fa6-42ce-8a62-8a6ddd4608f6.png",
+   "band": "eq-bad",
+   "lang": "english",
+   "source": "academic_literature",
+   "landing_teds": null,
+   "crop_box": [
+    498,
+    1673,
+    1200,
+    1765
+   ],
+   "crop_size": [
+    702,
+    92
+   ],
+   "crop_stem": "page-b4b6b1d1-5fa6-42ce-8a62-8a6ddd4608f6_formula3"
+  },
+  {
+   "kind": "formula",
+   "orig_stem": "page-b4b6b1d1-5fa6-42ce-8a62-8a6ddd4608f6",
+   "det_idx": 10,
+   "cat_idx": 4,
+   "orig_image": "page-b4b6b1d1-5fa6-42ce-8a62-8a6ddd4608f6.png",
+   "band": "eq-bad",
+   "lang": "english",
+   "source": "academic_literature",
+   "landing_teds": null,
+   "crop_box": [
+    408,
+    1936,
+    1288,
+    1977
+   ],
+   "crop_size": [
+    880,
+    41
+   ],
+   "crop_stem": "page-b4b6b1d1-5fa6-42ce-8a62-8a6ddd4608f6_formula4"
+  },
+  {
+   "kind": "formula",
+   "orig_stem": "page-b4b6b1d1-5fa6-42ce-8a62-8a6ddd4608f6",
+   "det_idx": 11,
+   "cat_idx": 5,
+   "orig_image": "page-b4b6b1d1-5fa6-42ce-8a62-8a6ddd4608f6.png",
+   "band": "eq-bad",
+   "lang": "english",
+   "source": "academic_literature",
+   "landing_teds": null,
+   "crop_box": [
+    560,
+    1761,
+    1199,
+    1825
+   ],
+   "crop_size": [
+    639,
+    64
+   ],
+   "crop_stem": "page-b4b6b1d1-5fa6-42ce-8a62-8a6ddd4608f6_formula5"
+  },
+  {
+   "kind": "formula",
+   "orig_stem": "jiaocaineedrop_jiaocai_needrop_en_2211",
+   "det_idx": 8,
+   "cat_idx": 0,
+   "orig_image": "jiaocaineedrop_jiaocai_needrop_en_2211.jpg",
+   "band": "eq-bad",
+   "lang": "simplified_chinese",
+   "source": "exam_paper",
+   "landing_teds": 0.0,
+   "crop_box": [
+    112,
+    448,
+    631,
+    527
+   ],
+   "crop_size": [
+    519,
+    79
+   ],
+   "crop_stem": "jiaocaineedrop_jiaocai_needrop_en_2211_formula0"
+  }
+ ]
+}

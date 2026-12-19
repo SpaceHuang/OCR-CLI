@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "analysis_id": "paddleocr-vl-table-routing",
+  "date": "2026-12-09",
+  "question": "Does route-B layout (PP-DocLayoutV4 official ONNX in Rust) + Table Recognition tag routing recover the table TEDS block that collapsed to 0.0021 under whole-page naked transcription?",
+  "verdict": "GO on per-table quality — routed tables average TEDS 0.8619 (non-zero samples), EXCEEDING the ovisocr3 SLANeXt baseline (0.8476); median 0.9222; 92% of routed table samples emit valid table HTML. Full-set coverage is the remaining lever: this run routed only 150 of 458 table pages (205/665 table samples), so the full-set aggregate TEDS reads 0.2643. Routing ALL table pages projects full-set TEDS ~0.79.",
+  "method": "Hybrid full-set evaluation (the only valid subset protocol): 1,651 predictions = the naked-transcription full run + the 150 table-subset pages replaced by routed outputs, evaluated with the official quick_match against the same full GT. All non-routed pages are byte-identical to the baseline, so every delta attributes to routing. Subset-only quick_match runs were invalidated by a control experiment (naked and routed subset scores were indistinguishable and both garbage — the 1,651-GT fuzzy pairing breaks on partial prediction sets); do not score subsets directly.",
+  "quality": {
+    "full_set_aggregate": {
+      "hybrid": { "text_1_minus_edit": 0.8510, "formula_cdm": 0.8915, "table_teds": 0.2643, "reading_1_minus_edit": 0.7614 },
+      "naked_baseline": { "text_1_minus_edit": 0.8522, "formula_cdm": 0.8915, "table_teds": 0.0021, "reading_1_minus_edit": 0.7590 }
+    },
+    "per_table": {
+      "routed_pages": { "samples": 205, "mean_teds": 0.7946, "median_teds": 0.9222, "non_zero_share": "92%", "non_zero_mean_teds": 0.8619 },
+      "unrouted_pages": { "samples": 460, "mean_teds": 0.0013 },
+      "reference_ovisocr3_slanet": { "mean_teds": 0.8476 }
+    },
+    "coverage": { "table_pages_total": 458, "table_pages_routed": 150, "table_samples_total": 665, "table_samples_routed": 205 }
+  },
+  "cost": {
+    "scan": "150-page subset: 145 fully successful, 5 partial (single-page docs with table-decode failures — eastmoney/newspaper heavy tables), 142 pages emitted table HTML",
+    "layout_overhead": "route-B ONNX inference per page on CPU (quantified in the next full scan's speed ledger)",
+    "text_block": "-0.0012 from table text duplication (whole-page text keeps table prose + appended HTML) — negligible; disappears with region-suppressed whole-page decode later"
+  },
+  "next_levers": [
+    "full-set routed scan (all 458 table pages) — projected full-set TEDS ~0.79, Overall ~80-84 from the 58.19 naked baseline",
+    "table-task decode budget: the 5 partial pages are big-table decode failures (raise max tokens / chunk large tables)",
+    "markdown heading assembly from layout labels (text_block/reading_order are still naked-transcription level)",
+    "sidecar replacement: layout half is strictly better (zero Python); the SLANeXt F6 arm stays ovis-only pending this same comparison on ovis documents"
+  ],
+  "artifacts": {
+    "routed_scan": "scans/paddleocr-vl-routed/",
+    "routed_predictions": "predictions/paddleocr-vl-routed/",
+    "hybrid_predictions": "predictions/paddleocr-vl-hybrid/",
+    "naked_subset_control": "predictions/paddleocr-vl-naked-subset/ + reports/paddleocr-vl-naked-subset-quick_*",
+    "hybrid_reports": "reports/paddleocr-vl-hybrid-quick_*"
+  }
+}

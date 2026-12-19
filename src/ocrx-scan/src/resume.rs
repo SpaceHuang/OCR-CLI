@@ -126,6 +126,35 @@ fn classify_v6_complete(
     root: &Path,
     context: &ResumeContext<'_>,
 ) -> PageDisposition {
+    // Cross-model rescue provenance (design 2026-12-15 §3.3): a Complete
+    // rescued page was produced by the rescue model — the primary model's
+    // static/final identity WILL mismatch by construction, so this check
+    // must run BEFORE any identity phase (a misplacement after the static
+    // pre-compare would reprocess every rescued page). Only the artifact
+    // integrity gate applies: the merge contract guarantees the rescued
+    // output is reused verbatim (zero re-decode), never overwritten by a
+    // fresh primary-model attempt.
+    if checkpoint.rescued_by.is_some() {
+        // Input/PDF identity still applies: the rescue model produced the
+        // content, but the input document itself must not have changed.
+        let input_ok = checkpoint.compatibility.input_sha256 == context.input_sha256;
+        let pdf_ok = checkpoint.compatibility.pdf == *context.pdf;
+        if !input_ok || !pdf_ok {
+            return PageDisposition::Reprocess {
+                reason: "rescued page input/PDF identity mismatch",
+            };
+        }
+        if !artifacts_intact(checkpoint, root) {
+            return PageDisposition::Reprocess {
+                reason: "damaged rescued artifacts",
+            };
+        }
+        return PageDisposition::Reuse {
+            think_blocks_stripped: checkpoint.think_blocks_stripped,
+            truncated: false,
+            warnings: checkpoint.warnings.clone(),
+        };
+    }
     // Degenerated pages are never reused (any identity combination).
     if checkpoint.degenerated {
         return PageDisposition::Reprocess {
@@ -309,6 +338,7 @@ fn can_reuse_across_structure_availability_flip(
 mod tests {
     use super::*;
     use crate::test_support::{identity, pdf_identity, side, v5_ocr_complete, v5_pending, v6_ocr};
+    use ocrx_output::OcrIdentity;
     use std::path::PathBuf;
 
     fn context<'a>(
@@ -337,6 +367,7 @@ mod tests {
         let compatibility =
             ScanCompatibility::native_or_empty("hash", ScanRoute::NativeText, pdf_identity());
         V6Checkpoint {
+            rescued_by: None,
             page_number: 1,
             status: if complete {
                 V6Status::Complete
@@ -353,6 +384,96 @@ mod tests {
             think_blocks_stripped: 0,
             audit: None,
         }
+    }
+
+    fn v6_rescued(input_sha256: &str, complete: bool) -> V6Checkpoint {
+        let compatibility = ScanCompatibility::ocr(
+            input_sha256,
+            pdf_identity(),
+            OcrIdentity {
+                inference: identity(),
+                prompt_id: "rescue".to_owned(),
+                prompt_version: "v1".to_owned(),
+                prompt_schema_version: 1,
+                dpi: 300,
+                max_image_tokens: 2048,
+                max_output_tokens: 4096,
+                context_size: 8192,
+                batch_depth: 1,
+                decode_generation: 0,
+                pixel_width_budget: 2880,
+                pixel_height_budget: 2880,
+                page_parser_version: String::new(),
+                table_reread: false,
+                formula_reread: false,
+                layout_model_id: String::new(),
+                layout_model_assets_sha256: String::new(),
+                reread_prompt_version: String::new(),
+                reread_rules_generation: 0,
+                table_structure_reread: None,
+                regions_sha256: String::new(),
+                table_routing_model_id: String::new(),
+                table_routing_assets_sha256: String::new(),
+                table_routing_pipeline: String::new(),
+            },
+        );
+        V6Checkpoint {
+            rescued_by: Some("paddleocr-vl@region-rescue-v1".to_owned()),
+            page_number: 1,
+            status: if complete {
+                V6Status::Complete
+            } else {
+                V6Status::PendingOcr
+            },
+            compatibility,
+            output_sha256: String::new(),
+            truncated: false,
+            degenerated: false,
+            attempts: 1,
+            raw: None,
+            warnings: vec![],
+            think_blocks_stripped: 0,
+            audit: None,
+        }
+    }
+
+    #[test]
+    fn rescued_page_matching_input_reuses() {
+        let root = std::env::temp_dir().join(format!("ocrx-rescue-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join("page-0001.md"), "rescued body").unwrap();
+        std::fs::write(root.join("page-0001.json"), "{\"schema_version\":1}").unwrap();
+        let mut checkpoint = v6_rescued("hash", true);
+        checkpoint.output_sha256 =
+            ocrx_output::artifact_sha256(&root.join("page-0001.md"), &root).unwrap();
+        // Rescued pages skip static/final identity entirely — no statik or
+        // session identity needed.
+        let disposition = classify(
+            &CheckpointFile::V6(checkpoint),
+            &root,
+            &context(None, None, false),
+        );
+        assert!(matches!(disposition, PageDisposition::Reuse { .. }));
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn rescued_page_mismatched_input_reprocesses() {
+        let root = std::env::temp_dir().join(format!("ocrx-rescue-mis-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join("page-0001.md"), "rescued body").unwrap();
+        std::fs::write(root.join("page-0001.json"), "{\"schema_version\":1}").unwrap();
+        let checkpoint = v6_rescued("different-input-hash", true);
+        let disposition = classify(
+            &CheckpointFile::V6(checkpoint),
+            &root,
+            &context(None, None, false),
+        );
+        assert!(
+            matches!(disposition, PageDisposition::Reprocess { .. }),
+            "input_sha256 mismatch must reprocess"
+        );
+        let _ = std::fs::remove_dir_all(root);
     }
 
     #[test]

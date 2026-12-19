@@ -153,6 +153,27 @@ pub const OVISOCR3_CUDA_DEGENERATION_RETRY_LADDER: &[DegenerationRetryStep] = &[
     },
 ];
 
+/// The PaddleOCR-VL ladder (2026-12-11): ONE sampling rung, then the
+/// table-routing degeneration fallback takes over. The full-set v3 evidence
+/// showed the generic 4-rung ladder rescued ZERO of the 100 degenerated
+/// pages (table-dense/newspaper loops survive every grid/render/column
+/// perturbation — the failure shape is content-driven, not decode-shape
+/// driven), while the frozen penalty profile rescues at the REGION level
+/// (v3 per-region retry) and the v4 fallback rebuilds those pages from
+/// regions wholesale. Keeping one cheap rung preserves a whole-page second
+/// chance; the 3 grid/render/split rungs only burned 30-60 s per dead page.
+pub const PADDLEOCRVL_DEGENERATION_RETRY_LADDER: &[DegenerationRetryStep] =
+    &[DegenerationRetryStep {
+        perturbed: None,
+        image_tokens: None,
+        sampling: Some(RetrySampling {
+            repeat_penalty_milli: 1_200,
+            penalty_window: 64,
+        }),
+        column_split: false,
+        render_budget: None,
+    }];
+
 pub const OVISOCR3_DEGENERATION_RETRY_LADDER: &[DegenerationRetryStep] = &[
     DegenerationRetryStep {
         perturbed: None,
@@ -176,13 +197,16 @@ pub const OVISOCR3_DEGENERATION_RETRY_LADDER: &[DegenerationRetryStep] = &[
 
 /// The degeneration ladder for one ADAPTER (option-a mitigation; D-6
 /// adapter-keyed derivation): the ovisocr3 adapter runs the sampling-first
-/// order; every other adapter (and an unregistered one) runs the frozen
-/// ladder unchanged. User models inherit the ladder of their DECLARED
-/// adapter (custom-model requirement §9.1).
+/// order; paddleocr-vl runs the single sampling rung (its degeneration
+/// rescue lives in the table-routing fallback, see
+/// [`PADDLEOCRVL_DEGENERATION_RETRY_LADDER`]); every other adapter (and an
+/// unregistered one) runs the frozen ladder unchanged. User models inherit
+/// the ladder of their DECLARED adapter (custom-model requirement §9.1).
 #[must_use]
 pub fn ladder_for_adapter(adapter: &AdapterId) -> &'static [DegenerationRetryStep] {
     match adapter.as_str() {
         "ovisocr3" => OVISOCR3_DEGENERATION_RETRY_LADDER,
+        "paddleocr-vl" => PADDLEOCRVL_DEGENERATION_RETRY_LADDER,
         _ => DEGENERATION_RETRY_LADDER,
     }
 }
@@ -249,6 +273,19 @@ mod ovisocr3_ladder_tests {
         // ovisocr2 carries the adjudicated M2 rung (4 rungs).
         assert_eq!(ovisocr3.len(), 3);
         assert_eq!(ovisocr2.len(), 4);
+        // paddleocr-vl: one sampling rung — its rescue lives in the
+        // table-routing degeneration fallback, not grid/render rungs.
+        let paddle = crate::ladder_for_adapter(&AdapterId::new("paddleocr-vl").unwrap());
+        assert_eq!(paddle.len(), 1);
+        assert_eq!(
+            paddle[0].sampling,
+            Some(RetrySampling {
+                repeat_penalty_milli: 1_200,
+                penalty_window: 64,
+            })
+        );
+        assert!(paddle[0].image_tokens.is_none() && paddle[0].render_budget.is_none());
+        assert!(!paddle[0].column_split);
         let unknown = crate::ladder_for_adapter(&AdapterId::new("qwen3-vl").unwrap());
         assert_eq!(unknown.as_ptr(), ovisocr2.as_ptr());
     }

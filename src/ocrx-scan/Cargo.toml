@@ -15,6 +15,9 @@ ocrx-inference-api = { path = "../ocrx-inference-api" }
 ocrx-pdf = { path = "../ocrx-pdf" }
 ocrx-output = { path = "../ocrx-output" }
 ocrx-models = { path = "../ocrx-models" }
+ocrx-layout = { path = "../ocrx-layout" }
+ocrx-table-structure = { path = "../ocrx-table-structure" }
+ocrx-paddleocrvl = { path = "../ocrx-paddleocrvl" }
 serde.workspace = true
 serde_json.workspace = true
 image = { version = "=0.25.10", default-features = false, features = ["png"] }

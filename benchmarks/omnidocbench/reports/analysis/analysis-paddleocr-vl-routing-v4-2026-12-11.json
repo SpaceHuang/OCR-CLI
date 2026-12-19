@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "analysis_id": "paddleocr-vl-routing-v4",
+  "date": "2026-12-11",
+  "question": "The v3 tier (86.73) still carried 82 whole-page-degeneration failures (partial documents scoring near zero). Can a region-segmented fallback rebuild those pages and close more of the gap to ovisocr3 (90.87)?",
+  "verdict": "GO — zero regression, pure gain. The v4 pipeline (v3 + degeneration fallback + single-rung paddleocr-vl ladder) scores Overall 88.14 (+1.41 over v3) on the full OmniDocBench v1.6 set with ALL 1,651 pages committing as clean success (v3: 82 partial). text 0.8490 -> 0.8894 (+0.0404), reading 0.7721 -> 0.7989 (+0.0268), table TEDS 0.8588 EXACTLY unchanged, formula CDM 0.8942 -> 0.8959. en 90.70, zh 83.17 (+3.16 — the rescued pages are predominantly Chinese newspapers). Remaining gap to ovisocr3: 2.73 (text -0.039, reading -0.043, formula -0.044; table ahead).",
+  "method": "Failure forensics first: the 82 v3 partial pages are 60 newspaper multi-column layouts — whole-page transcription interleaves columns into garble and repetition-loops (the parse-side crop saves the tail but the surviving text stays column-shuffled); the generic 4-rung ladder rescued 0/100 across v1->v3. Fix (pipeline table-routing-v4): a page still degenerated/truncated AFTER its ladder is re-detected on the white-outed bitmap, decoded region-by-region through the task tags (text 'OCR:' with repetition retry, titles, plan-borne tables/formulas), and its markdown REPLACED by an XY-cut reading-order assembly (columns first — articles run down a column; a full-width masthead blocks the column cut and orders first via the row cut). Blast radius bounded: pages whose whole-page decode was fine are byte-identical (proved: the v4 full rescan reproduces the v3 predictions byte-for-byte on all non-degenerated pages — the three-split overall scores match the 82-page hybrid replacement eval to 12 decimal places). Protocol: hybrid gate first (v3 full predictions + only the 82 pages replaced -> official quick_match three-split), then the full rescan for the official record. paddleocr-vl also gets a dedicated 1-rung ladder (frozen penalty 1200/64): the 3 grid/render/split rungs only burned 30-60 s per dead page the fallback now rebuilds.",
+  "arms": {
+    "v3_full_baseline": {
+      "overall": 86.73, "en": 90.40, "zh": 80.01,
+      "text": 0.8490, "formula_cdm": 0.8942,
+      "table_teds": 0.8588, "reading": 0.7721,
+      "partial_docs": 82, "elapsed_min": 121.2
+    },
+    "v4_hybrid_gate": {
+      "note": "v3 full predictions with ONLY the 82 degenerated pages replaced by v4 outputs (control variable, ~5% coverage)",
+      "overall": 88.14, "en": 90.70, "zh": 83.17,
+      "text": 0.8894, "formula_cdm": 0.8959,
+      "table_teds": 0.8588, "reading": 0.7989
+    },
+    "v4_full_final": {
+      "overall": 88.14, "en": 90.70, "zh": 83.17,
+      "text": 0.8894, "formula_cdm": 0.8959,
+      "table_teds": 0.8588, "reading": 0.7989,
+      "low_teds_share": "10/665 (1.5%, unchanged)",
+      "partial_docs": 0,
+      "elapsed_min": 138.8,
+      "note": "score-identical to the hybrid gate at full float precision — deterministic pipeline, byte-identical good pages, and the 82-page rescue exactly accounts for the entire delta"
+    }
+  },
+  "acceptance": {
+    "degeneration_zero": "MET — partial documents 82 -> 0 (1651/1651 success); exit code 0",
+    "no_regression": "MET — table TEDS identical to 4 dp, formula +0.0017, every split up (all/en/zh all +)",
+    "cost": "138.8 min vs v3 121.2 (+17.6 = 45.7 min fallback cost on the 82 pages minus ~28 min of ladder waste removed)"
+  },
+  "residuals": {
+    "remaining_gap_to_ovisocr3_90_87": "overall 2.73; text 0.889 vs 0.928, reading 0.799 vs 0.842, formula 0.896 vs 0.940 — whole-page transcription quality on hard pages, not routing; table 0.859 is ahead of the 0.848 reference",
+    "fallback_limits": "assembly quality is bounded by PP-DocLayoutV4 region detection on newspaper-class pages; figure regions are dropped (no image captioning in this tier); header/footer/page-number classes are excluded by policy",
+    "formula_arm": "still NO-GO (see analysis-paddleocr-vl-routing-v2-2026-12-11.json); the fallback does not reopen it"
+  },
+  "artifacts": {
+    "v4_scan": "scans/paddleocr-vl-v4-full/",
+    "v4_predictions": "predictions/paddleocr-vl-v4-full/",
+    "v4_reports": "reports/paddleocr-vl-v4-full-{all,en,zh}_quick_match_*",
+    "hybrid_gate": "reports/paddleocr-vl-v4-hybrid-{all,en,zh}_quick_match_*",
+    "rescue_scan": "scans/paddleocr-vl-v4-degen82/ (the 82 v3-partial pages standalone)"
+  }
+}

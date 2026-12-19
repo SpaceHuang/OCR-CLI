@@ -443,4 +443,4 @@ python3 scripts/run-quality-gate.py \
 - [ ] 四档分数对照阈值表全部 PASS  
 - [ ] GGUF reference vs BF16 差值全部在限内  
 - [ ] 重复/截断/空白失败页均为 0  
-- [ ] 报告已归档，结论写明 GO/NO-GO 与默认 profile  
+- [ ] 报告已归档，结论写明 GO/NO-GO 与默认 profile
