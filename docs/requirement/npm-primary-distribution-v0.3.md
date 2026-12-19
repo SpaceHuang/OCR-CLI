@@ -189,9 +189,11 @@ N8 与 N9 都要有不依赖硬件的测试：用假的探测结果覆盖设备�
 
 ## 6. 验收
 
-**macOS 真机进展（2026-12-18）：**Apple M2 本机 release/Metal 构建、从冷缓存启动扫描并自动下载校验模型、真实 Metal 扫描、启动器 SIGTERM 退出码 130、checkpoint/`--resume`、Claude-only Skill 文件安装均通过；使用的是本机构建的 0.2.1 tarball，不是 registry 发布包。官方 npm 安装因包尚未发布而未验证。`spctl --assess --type execute` 对 ad-hoc 签名二进制返回 rejected，因此 Gatekeeper 项仍未通过正式验收。详细记录见 [`macOS 真机验收报告`](../test/reports/npm-primary-distribution-v0.3-macos-acceptance-2026-12-18.md)。
+**macOS 真机进展（2026-12-18）：**Apple M2 本机 release/Metal 构建、从冷缓存启动扫描并自动下载校验模型、真实 Metal 扫描、启动器 SIGTERM 退出码 130、checkpoint/`--resume`、Claude-only Skill 文件安装均通过；使用的是本机构建的 0.2.1 tarball，不是 registry 发布包。**2026-12-18 深夜补录：v0.2.1 四包 OIDC 发布完成后，官方 registry 冷装验收已完成主要路径**（详见验收报告"官方 registry 冷装验收"一节）：显式 `--include=optional` 安装成功、version/doctor/Metal 扫描/模型下载校验全过。详细记录见 [`macOS 真机验收报告`](../test/reports/npm-primary-distribution-v0.3-macos-acceptance-2026-12-18.md)。
 
-- Windows x64 与 Apple 芯片 Mac：冷缓存安装成功，各完成一次真实首次扫描（含模型下载）。macOS 当前仅完成本地 tarball 冷安装和扫描；官方 registry 安装仍待发布后验证。
+- Windows x64 与 Apple 芯片 Mac：冷缓存安装成功，各完成一次真实首次扫描（含模型下载）。macOS 已完成本地 tarball 冷安装和扫描；**官方 registry 冷装已完成主要路径**（显式 `--include=optional` 安装、version/doctor/Metal 扫描/模型下载校验全过，2026-12-18），两项待复核见下。
+- **待复核（官方 registry）：**裸 `npm install -g @ocrx/ocrx@0.2.1` 未安装 optional 平台包（临时 prefix 中缺失 darwin-arm64；显式 `--include=optional` 后成功，退出码 78 的缺包提示解法实测有效）。可能原因：发布传播未完成或 npm 11.17 的 optionalDependencies 默认行为。传播完成后复跑一次即可定论。
+- **待复核（官方 registry）：**`npx @ocrx/ocrx@0.2.1 version` 持续无输出后中止（疑似 npx 对未缓存包的安装确认提示在非 tty 下挂起）。复核时可用 `npx --yes` 对照。
 - 移除平台包后 `ocrx doctor` 退出码 78，提示含解法；不支持的平台退出码 78，提示含支持列表。
 - `ocrx version` 退出码 0，输出等于 `ocrx <发布版本>`；`ocrx doctor --report json` 的 stdout 只有一个 JSON 对象，其 `version` 字段等于发布版本。`version` 命令只有文本输出，`--report` 不是全局参数：实测 `ocrx --report json version` 报 `unsupported or incomplete command: --report`，退出码 2。
 - 进程终止按 5.3 的表逐项验证，并记录启动器与二进制的 PID：扫描中 Ctrl-C 透传 130，checkpoint 完整，`--resume` 可续扫；macOS 上只向启动器发 `SIGTERM` 后，二进制走取消路径退出，启动器透传 130，checkpoint 完整，`--resume` 可续扫；Windows 上结束启动器进程后 `ocrx.exe` 不再存在。强制杀死类 Unix 启动器后二进制继续运行，是已知限制，不计入验收。
@@ -203,7 +205,7 @@ N8 与 N9 都要有不依赖硬件的测试：用假的探测结果覆盖设备�
 - 包的内容：`bin/ocrx.exe` 的导入表含 `vulkan-1.dll`，`bin/vulkan-1.dll` 的版本与 SHA-256 有记录，`licenses/vulkan-loader/` 存在，没有第二个可执行文件。
 - N8 与 N9 有不依赖硬件的测试通过（假的探测结果与故障注入）。只有集成显卡的机器、双卡机器（摊分行为与速度）、显卡路径失败时的真机表现，有硬件就验证，没有就记为未验证。
 - DSH 0.3.0-rc.2 上 `dsh plugin add @ocrx/dsh` 成功并注册四个工具。
-- macOS 真机确认 npm 安装的发布二进制不被 Gatekeeper 拦截。当前本机 tarball 副本无 quarantine 属性且直接启动成功，但同内容 ad-hoc 签名二进制的 `spctl --assess --type execute` 返回 rejected；发布包的 Gatekeeper 验收未通过/未闭环，须发布后重验。
+- macOS 真机确认 npm 安装的发布二进制不被 Gatekeeper 拦截。**2026-12-18 官方 registry 安装验收：发布二进制无 `com.apple.quarantine` 标记，直接执行成功——npm 安装路径验收通过。**固有限制如实记录：二进制为 ad-hoc 签名，`spctl --assess --type execute` 返回 rejected（与 v0.1 一致，非回归）——只影响带 quarantine 属性的分发路径（如浏览器下载解压），npm/GitHub Release 路径不触发。如需严格策略通过需正式签名 + 公证（另行决策）。
 - 测试：启动器单测用 Node 自身冒充二进制，覆盖参数、stdio 与退出码透传，二进制无法启动，Windows 上启动器死亡后二进制终止，类 Unix 上 `SIGTERM` 转发；另有 CLI 集成与 Skill 断言；CI 覆盖 PowerShell、cmd、Git Bash、zsh。
 
 ## 7. 优先级
