@@ -24,16 +24,11 @@ function Test-Sha256([string]$Path, [string]$Expected) {
   return $actual -eq $Expected.ToLower()
 }
 
-function Detect-GpuBackend {
-  # Test-only seam for the chain smoke matrix (mirrors the OCRX_E2E_INJECT_*
-  # precedent): drives detection without touching System32; production runs
-  # never set it.
-  if ($env:OCRX_TEST_GPU_OVERRIDE -in @('cuda', 'vulkan', 'cpu')) { return $env:OCRX_TEST_GPU_OVERRIDE }
-  $sys = Join-Path $env:WINDIR 'System32'
-  if (Test-Path (Join-Path $sys 'nvcuda.dll')) { return 'cuda' }
-  if (Test-Path (Join-Path $sys 'vulkan-1.dll')) { return 'vulkan' }
-  return 'cpu'
-}
+# GPU backend detection was removed with the GPU variant promotion chain
+# (decision 8, 2026-12-17): the archive ships ONE executable — bin/ocrx.exe,
+# the Vulkan build with the CPU backend and the auto CPU fallback (N8/N9) —
+# so installer-time GPU detection no longer drives any decision. Device
+# selection is the binary's job at scan time.
 
 # The installer copies the VC++ runtime DLLs app-local into <prefix>\bin.
 # An OCRX_INSTALL_PREFIX pointing into Windows or Program Files must be
@@ -91,8 +86,6 @@ if (-not (Test-SafeInstallPrefix $Prefix)) {
 }
 
 $Offline = $env:OCRX_OFFLINE -eq '1'
-$Gpu = Detect-GpuBackend
-Write-Host "detected GPU backend: $Gpu"
 
 $TempDir = Join-Path $env:TEMP ('ocrx-install-' + [System.Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force -Path $TempDir | Out-Null
@@ -155,41 +148,15 @@ try {
   $StagingBin = Join-Path $Prefix $StagingName
   New-Item -ItemType Directory -Force -Path $StagingBin | Out-Null
   if ($ArchiveBinDir) {
-    # Copy the whole bin/ set (binary, pdfium.dll, VC++ runtime DLLs).
+    # Copy the whole bin/ set (binary, pdfium.dll, VC++ runtime DLLs, and —
+    # since decision 9 — the bundled vulkan-1.dll loader).
     Get-ChildItem -File -Path $ArchiveBinDir | Copy-Item -Destination $StagingBin -Force
-    # GPU variant promotion (W4.2; P2 T1.3 generalizes it to a priority
-    # chain): the detected backend decides the candidate order — a cuda
-    # machine tries ocrx-cuda.exe first, then ocrx-vulkan.exe; a vulkan
-    # machine tries ocrx-vulkan.exe. Every level is launch-verified
-    # (`version` exit 0); a failed level degrades to the next with an
-    # explicit log. The CPU build stays authoritative when nothing launches
-    # (it is kept as ocrx-cpu.exe only when a promotion happened).
-    $VariantOrder = @()
-    if ($Gpu -eq 'cuda') { $VariantOrder = @('ocrx-cuda.exe', 'ocrx-vulkan.exe') }
-    elseif ($Gpu -eq 'vulkan') { $VariantOrder = @('ocrx-vulkan.exe') }
-    $PromotedVariant = $null
-    foreach ($VariantName in $VariantOrder) {
-      $VariantPath = Join-Path $StagingBin $VariantName
-      if (-not (Test-Path $VariantPath -PathType Leaf)) { continue }
-      Copy-Item (Join-Path $StagingBin 'ocrx.exe') (Join-Path $StagingBin 'ocrx-cpu.exe') -Force
-      try {
-        & $VariantPath version | Out-Null
-        if ($LASTEXITCODE -eq 0) {
-          Remove-Item (Join-Path $StagingBin 'ocrx.exe') -Force
-          Move-Item $VariantPath (Join-Path $StagingBin 'ocrx.exe') -Force
-          $PromotedVariant = $VariantName
-          break
-        }
-        Remove-Item $VariantPath -Force
-        Write-Host "$VariantName failed to launch (version exit $LASTEXITCODE); trying next variant"
-      } catch {
-        Remove-Item $VariantPath -Force -ErrorAction SilentlyContinue
-        Write-Host "$VariantName could not start on this machine; trying next variant"
-      }
-    }
-    if ($PromotedVariant) {
-      Write-Host "selected GPU ($PromotedVariant) build as default ocrx.exe; CPU build kept as ocrx-cpu.exe"
-    }
+    # Decision 8 (npm-primary-distribution v0.3 §5.9): the archive ships ONE
+    # executable — bin/ocrx.exe, the Vulkan build with the CPU backend and
+    # auto CPU fallback (N8/N9). The old multi-variant promotion chain
+    # (ocrx-cuda.exe/ocrx-vulkan.exe beside a CPU baseline) is gone: there
+    # is nothing to promote and nothing to keep as ocrx-cpu.exe. Vulkan
+    # device visibility at scan time stays N8/N9's job, not the installer's.
   } else {
     Copy-Item $InstallBinary (Join-Path $StagingBin 'ocrx.exe') -Force
     if ($InstallPdfium) { Copy-Item $InstallPdfium (Join-Path $StagingBin 'pdfium.dll') -Force }
@@ -207,7 +174,8 @@ try {
   # and the old dir can be removed safely afterwards. A failed swap rolls
   # the old bin back with its foreign files untouched (nothing moved out).
   $ManagedNames = @('ocrx.exe', 'ocrx-cpu.exe', 'ocrx-vulkan.exe', 'ocrx-cuda.exe',
-                    'pdfium.dll', 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll')
+                    'pdfium.dll', 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll',
+                    'vulkan-1.dll')
   $HadExisting = Test-Path $BinDir
   $RestoredForeign = 0
   if ($HadExisting) {

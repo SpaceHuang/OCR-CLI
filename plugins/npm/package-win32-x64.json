@@ -1,14 +1,14 @@
 {
   "name": "@ocrx/ocrx-win32-x64",
   "version": "__VERSION__",
-  "description": "ocrx CLI (Windows x64 CPU build): PDF -> Markdown engine binary + bundled PDFium and CRT runtime. Installed as an optional platform package of @ocrx/dsh.",
+  "description": "ocrx CLI (Windows x64, Vulkan build with the CPU backend): PDF -> Markdown engine binary + bundled PDFium, CRT runtime, and the Vulkan loader (vulkan-1.dll). Installed as an optional platform package of @ocrx/dsh and @ocrx/ocrx.",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ocrx/OCR-CLI.git"
+    "url": "git+https://github.com/SpaceHuang/OCR-CLI.git"
   },
-  "homepage": "https://github.com/ocrx/OCR-CLI#readme",
-  "bugs": "https://github.com/ocrx/OCR-CLI/issues",
+  "homepage": "https://github.com/SpaceHuang/OCR-CLI#readme",
+  "bugs": "https://github.com/SpaceHuang/OCR-CLI/issues",
   "keywords": [
     "ocrx",
     "ocr",

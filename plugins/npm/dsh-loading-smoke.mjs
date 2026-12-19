@@ -93,16 +93,23 @@ function makeFakeCtx() {
 function main() {
   const args = parseArgs(process.argv.slice(2));
 
-  // ---- engines window (D-10): the manifest face against the locked host ----
+  // ---- engines window (decision 3, npm-primary-distribution v0.3): the
+  // manifest face against the hosts users actually run. The widened window
+  // accepts the whole 0.2/0.3 line (rc.5 lock, DSH latest 0.3.0-rc.2) and
+  // excludes 0.4.0 and its prereleases (`<0.4.0-0`).
   const repoPluginPkg = path.join(args.workspace ?? process.cwd(), 'plugins', 'ocrx-dsh', 'package.json');
   const manifest = JSON.parse(readFileSync(repoPluginPkg, 'utf8'));
   const { satisfies } = awaitImportEnginesHelper();
   if (satisfies) {
-    if (!satisfies('0.2.2-rc.5', manifest.engines.dsh, { includePrerelease: true })) {
+    const includePrerelease = { includePrerelease: true };
+    if (!satisfies('0.2.2-rc.5', manifest.engines.dsh, includePrerelease)) {
       fail('engines.dsh window must accept the locked host 0.2.2-rc.5');
     }
-    if (satisfies('0.2.3-alpha.1', manifest.engines.dsh, { includePrerelease: true })) {
-      fail('engines.dsh window must reject the upper-edge prerelease');
+    if (!satisfies('0.3.0-rc.2', manifest.engines.dsh, includePrerelease)) {
+      fail('engines.dsh window must accept the DSH latest 0.3.0-rc.2 (decision 3 precondition)');
+    }
+    if (satisfies('0.4.0-rc.1', manifest.engines.dsh, includePrerelease)) {
+      fail('engines.dsh window must reject the 0.4 line');
     }
   }
 

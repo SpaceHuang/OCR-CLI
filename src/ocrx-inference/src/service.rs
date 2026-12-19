@@ -89,6 +89,16 @@ impl InferenceServiceImpl {
     }
 }
 
+/// N9 (npm-primary-distribution v0.3 §5.6): the GPU→CPU load-failure
+/// fallback applies ONLY to the auto path. An explicitly requested device
+/// keeps its loud failure — the CLI surfaces it as a diagnosable error (the
+/// same face as an unavailable explicit device) instead of silently running
+/// on a backend the user did not ask for.
+#[must_use]
+fn fallback_to_cpu_allowed(requested_device: &str, actual_backend: &BackendId) -> bool {
+    requested_device == "auto" && actual_backend.as_str() != "cpu"
+}
+
 impl InferenceService for InferenceServiceImpl {
     /// Prepares one session (plan §5.5 fixed order; a GPU initialization
     /// failure at load time falls back to CPU with a warning and re-selects
@@ -122,6 +132,15 @@ impl InferenceService for InferenceServiceImpl {
         // 3. Device selection: explicit-unavailable fails here, before any
         // asset work.
         let requested_backend = self.devices.select(&request.requested_device)?;
+        // N8 (npm-primary-distribution v0.3 §5.6, 2026-12-17 revision): the
+        // auto path REQUIRES a discrete GPU (the select gate). A mixed
+        // discrete+iGPU host keeps llama.cpp's DEFAULT behavior — layers
+        // split across every Vulkan device — deliberately: the model is
+        // small enough that splitting buys no capacity, and "splitting
+        // slows it down / iGPU allocation fails" are both untested guesses,
+        // so no `GGML_VK_VISIBLE_DEVICES` pin. Revisit only with real
+        // dual-GPU hardware evidence (the discrete probe in probe.rs already
+        // yields loader-order indices if a pin ever needs wiring).
         // 4. Asset readiness: content check → install if missing per the
         // policy. Already-verified assets never download (idempotent).
         let installed = self.manager.verify_content_only(&manifest).is_ok();
@@ -189,8 +208,10 @@ impl InferenceService for InferenceServiceImpl {
         };
         let handle = match gpu_attempt {
             Ok(handle) => handle,
+            // N9: the fallback rides the AUTO path only; an explicit device
+            // falls through to the loud `Err(error)` arm below.
             Err(InferenceError::RuntimeInitialization(error))
-                if actual_backend.as_str() != "cpu" =>
+                if fallback_to_cpu_allowed(&request.requested_device, &actual_backend) =>
             {
                 // GPU→CPU fallback: actual identity and report must say CPU,
                 // and the batch depth re-selects to the floor (16→8).
@@ -530,6 +551,25 @@ mod tests {
             adapter: Box::new(ocrx_ovisocr2::adapter::OvisProtocolAdapter::new()),
             identity: identity(),
         }
+    }
+
+    #[test]
+    fn gpu_load_failure_fallback_is_an_auto_path_only() {
+        // N9 (npm-primary-distribution v0.3 §5.6): a GPU initialization
+        // failure falls back to CPU only when the user asked for `auto`;
+        // an explicit device keeps its loud failure.
+        let vulkan = BackendId::new("vulkan").unwrap();
+        let cpu = BackendId::new("cpu").unwrap();
+        assert!(fallback_to_cpu_allowed("auto", &vulkan));
+        assert!(
+            !fallback_to_cpu_allowed("auto", &cpu),
+            "cpu never falls back"
+        );
+        assert!(
+            !fallback_to_cpu_allowed("vulkan", &vulkan),
+            "an explicit device keeps the diagnosable failure (N9)"
+        );
+        assert!(!fallback_to_cpu_allowed("cuda", &vulkan));
     }
 
     #[test]

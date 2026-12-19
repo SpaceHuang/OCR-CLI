@@ -1,6 +1,6 @@
 # OCRX npm 主线安装需求 v0.3
 
-状态：需求复审通过。2026-12-17 第三轮复审的结论是 PASS、无阻断项，前两轮的阻断项都已关闭，报告在 `docs/review/npm-primary-distribution-v0.3-requirement-review-2026-12-17-re-review-3.md`。可以进入实现与 CI 验证；尚未实测的部分（loader 的 CI 来源、打包脚本改造、无 loader 的干净环境、独显与集显矩阵）按 5.9 与第 6 节的门禁处理。九项决策已确认；决策 1（包名）修订为 `@ocrx/ocrx`，决策 6 改为首发即 0.2.1，决策 7 新增 N7，决策 8 把 Windows 平台包换成 Vulkan 构建并新增 N8 与 N9，决策 9 随包提供 Vulkan loader；主包启动器已实现（`packages/ocrx/`，未发布）
+状态：需求复审通过，PR #33 已合并至 `main`（`bfc2ba8`）。2026-12-18 完成 Apple M2 真机 macOS 部分验收：本机 release/Metal 构建、隔离本地 npm tarball 安装、冷缓存扫描触发模型下载、真实 Metal 扫描、SIGTERM 取消与续扫均通过。官方 npm registry 冷安装仍被未发布（404）阻断；`spctl` 对 ad-hoc 签名构建严格评估拒绝，Gatekeeper 发布包验收未闭环。详细证据见 [`docs/test/reports/npm-primary-distribution-v0.3-macos-acceptance-2026-12-18.md`](../test/reports/npm-primary-distribution-v0.3-macos-acceptance-2026-12-18.md)。尚未实测的 Windows Vulkan loader 来源、无 loader 干净环境、独显与集显矩阵等仍按 5.9 与第 6 节门禁处理。九项决策已确认；决策 1（包名）修订为 `@ocrx/ocrx`，决策 6 改为首发即 0.2.1，决策 7 新增 N7，决策 8 把 Windows 平台包换成 Vulkan 构建并新增 N8 与 N9，决策 9 随包提供 Vulkan loader；主包启动器已实现（`packages/ocrx/`，npm 尚未发布）。
 日期：2026-12-16（2026-12-17 追加决策 8 的更正与决策 9，第三轮复审通过）
 适用产品：`ocrx`：新增 npm 主包与启动器，调整 `@ocrx/dsh`，重写 Skill 与文档，Windows 平台包换成 Vulkan 构建
 范围边界：只解决"能正常访问 GitHub 与 npm 的用户如何方便地安装"。国内网络适配、`ocrx gpu install` 与 CUDA 变体见 `followup-china-network-and-gpu.md`；Windows 默认构建带 Vulkan 后端与两条降级规则属于本文档（决策 8）。
@@ -99,7 +99,7 @@ Windows 一列已实测。macOS 一列均未实测：Ctrl-C 与强杀两行按�
 
 ### 5.4 `@ocrx/dsh`
 
-- 在 DSH 0.3.0-rc.2 上通过装载冒烟后扩窗到 `>=0.2.2-rc.5 <0.4.0-0`（已决策）。
+- 在 DSH 0.3.0-rc.2 上通过装载冒烟后扩窗到 `>=0.2.2-rc.5 <0.4.0-0`（已决策；**冒烟已于 2026-12-17 通过**，见第 9 节）。
 - `binary_not_found` 先判断平台是否支持：不支持就直说，支持再给重装与 `Config.command`。
 - 依赖关系不变，仍用 `optionalDependencies`。发布单独受 DSH 窗口门禁约束。
 
@@ -121,12 +121,12 @@ Windows 一列已实测。macOS 一列均未实测：Ctrl-C 与强杀两行按�
 | N3 | `doctor` 增加 `model_installed`、`recommended_selection`、`binary_source`，文本模式给出下一步 | P1 |
 | N6 | 扫描进度实时输出；每页耗时预估等有实测数据再做 | P1 |
 | N7 | 在 `src/ocrx-cli/Cargo.toml` 里为 `ctrlc` 依赖启用 `termination` feature，让 `SIGTERM` 与 `SIGHUP` 进入现有的取消处理器：第一次请求取消，第二次退出 130。现在只处理 `SIGINT`，`SIGTERM` 会由系统直接终止进程。启用后，下载过程的清理守卫也会收到 `SIGTERM`，清理 `.part` 文件并以 130 退出，实现时确认 | P0 |
-| N8 | `--device auto` 只在存在独立显卡时选 Vulkan。现在 `vulkan_available` 只要求存在一个 Vulkan 物理设备，集显也算，`auto` 会把模型卸载到集显上（`src/ocrx-inference/src/probe.rs:56-68`）；llama.cpp 默认还会把独显与集显一起用上。改为：没有独立显卡时用 CPU；同时有独显与集显时只用独显（后者未验证）。显式 `--device vulkan` 时不加这条限制 | P0 |
+| N8 | `--device auto` 只在存在独立显卡时选 Vulkan。现在 `vulkan_available` 只要求存在一个 Vulkan 物理设备，集显也算，`auto` 会把模型卸载到集显上（`src/ocrx-inference/src/probe.rs:56-68`）。改为：没有独立显卡时用 CPU。显式 `--device vulkan` 时不加这条限制。**2026-12-17 修订（缩减）**：原稿还要求"同时有独显与集显时只用独显"，该限制不实现——llama.cpp 默认会把层摊到所有 Vulkan 卡上，模型小到摊分买不来容量、但"摊分拖速/集显分配失败"都只是推测，没有双卡真机作证；为推测去写环境变量（edition 2024 的 `set_var` 是 unsafe，工作区禁用）不成比例。双卡行为按上游默认发布，如实记录 | P0 |
 | N9 | `--device auto` 下显卡初始化或模型加载失败时，自动改用 CPU 并在 stderr 说明，而不是直接报错退出。显式指定设备时保持现状（退出码 6） | P0 |
 
 N8 与 N9 来自决策 8。平台包换成 Vulkan 构建之后，所有 Windows 用户都会走这条新路径，所以降级规则必须与平台包同批上线。它们的前提是进程能启动，见 A10 与决策 9。
 
-N8 与 N9 都要有不依赖硬件的测试：用假的探测结果覆盖设备选择（有独显、只有集显、没有设备、同时有独显与集显），用故障注入覆盖显卡路径失败后改用 CPU。真机矩阵作为发布证据，没有相应硬件时记为未验证。
+N8 与 N9 都要有不依赖硬件的测试：用假的探测结果覆盖设备选择（有独显、只有集显、没有设备），用故障注入覆盖显卡路径失败后改用 CPU。真机矩阵作为发布证据，没有相应硬件时记为未验证。
 
 ### 5.7 Skill（替换 `assets/skills/ocrx/SKILL.md`）
 
@@ -189,7 +189,9 @@ N8 与 N9 都要有不依赖硬件的测试：用假的探测结果覆盖设备�
 
 ## 6. 验收
 
-- Windows x64 与 Apple 芯片 Mac：冷缓存安装成功，各完成一次真实首次扫描（含模型下载）。
+**macOS 真机进展（2026-12-18）：**Apple M2 本机 release/Metal 构建、从冷缓存启动扫描并自动下载校验模型、真实 Metal 扫描、启动器 SIGTERM 退出码 130、checkpoint/`--resume`、Claude-only Skill 文件安装均通过；使用的是本机构建的 0.2.1 tarball，不是 registry 发布包。官方 npm 安装因包尚未发布而未验证。`spctl --assess --type execute` 对 ad-hoc 签名二进制返回 rejected，因此 Gatekeeper 项仍未通过正式验收。详细记录见 [`macOS 真机验收报告`](../test/reports/npm-primary-distribution-v0.3-macos-acceptance-2026-12-18.md)。
+
+- Windows x64 与 Apple 芯片 Mac：冷缓存安装成功，各完成一次真实首次扫描（含模型下载）。macOS 当前仅完成本地 tarball 冷安装和扫描；官方 registry 安装仍待发布后验证。
 - 移除平台包后 `ocrx doctor` 退出码 78，提示含解法；不支持的平台退出码 78，提示含支持列表。
 - `ocrx version` 退出码 0，输出等于 `ocrx <发布版本>`；`ocrx doctor --report json` 的 stdout 只有一个 JSON 对象，其 `version` 字段等于发布版本。`version` 命令只有文本输出，`--report` 不是全局参数：实测 `ocrx --report json version` 报 `unsupported or incomplete command: --report`，退出码 2。
 - 进程终止按 5.3 的表逐项验证，并记录启动器与二进制的 PID：扫描中 Ctrl-C 透传 130，checkpoint 完整，`--resume` 可续扫；macOS 上只向启动器发 `SIGTERM` 后，二进制走取消路径退出，启动器透传 130，checkpoint 完整，`--resume` 可续扫；Windows 上结束启动器进程后 `ocrx.exe` 不再存在。强制杀死类 Unix 启动器后二进制继续运行，是已知限制，不计入验收。
@@ -199,9 +201,9 @@ N8 与 N9 都要有不依赖硬件的测试：用假的探测结果覆盖设备�
 - 有 loader、没有可用设备（`VK_ICD_FILENAMES` 指向不存在的文件）：`--device auto` 用 CPU 完成扫描，`--device vulkan` 退出码 6。
 - 没有 loader 的干净 Windows：`ocrx version` 退出码 0，`ocrx doctor` 选 CPU，完成一次真实扫描；`vulkan-1.dll` 位于平台包的 `bin/` 目录，与 `ocrx.exe` 同级。
 - 包的内容：`bin/ocrx.exe` 的导入表含 `vulkan-1.dll`，`bin/vulkan-1.dll` 的版本与 SHA-256 有记录，`licenses/vulkan-loader/` 存在，没有第二个可执行文件。
-- N8 与 N9 有不依赖硬件的测试通过（假的探测结果与故障注入）。只有集成显卡的机器、同时有独显与集显的机器、显卡路径失败时的真机表现，有硬件就验证，没有就记为未验证。
+- N8 与 N9 有不依赖硬件的测试通过（假的探测结果与故障注入）。只有集成显卡的机器、双卡机器（摊分行为与速度）、显卡路径失败时的真机表现，有硬件就验证，没有就记为未验证。
 - DSH 0.3.0-rc.2 上 `dsh plugin add @ocrx/dsh` 成功并注册四个工具。
-- macOS 真机确认 npm 安装的二进制不被 Gatekeeper 拦截。
+- macOS 真机确认 npm 安装的发布二进制不被 Gatekeeper 拦截。当前本机 tarball 副本无 quarantine 属性且直接启动成功，但同内容 ad-hoc 签名二进制的 `spctl --assess --type execute` 返回 rejected；发布包的 Gatekeeper 验收未通过/未闭环，须发布后重验。
 - 测试：启动器单测用 Node 自身冒充二进制，覆盖参数、stdio 与退出码透传，二进制无法启动，Windows 上启动器死亡后二进制终止，类 Unix 上 `SIGTERM` 转发；另有 CLI 集成与 Skill 断言；CI 覆盖 PowerShell、cmd、Git Bash、zsh。
 
 ## 7. 优先级
@@ -213,7 +215,7 @@ N8 与 N9 都要有不依赖硬件的测试：用假的探测结果覆盖设备�
 
 1. **主包名 `@ocrx/ocrx`，命令名 `ocrx`（2026-12-16 修订，原定 `ocrx`）。** 不带 scope 的 `ocrx` 被 npm 以"与已有包名 rx、ora、cpx、crc、docx 过于相似"拒绝注册，这是服务端的防抢注规则。带 scope 的名字不受该检查，又落在已有的 `@ocrx` 组织里，别人无法占用；只授权 `@ocrx` scope 的发布令牌也能用。想要回不带 scope 的名字只能向 npm Support 申诉，周期与结果都不可控，不作为计划内的路。过程中曾误发 `@ocrx/cli@0.2.0`，当天已删除，官方源查询为 404。
 2. **启动器退出码 78。** 新增的专用值，写入 README 退出码表；真实 CLI 不会产生它。
-3. **`engines.dsh` 扩到 `>=0.2.2-rc.5 <0.4.0-0`。** 前提是在 DSH 0.3.0-rc.2 上通过装载冒烟。0.3 线里未验证的补丁版本由 DSH 版本跟踪任务（P1）兜底。
+3. **`engines.dsh` 扩到 `>=0.2.2-rc.5 <0.4.0-0`。** 前提是在 DSH 0.3.0-rc.2 上通过装载冒烟——**2026-12-17 已通过**（隔离环境：node 24.9.0 便携版 + dsh 0.3.0-rc.2 + pnpm 11，`dsh plugin add` 成功、四个工具与命令/Skill 提供者注册、Config 校验、卸载无残留，证据见第 9 节）。0.3 线里未验证的补丁版本由 DSH 版本跟踪任务（P1）兜底。
 4. **`scan` 保留自动下载。** 人类直接使用的行为不变；Agent 路径由 Skill 规定先装模型、再带 `--offline` 扫描。取消自动下载属于破坏性变更，下个版本单独评估。
 5. **首次使用的改动只留 N2 与 N4，N3 降到 P1。** N3 的能力暂由 `doctor` 的 `installed_profiles` 与现有的 `ocrx model recommend` 替代。
 6. **首发即 0.2.1（2026-12-16 评审后修订）。** 原先的"先发 0.2.0"被否决：它违反第 7 节"Skill 重写必须与主包同批上线"，而且不公告也挡不住用户从 `latest` 装到带旧 Skill 的版本。包名已在 `@ocrx` 组织内，不存在被抢的问题，没有抢发布的理由。`@ocrx/ocrx` 的首个公开版本就是 0.2.1，首发按 5.9 的引导步骤执行。
@@ -247,3 +249,5 @@ N8 与 N9 都要有不依赖硬件的测试：用假的探测结果覆盖设备�
 - Vulkan loader 硬依赖（2026-12-17 实测与源码核对）：`dumpbin -dependents` 显示探测构建的 `ocrx.exe` 在普通导入表里列出 `vulkan-1.dll`，共导入 4 个函数：`vkGetInstanceProcAddr`、`vkGetDeviceProcAddr`、`vkGetPhysicalDeviceFeatures2`、`vkCmdCopyBuffer`。前三个在 `ggml-vulkan.cpp` 里被直接调用，第四个在 `ggml-vulkan-buffers.cpp:402,685`。链接指令是 `llama-cpp-sys-2` 的 `build.rs:1041-1043`（`cargo:rustc-link-lib=vulkan-1`），CMake 里另有 `target_link_libraries(ggml-vulkan PRIVATE Vulkan::Vulkan)`。Rust 侧不是来源：`Cargo.lock` 里 `ash` 依赖 `libloading`，即启用了运行时加载。已发布的 CPU 版 `ocrx.exe` 只导入 `advapi32`、`bcryptprimitives` 与三个 VC++ 运行库。Windows 本体不带 loader：本机 `System32\vulkan-1.dll` 是 1,730,096 字节、版本 1.4.341，由 Microsoft Windows Hardware Compatibility Publisher 签名，创建日期与显卡驱动的安装日期一致。
 - 无 loader 模拟（2026-12-17，在探测构建的副本上进行）：把副本里的 `vulkan-1.dll` 字样改成系统里不存在的 `vulkan-X.dll`，不改任何系统文件。找不到任何 loader 时，`version` 的退出码是 `0xC0000135`，stdout 为空，`main` 没有执行。在副本旁放一份改名为 `vulkan-X.dll` 的 loader 后：`version` 退出码 0；驱动可达时 `doctor` 报 `Vulkan`；再用 `VK_ICD_FILENAMES` 屏蔽设备，`doctor` 报 `Cpu`，显式 `--device vulkan` 退出码 6。这证明随包提供 loader 在当前二进制上可行，但不能代替 5.9 第 9 项的真机验收。
 - 体积（2026-12-17 重算）：Vulkan 构建的 `ocrx.exe` 是 78,254,592 字节，`gzip -9` 后 25,183,121 字节。已发布的 CPU 平台包是 7,487,138 字节，其中 `ocrx.exe` 压缩后约 3.5 MB，`pdfium.dll` 约 3.7 MB。按同口径估算，换成 Vulkan 构建并加入 loader（压缩后 475,167 字节）后约 30 MB。
+- DSH 0.3.0-rc.2 装载冒烟（2026-12-17，隔离环境）：node 24.9.0 便携版（npmmirror 二进制）+ `npm install -g @deepseek-ai/dsh@0.3.0-rc.2 pnpm@11`（装入临时前缀，`dsh --version` 报 0.3.0-rc.2），`DSH_HOME` 指向临时目录；`npm pack` 出 `ocrx-dsh-0.2.1.tgz`，`npm_config_ignore_workspace_root_check=true dsh plugin --profile ci add <绝对路径>` 装载成功（pnpm 11.29.1）；`dsh-loading-smoke.mjs` 通过（四工具 + /ocrx 命令 + Skill 提供者注册、enableModelInstall=false 不注册安装工具、非法 Config 抛错、manifest 对放宽窗口的断言），随后 remove + `--verify-removed` 无残留。脚本中要求拒绝 `0.2.3-alpha.1` 的旧断言随决策 3 一并修正（现在断言接受 0.3.0-rc.2、拒绝 0.4 线）。冒烟里 locateBinary 报 `bundled`（本机 pnpm store 有缓存的平台包），not-found 分支由 CI runner 与单测覆盖。
+- macOS 真机验收（2026-12-18，Mac14,3 / Apple M2 / macOS 26.5.2）：`cargo build --release --locked -p ocrx` 产出 arm64 Metal 二进制，doctor 报 `backend=Metal`、`metal_available=true`；固定 PDFium arm64 archive 的 SHA-256 校验通过。将本地打包的 launcher 与 darwin-arm64 tarball 冷安装到独立 npm prefix 后，`ocrx version` 与 doctor JSON 契约通过。首次扫描使用全新 `OCRX_MODEL_CACHE`，自动下载 OvisOCR3 模型和 mmproj，进度可见、SHA-256 与大小校验通过，fixture 图片 PDF 真实 Metal 扫描成功。对 launcher PID 61203 单独发 SIGTERM，CLI 子进程 PID 61209 退出，launcher 透传 130；checkpoint 留存，取消后 12 份输入经 `--resume` 全部成功。隔离 HOME 下只安装 Claude Skill，内容含真实二进制路径。`npm view @ocrx/ocrx@0.2.1` 返回 404，故 registry 冷安装/npx 未验证；本地 tarball 的可执行文件无 quarantine 且直接运行成功，但自建产物为 ad-hoc 签名，`spctl` 严格评估返回 rejected，Gatekeeper 验收未闭环。完整记录见 [`macOS 真机验收报告`](../test/reports/npm-primary-distribution-v0.3-macos-acceptance-2026-12-18.md)。

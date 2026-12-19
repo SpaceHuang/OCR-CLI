@@ -159,16 +159,29 @@ jobs:
         with:
           # Latest SDK for now; pin an exact version after the first green
           # run verifies the toolchain + loader source (§5.9 CI 阶段验证项).
-          install-runtime: true
+          install_runtime: true
+
+      # llama-cpp-sys-2's nested vulkan-shaders-gen configure cannot find a
+      # compiler under the default Visual Studio generator on hosted runners
+      # (cl.exe is not on PATH without vcvars). The probe-build recipe that
+      # succeeded locally: vcvars + Ninja generator + ninja on PATH (runner
+      # images ship Ninja; vcvars puts cl.exe there).
+      - name: initialize MSVC environment (windows)
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
 
       - name: package (windows, vulkan single binary)
         if: runner.os == 'Windows'
         shell: pwsh
+        env:
+          CMAKE_GENERATOR: Ninja
         run: ./scripts/package-windows-x64.ps1 -BinaryProfile vulkan
 
       # A10 gate: the packaged exe must IMPORT vulkan-1.dll (a CPU binary
       # occupying bin/ocrx.exe is the exact packaging bug decision 8 rules
-      # out) and bin/ must contain exactly one ocrx executable.
+      # out — note a byte-scan of the DLL name is NOT enough: the CPU build
+      # embeds the same string as a loader-presence probe) and bin/ must
+      # contain exactly one ocrx executable.
       - name: gate - single executable, vulkan-linked (windows)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -180,12 +193,18 @@ jobs:
             throw "bin/ must contain exactly ocrx.exe; found: $($executables.Name -join ', ')"
           }
           if (-not (Test-Path (Join-Path $bin 'vulkan-1.dll'))) { throw 'bin/vulkan-1.dll missing from the stage' }
-          $bytes = [System.IO.File]::ReadAllBytes((Join-Path $bin 'ocrx.exe'))
-          $ascii = [System.Text.Encoding]::ASCII.GetString($bytes)
-          if (-not $ascii.Contains('vulkan-1.dll')) {
+          if (-not (Test-Path 'dist/ocrx/licenses/vulkan-loader/LICENSE')) { throw 'licenses/vulkan-loader missing from the stage' }
+          # REAL import-table check (dumpbin from the installed VS), not a
+          # byte scan: the DEPENDENTS section must name vulkan-1.dll.
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $vsRoot = & $vswhere -latest -products * -property installationPath
+          $dumpbin = Get-ChildItem (Join-Path $vsRoot 'VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe') |
+            Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $dumpbin) { throw 'dumpbin.exe not found via vswhere' }
+          $dependents = & $dumpbin.FullName -DEPENDENTS (Join-Path $bin 'ocrx.exe') | Out-String
+          if ($dependents -notmatch 'vulkan-1\.dll') {
             throw 'bin/ocrx.exe does not import vulkan-1.dll — this is a CPU build wearing the Vulkan package'
           }
-          if (-not (Test-Path 'dist/ocrx/licenses/vulkan-loader/LICENSE')) { throw 'licenses/vulkan-loader missing from the stage' }
           Write-Host 'A10 gate ok: single vulkan-linked ocrx.exe + loader + license staged'
 
       # Install the EXACT built artifact (hash-gated) and launch the installed

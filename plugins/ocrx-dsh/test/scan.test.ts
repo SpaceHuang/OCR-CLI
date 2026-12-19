@@ -100,13 +100,25 @@ test('resume/overwrite mutex is rejected at the tool layer', () => {
   assert.equal(scanMutexViolations({ input: ['a'], outputDir: 'o' }).length, 0);
 });
 
-test('device guard: cuda/vulkan rejected only for the bundled Windows source', () => {
+test('device guard: bundled Windows rejects cuda but SHIPS vulkan (0.2.1, release BLOCK-4)', () => {
+  // 0.2.1 起 bundled Windows 包就是 Vulkan 构建（含 CPU 后端）：vulkan 必须放行，
+  // cuda 才是"未随包"的那个。
+  assert.equal(deviceGuardViolation('vulkan', 'bundled', 'win32'), null, 'bundled Windows ships vulkan');
   assert.match(deviceGuardViolation('cuda', 'bundled', 'win32') ?? '', /GPU \(CUDA\) build/);
-  assert.match(deviceGuardViolation('vulkan', 'bundled', 'win32') ?? '', /CPU build/);
   assert.equal(deviceGuardViolation('cuda', 'config', 'win32'), null, 'Config.command 来源放行');
   assert.equal(deviceGuardViolation('cuda', 'path', 'win32'), null, 'PATH 来源交由运行期映射');
   assert.equal(deviceGuardViolation('cuda', 'bundled', 'darwin'), null, 'macOS 无此静态拒绝');
   assert.equal(deviceGuardViolation('cpu', 'bundled', 'win32'), null);
+  assert.equal(deviceGuardViolation(undefined, 'bundled', 'win32'), null, 'auto 不做静态预判');
+  // 回归（release BLOCK-4）：guard 放行后 argv 原样携带 --device vulkan。
+  const argv = buildScanArgv({
+    input: ['a.pdf'],
+    outputDir: 'o',
+    device: 'vulkan',
+    offline: true,
+    nonInteractive: true,
+  } as ScanArgs).argv;
+  assert.ok(argv.includes('--device') && argv.includes('vulkan'), `argv must carry --device vulkan: ${argv}`);
 });
 
 // --- stdout 形态判别 ---------------------------------------------------------------

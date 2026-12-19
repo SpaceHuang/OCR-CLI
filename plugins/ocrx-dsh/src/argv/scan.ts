@@ -53,18 +53,20 @@ export function scanMutexViolations(args: ScanArgs): string[] {
 }
 
 /**
- * device 预判（§7.2）：cuda/vulkan 在「Windows 随包平台包」来源上由工具层
- * 直接拒绝（静态能力事实，不启动进程）。Config.command 来源放行；PATH/
- * known 来源不做静态预判，交由运行期退出码 6 行映射。
+ * device 预判（§7.2）：在「Windows 随包平台包」来源上由工具层直接拒绝静态
+ * 能力缺失的设备（不启动进程）。0.2.1 起（release BLOCK-4 / 决策 8）随包
+ * Windows 包是 Vulkan 构建并含 CPU 后端——vulkan 放行，cuda 才是未随包的那
+ * 个。Config.command 来源放行；PATH/known 来源不做静态预判，交由运行期退
+ * 出码 6 行映射。
  */
 export function deviceGuardViolation(device: string | undefined, binarySource: string | undefined, platform: string): string | null {
-  if (device !== 'cuda' && device !== 'vulkan') return null;
+  if (device !== 'cuda') return null;
   if (platform !== 'win32') return null;
   if (binarySource === 'bundled') {
     return (
-      'This device is not available: the bundled Windows package is a CPU build without ' +
-      'cuda/vulkan support (static capability, no process started). ' +
-      'Remove the device argument, or point the plugin config command at your own GPU (CUDA) build of ocrx.'
+      'This device is not available: the bundled Windows package ships Vulkan support ' +
+      '(driver-only) but not CUDA (static capability, no process started). ' +
+      'Use device "auto"/"vulkan" instead, or point the plugin config command at your own GPU (CUDA) build of ocrx.'
     );
   }
   return null;

@@ -190,7 +190,7 @@ KV 缓存按上下文长度 20480 分配。另有 258 MiB 权重留在系统内�
 
 硬链接 loader（2026-12-17）：Vulkan 构建的 `ocrx.exe` 在导入表里列出 `vulkan-1.dll`，导入 4 个函数，全部来自 llama.cpp 的原生后端；Rust 侧的设备探测是运行时加载。Windows 本体不带这个文件，所以没有 loader 的机器上它进不了 `main`，退出码 `0xC0000135`。本期按 `npm-primary-distribution-v0.3.md` 的决策 9 随包提供 loader，在探测构建的副本上已验证可行。把原生后端改成运行时加载是更彻底的做法（改 llama.cpp 源码，或设置 `GGML_BACKEND_DL=ON`，后者可以经环境变量传给 CMake），留作后续改进，没有验证过。
 
-仍然未知：非 NVIDIA 显卡、只有集显的机器、双显卡笔记本上的实际表现（0.2.1 的 N8 规定只用独显，未验证）；Vulkan 构建在 GitHub runner 上能否成功；CI 里 loader 文件从哪里取（SDK 所带的 Vulkan Runtime 安装包，或从 `KhronosGroup/Vulkan-Loader` 源码构建）；`GGML_BACKEND_DL` 在不改 crate 的前提下能否工作；重试上下文的计算缓冲区为什么比主上下文大近一倍。
+仍然未知：非 NVIDIA 显卡、只有集显的机器、双显卡笔记本上的实际表现（2026-12-17 定为不限制：llama.cpp 默认把层摊到所有 Vulkan 卡上，按现状发布，未实测——模型小到摊分买不来容量，而"摊分拖速/集显分配失败"都只是推测）；Vulkan 构建在 GitHub runner 上能否成功；CI 里 loader 文件从哪里取（SDK 所带的 Vulkan Runtime 安装包，或从 `KhronosGroup/Vulkan-Loader` 源码构建）；`GGML_BACKEND_DL` 在不改 crate 的前提下能否工作；重试上下文的计算缓冲区为什么比主上下文大近一倍。
 
 附带观察：同一页上，本分支的 CPU 路径是 116–120 秒，npm 上的 v0.2.0 CPU 构建是 49 秒。两者的代码版本与构建 feature 都不同，原因没有分离。
 

@@ -15,6 +15,14 @@ pub trait SystemProbe {
     fn metal_available(&self) -> bool;
     fn cuda_available(&self) -> bool;
     fn vulkan_available(&self) -> bool;
+    /// N8 (npm-primary-distribution v0.3 §5.6, 2026-12-17 revision): the
+    /// DISCRETE Vulkan physical devices, in loader enumeration order. Empty
+    /// means "no discrete GPU" — `auto` must then keep the CPU even when an
+    /// integrated GPU satisfies [`Self::vulkan_available`]. A mixed host
+    /// keeps llama.cpp's default (layers split across all Vulkan devices).
+    fn vulkan_discrete_indices(&self) -> Vec<u32> {
+        Vec::new()
+    }
     fn cpu_available(&self) -> bool {
         true
     }
@@ -64,6 +72,22 @@ impl SystemProbe for RealSystemProbe {
         #[cfg(not(feature = "vulkan"))]
         {
             system_dll_present("vulkan-1.dll")
+        }
+    }
+
+    fn vulkan_discrete_indices(&self) -> Vec<u32> {
+        if !cfg!(target_os = "windows") {
+            return Vec::new();
+        }
+        #[cfg(feature = "vulkan")]
+        {
+            detect_vulkan_discrete_indices()
+        }
+        #[cfg(not(feature = "vulkan"))]
+        {
+            // Without the vulkano probe there is no way to tell discrete
+            // from integrated; `auto` stays on CPU (N8 is conservative).
+            Vec::new()
         }
     }
 
@@ -118,6 +142,38 @@ fn system_dll_present(name: &str) -> bool {
         .unwrap_or(false)
 }
 
+/// Indices of the DISCRETE Vulkan physical devices (N8). The enumeration
+/// order matches the loader's `vkEnumeratePhysicalDevices` — the order any
+/// downstream device selection would use.
+#[cfg(all(target_os = "windows", feature = "vulkan"))]
+fn detect_vulkan_discrete_indices() -> Vec<u32> {
+    use vulkano::VulkanLibrary;
+    use vulkano::device::physical::PhysicalDeviceType;
+    use vulkano::instance::{Instance, InstanceCreateInfo};
+
+    let Ok(library) = VulkanLibrary::new() else {
+        return Vec::new();
+    };
+    let Ok(instance) = Instance::new(library, InstanceCreateInfo::default()) else {
+        return Vec::new();
+    };
+    instance
+        .enumerate_physical_devices()
+        .map(|devices| {
+            // The iterator yields devices in the loader's raw enumeration
+            // order, so the POSITION is the raw device index (vulkano 0.35
+            // exposes no index accessor).
+            devices
+                .enumerate()
+                .filter(|(_, device)| {
+                    device.properties().device_type == PhysicalDeviceType::DiscreteGpu
+                })
+                .map(|(index, _)| index as u32)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 /// Real Vulkan instance/device probe used when the `vulkan` cargo feature is
 /// compiled in. The workspace forbids `unsafe`, so this uses `vulkano`, a safe
 /// Vulkan wrapper, to create an instance and check for at least one physical
@@ -141,12 +197,14 @@ fn detect_vulkan_device() -> bool {
 
 /// A fake probe returning fixed values, for snapshot/recommendation tests.
 #[allow(clippy::struct_excessive_bools)] // mirrors the one-bool-per-backend contract
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct FakeSystemProbe {
     pub memory_gb: Option<u64>,
     pub metal_available: bool,
     pub cuda_available: bool,
     pub vulkan_available: bool,
+    /// N8: see [`SystemProbe::vulkan_discrete_indices`].
+    pub vulkan_discrete_indices: Vec<u32>,
     pub cpu_available: bool,
 }
 
@@ -157,6 +215,7 @@ impl Default for FakeSystemProbe {
             metal_available: false,
             cuda_available: false,
             vulkan_available: false,
+            vulkan_discrete_indices: Vec::new(),
             cpu_available: true,
         }
     }
@@ -174,6 +233,9 @@ impl SystemProbe for FakeSystemProbe {
     }
     fn vulkan_available(&self) -> bool {
         self.vulkan_available
+    }
+    fn vulkan_discrete_indices(&self) -> Vec<u32> {
+        self.vulkan_discrete_indices.clone()
     }
     fn cpu_available(&self) -> bool {
         self.cpu_available
