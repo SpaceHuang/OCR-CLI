@@ -41,3 +41,25 @@
 1. 发布 `@ocrx/ocrx@0.2.1` 与对应平台包后，在干净 npm cache / prefix 下从官方 registry 完成 `npm install -g`、`npx` 与版本/doctor 检查。
 2. 对官方 registry 安装出的文件检查 quarantine、签名和 `spctl`，并在实际 npm 安装/启动路径上确认 Gatekeeper 不拦截。
 3. 在真实 Claude Code 或 Codex 宿主中重启并确认 Skill 被发现；本轮仅验证了安装位置和文件内容。
+
+## 官方 registry 冷装验收（2026-12-18 补录，Windows 侧协作记录）
+
+前一日"尚待完成"三项在 v0.2.1 正式发布（四包 OIDC 上架，CI run 50352974458）后执行：
+
+| 项目 | 结果 | 说明 |
+| --- | --- | --- |
+| 官方 registry 冷装 + version/doctor | **PASS（带保留）** | 显式 `npm install -g @ocrx/ocrx@0.2.1 --include=optional` 后 darwin-arm64 平台包安装成功，`ocrx version` 输出 0.2.1，doctor JSON 可解析且报 Metal 可用 |
+| 裸 `npm install -g @ocrx/ocrx@0.2.1`（无 --include=optional） | **待复核** | 临时 global prefix 中 optional 平台包未安装。可能原因：(a) darwin 0.2.1 发布后 registry 传播未完成时执行；(b) npm 11.17 的 optionalDependencies 默认行为。传播完成后需复跑一次确认。**缓解已验证**：退出码 78 的缺包提示给出的 `--include=optional` 解法实测有效 |
+| 冷缓存模型下载 + 真实 Metal 扫描 | **PASS** | 全新 `OCRX_MODEL_CACHE` 下模型与 mmproj 下载、SHA-256 校验通过，扫描 1/1 页成功，`backend=metal` |
+| npx 路径 | **中止** | `npx @ocrx/ocrx@0.2.1 version` 持续无输出后中止，未计为通过；待复核（疑似 npx 对未缓存包的安装确认提示在非 tty 下挂起） |
+| Gatekeeper / 签名 | **未通过（严格评估）；npm 路径实际可用** | 官方 registry 安装的二进制无 `com.apple.quarantine` 标记，直接执行成功——npm 安装路径不被拦截（§6 验收项通过）。但二进制为 ad-hoc 签名，`spctl --assess --type execute` 返回 rejected：若文件带 quarantine（如浏览器下载），严格策略会拦截。这是 cargo/ad-hoc 签名的固有限制，与 v0.1 一致（非回归）；如需严格策略通过需正式签名 + 公证（另行决策） |
+
+验收文件与缓存：`/tmp/ocrx-v021-official-acceptance/`。
+
+## Windows 复现与恢复路径（2026-12-19 补录，Windows 11 / npm 10.9.2）
+
+Mac 发现的"裸安装跳过 optional 平台包"在 Windows npm 10.9.2 上复现，且**显式 `--include=optional` 同样失败**（npm 10.x Windows 全局安装 + optionalDependencies + os/cpu 组合的行为缺陷域；Mac npm 11.17 显式包含则成功）。已发布包本身无问题：registry tarball integrity (sha512) 验证通过，直接安装平台包完整落地（ocrx.exe + vulkan-1.dll + pdfium.dll + CRT）。
+
+**已验证的有效恢复路径**：`npm install -g @ocrx/ocrx-win32-x64@0.2.1`（直接全局安装平台包，与已装的启动器同树）→ 启动器同树找到平台二进制 → `ocrx version` = 0.2.1 → `doctor` 报 `backend: Vulkan`——CI 发布的 Windows Vulkan 二进制在真机（RTX 4090 D）上完整可用。
+
+**跟进（0.2.2 候选）**：启动器退出码 78 的提示文案当前指向 `--include=optional`，在 npm 10.x Windows 上不可靠；应改为直接安装平台包的命令（`npm install -g @ocrx/ocrx-win32-x64@0.2.1` 或按平台选择）。
