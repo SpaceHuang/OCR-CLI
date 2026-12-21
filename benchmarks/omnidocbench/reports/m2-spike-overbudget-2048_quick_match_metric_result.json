@@ -1,0 +1,154 @@
+{
+    "text_block": {
+        "all": {
+            "Edit_dist": {
+                "ALL_page_avg": 0.42218360241470354,
+                "edit_whole": 0.522757609262304,
+                "edit_sample_avg": 0.46303233220858786
+            }
+        },
+        "group": {
+            "sample_count": {}
+        },
+        "page": {
+            "Edit_dist": {
+                "ALL": 0.4221836024147036,
+                "None": 0.8957722195809705,
+                "data_source: exam_paper": 0.8031088082901554,
+                "data_source: newspaper": 0.4164981515807416,
+                "language: en_ch_mixed": 0.8031088082901554,
+                "language: english": 0.6688183842157462,
+                "language: simplified_chinese": 0.4004778193499477,
+                "layout: other_layout": 0.4164981515807416,
+                "layout: single_column": 0.8031088082901554,
+                "subset: v1.5": 0.4221836024147036
+            }
+        }
+    },
+    "display_formula": {
+        "all": {
+            "Edit_dist": {
+                "ALL_page_avg": "NaN"
+            },
+            "CDM": {}
+        },
+        "group": {},
+        "page": {},
+        "metric_debug": {
+            "CDM": {
+                "stage": "CDM",
+                "workers": 8,
+                "sample_count": 0,
+                "timeout_case_count": 0,
+                "timeout_cases": [],
+                "exception_case_count": 0,
+                "exception_cases": []
+            }
+        }
+    },
+    "table": {
+        "all": {
+            "TEDS": {
+                "all": 0.10537559001844717
+            },
+            "TEDS_structure_only": {
+                "all": 0.1076923076923077
+            },
+            "Edit_dist": {
+                "ALL_page_avg": 0.5944081514247995,
+                "edit_whole": 0.8560859854829704,
+                "edit_sample_avg": 0.8793785503169841
+            }
+        },
+        "group": {
+            "sample_count": {}
+        },
+        "page": {
+            "Edit_dist": {
+                "ALL": 0.5944081514247995,
+                "data_source: exam_paper": 0.6476190476190476,
+                "data_source: newspaper": 0.5678027033276755,
+                "language: en_ch_mixed": 0.6476190476190476,
+                "language: english": 0.9479790419161677,
+                "language: simplified_chinese": 0.18762636473918318,
+                "layout: other_layout": 0.5678027033276755,
+                "layout: single_column": 0.6476190476190476,
+                "subset: v1.5": 0.5944081514247995
+            },
+            "TEDS": {
+                "ALL": 0.32156481085052513,
+                "data_source: exam_paper": 0.1923076923076923,
+                "data_source: newspaper": 0.38619337012194155,
+                "language: en_ch_mixed": 0.1923076923076923,
+                "language: english": 0.028339121196264052,
+                "language: simplified_chinese": 0.7440476190476191,
+                "layout: other_layout": 0.38619337012194155,
+                "layout: single_column": 0.1923076923076923,
+                "subset: v1.5": 0.32156481085052513
+            },
+            "TEDS_structure_only": {
+                "ALL": 0.3365384615384615,
+                "data_source: exam_paper": 0.23076923076923073,
+                "data_source: newspaper": 0.3894230769230769,
+                "language: en_ch_mixed": 0.23076923076923073,
+                "language: english": 0.028846153846153848,
+                "language: simplified_chinese": 0.75,
+                "layout: other_layout": 0.3894230769230769,
+                "layout: single_column": 0.23076923076923073,
+                "subset: v1.5": 0.3365384615384615
+            }
+        },
+        "metric_debug": {
+            "TEDS": {
+                "stage": "TEDS",
+                "workers": 8,
+                "timeout_sec": 120.0,
+                "sample_count": 30,
+                "timeout_case_count": 0,
+                "timeout_cases": [],
+                "error_case_count": 0,
+                "error_cases": []
+            }
+        }
+    },
+    "reading_order": {
+        "all": {
+            "Edit_dist": {
+                "ALL_page_avg": 0.5341984093259113,
+                "edit_whole": 0.581127241673783,
+                "edit_sample_avg": 0.5341984093259114
+            }
+        },
+        "group": {
+            "sample_count": {}
+        },
+        "page": {
+            "Edit_dist": {
+                "ALL": 0.5341984093259114,
+                "None": 0.8527551942186089,
+                "data_source: exam_paper": 0.95,
+                "data_source: newspaper": 0.5279924154352534,
+                "language: en_ch_mixed": 0.95,
+                "language: english": 0.6928638175817454,
+                "language: simplified_chinese": 0.5175243899021428,
+                "layout: other_layout": 0.5279924154352534,
+                "layout: single_column": 0.95,
+                "subset: v1.5": 0.5341984093259114
+            }
+        }
+    },
+    "match_debug": {
+        "workers": 8,
+        "page_count": 68,
+        "quick_match_truncated_timeout_sec": 300,
+        "match_timeout_sec": 420,
+        "text_match_fallback_pages": {
+            "quick_match_timeout": [],
+            "page_timeout": []
+        },
+        "text_match_fallback_counts": {
+            "quick_match_timeout": 0,
+            "page_timeout": 0
+        }
+    }
+}

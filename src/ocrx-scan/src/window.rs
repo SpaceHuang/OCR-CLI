@@ -202,6 +202,12 @@ pub fn run_pages_with_session(
     let mut degraded_runtime: Option<ocrx_output::StructureRereadIdentity> = None;
 
     let mut terminal: Vec<TerminalPage> = Vec::new();
+    // Table-routing v2: per-page plans made post-render (pre-decode) and
+    // consumed by the post-decode gate. Never populated on disarmed docs.
+    let mut table_plans: std::collections::BTreeMap<
+        u32,
+        crate::ocr::table_routing::PageRoutingPlan,
+    > = std::collections::BTreeMap::new();
     let mut cursor = 0usize;
     while cursor < page_numbers.len() {
         if cancellation.is_cancelled() {
@@ -329,13 +335,15 @@ pub fn run_pages_with_session(
                     1,
                     cancellation,
                     &mut |event| heartbeat(page, event),
-                ) {
+                    arms,
+                    &mut table_plans,
+                )? {
                     SerialOutcome::RenderFailed { cancelled } => {
                         TerminalPage::RenderFailed { page, cancelled }
                     }
                     SerialOutcome::Terminal(outcome) => match outcome {
                         Ok((image, mut artifact, attempts)) => {
-                            let structure_identity = apply_reread_gate(
+                            let structure_identity = apply_post_decode_gates(
                                 page,
                                 &image,
                                 &mut artifact,
@@ -346,6 +354,7 @@ pub fn run_pages_with_session(
                                 config,
                                 &mut degraded_runtime,
                                 &mut warnings,
+                                &mut table_plans,
                             )?;
                             TerminalPage::Committed {
                                 page,
@@ -404,6 +413,20 @@ pub fn run_pages_with_session(
                 Ok(image) => images.push((page, image)),
                 Err(_) => {
                     render_failed.insert(page, cancellation.is_cancelled());
+                }
+            }
+        }
+
+        // Table-routing v2 pre-decode stage: plan the routed regions and
+        // white-out table boxes IN PLACE so the batched decode never
+        // transcribes table bodies (crops stay in the plan, taken from the
+        // pre-white-out pixels).
+        if arms.table_routing.is_some() {
+            for (page, image) in &mut images {
+                if let Some(state) = arms.table_routing.as_mut() {
+                    let plan = crate::ocr::table_routing::plan_page_routing(&mut **state, image)?;
+                    crate::ocr::table_routing::white_out(image, &plan.white_out_boxes());
+                    table_plans.insert(*page, plan);
                 }
             }
         }
@@ -495,7 +518,9 @@ pub fn run_pages_with_session(
                                     1,
                                     cancellation,
                                     &mut |event| heartbeat(pending, event),
-                                ) {
+                                    arms,
+                                    &mut table_plans,
+                                )? {
                                     SerialOutcome::RenderFailed { cancelled } => {
                                         TerminalPage::RenderFailed {
                                             page: pending,
@@ -504,7 +529,7 @@ pub fn run_pages_with_session(
                                     }
                                     SerialOutcome::Terminal(outcome) => match outcome {
                                         Ok((image, mut artifact, attempts)) => {
-                                            let structure_identity = apply_reread_gate(
+                                            let structure_identity = apply_post_decode_gates(
                                                 pending,
                                                 &image,
                                                 &mut artifact,
@@ -515,6 +540,7 @@ pub fn run_pages_with_session(
                                                 config,
                                                 &mut degraded_runtime,
                                                 &mut warnings,
+                                                &mut table_plans,
                                             )?;
                                             TerminalPage::Committed {
                                                 page: pending,
@@ -558,13 +584,15 @@ pub fn run_pages_with_session(
                     2,
                     cancellation,
                     &mut |event| heartbeat(page, event),
-                ) {
+                    arms,
+                    &mut table_plans,
+                )? {
                     SerialOutcome::RenderFailed { cancelled } => {
                         terminal.push(TerminalPage::RenderFailed { page, cancelled });
                     }
                     SerialOutcome::Terminal(outcome) => match outcome {
                         Ok((image, mut retried, attempts)) => {
-                            let structure_identity = apply_reread_gate(
+                            let structure_identity = apply_post_decode_gates(
                                 page,
                                 &image,
                                 &mut retried,
@@ -575,6 +603,7 @@ pub fn run_pages_with_session(
                                 config,
                                 &mut degraded_runtime,
                                 &mut warnings,
+                                &mut table_plans,
                             )?;
                             terminal.push(TerminalPage::Committed {
                                 page,
@@ -594,7 +623,7 @@ pub fn run_pages_with_session(
             } else if let Some((_, image)) = images.iter().find(|(entry, _)| *entry == page) {
                 let image = image.clone();
                 let mut artifact = artifact;
-                let structure_identity = apply_reread_gate(
+                let structure_identity = apply_post_decode_gates(
                     page,
                     &image,
                     &mut artifact,
@@ -605,6 +634,7 @@ pub fn run_pages_with_session(
                     config,
                     &mut degraded_runtime,
                     &mut warnings,
+                    &mut table_plans,
                 )?;
                 terminal.push(TerminalPage::Committed {
                     page,
@@ -670,7 +700,7 @@ pub fn run_pages_with_session(
 /// construction). The decode rides the same session through the frozen
 /// production decoder (TABLE_REREAD_V1 prompt, 1024 grid).
 #[allow(clippy::too_many_arguments)]
-fn apply_reread_gate(
+fn apply_post_decode_gates(
     page: u32,
     image: &RenderedPage,
     artifact: &mut PageArtifactResult,
@@ -681,7 +711,86 @@ fn apply_reread_gate(
     config: &WindowConfig<'_>,
     degraded_runtime: &mut Option<ocrx_output::StructureRereadIdentity>,
     warnings: &mut std::collections::BTreeSet<String>,
+    table_plans: &mut std::collections::BTreeMap<u32, crate::ocr::table_routing::PageRoutingPlan>,
 ) -> std::io::Result<Option<ocrx_output::StructureRereadIdentity>> {
+    // Table-routing gate (paddleocr-vl route-B layout, v5): the pre-decode
+    // plan (made post-render) is consumed here — planned crops decode
+    // under their task tags and assemble IN PLACE (tables spliced at their
+    // reading positions, formulas replacing same-ordinal $$ blocks, titles
+    // gaining heading prefixes). Runs BEFORE the reread early-return so it
+    // arms independently of the regions provider.
+    //
+    // v4 degeneration fallback: a page that STILL finished
+    // degenerated/truncated after its ladder (the newspaper multi-column
+    // class — whole-page transcription interleaves columns into garble and
+    // loops) is re-decoded region-by-region and its markdown REPLACED by
+    // the XY-cut reading-order assembly; the splice/titles path is skipped
+    // (the assembly already carries tables/titles at their positions).
+    //
+    // v5 thin-output rescue: a page that finished CLEANLY but carries
+    // almost no text (early-EOS under-generation on sparse/illustrated
+    // pages — invisible to every ladder/degeneration signal) fires the
+    // same fallback in ThinOutput mode: blank-page false positives die in
+    // the detection pass, and the replacement is gated on the assembly
+    // carrying strictly more text than the decode it replaces.
+    if arms.table_routing.is_some()
+        && let Some(plan) = table_plans.remove(&page)
+    {
+        let mut slanet = crate::ocr::table_routing::SlanetTableEngine::load_from_env()
+            .unwrap_or_else(|error| {
+                warnings.insert(format!("slanet_table_engine_load_failed: {error}"));
+                None
+            });
+        let mut decoder = crate::ocr::table_routing::SessionRegionDecoder {
+            session,
+            max_output_tokens,
+            page,
+            prompts: arms.region_prompts,
+            slanet: slanet.as_mut(),
+        };
+        let mut replaced = false;
+        if plan.oversized_tables_skipped > 0 {
+            warnings.insert(format!(
+                "table_oversize_skipped:{}",
+                plan.oversized_tables_skipped
+            ));
+        }
+        let thin = crate::ocr::table_routing::is_suspiciously_thin(&artifact.markdown);
+        // Experiment C measurement knob (env-gated, off by default, NOT a
+        // user feature): force the region fallback on EVERY routed page to
+        // measure region-wise decode vs whole-page decode on healthy pages.
+        let force_regions = std::env::var("OCRX_REGION_FORCE").as_deref() == Ok("1");
+        let mode = if !artifact.degenerated && !artifact.truncated && thin {
+            Some(crate::ocr::table_routing::FallbackMode::ThinOutput)
+        } else {
+            None
+        };
+        if crate::ocr::table_routing::DEGENERATION_FALLBACK_ENABLED
+            && (force_regions || artifact.degenerated || artifact.truncated || thin)
+            && let Some(state) = arms.table_routing.as_mut()
+        {
+            let mode = mode.unwrap_or(crate::ocr::table_routing::FallbackMode::Degenerate);
+            replaced = crate::ocr::table_routing::try_degeneration_fallback(
+                page,
+                image,
+                &plan,
+                artifact,
+                &mut **state,
+                &mut decoder,
+                warnings,
+                mode,
+            )?;
+        }
+        if !replaced {
+            crate::ocr::table_routing::apply_routing_plan(
+                page,
+                &plan,
+                artifact,
+                &mut decoder,
+                warnings,
+            )?;
+        }
+    }
     if arms.provider.is_none() {
         return Ok(degraded_runtime.clone().or_else(|| {
             config
@@ -780,6 +889,9 @@ fn resume_side(compatibility: &ScanCompatibility) -> ScanOcrSide {
             reread_rules_generation: ocr.reread_rules_generation,
             table_structure_reread: ocr.table_structure_reread.clone(),
             regions_sha256: ocr.regions_sha256.clone(),
+            table_routing_model_id: ocr.table_routing_model_id.clone(),
+            table_routing_assets_sha256: ocr.table_routing_assets_sha256.clone(),
+            table_routing_pipeline: ocr.table_routing_pipeline.clone(),
         },
         None => ScanOcrSide {
             prompt_id: String::new(),
@@ -800,13 +912,24 @@ fn resume_side(compatibility: &ScanCompatibility) -> ScanOcrSide {
             reread_rules_generation: 0,
             table_structure_reread: None,
             regions_sha256: String::new(),
+            table_routing_model_id: String::new(),
+            table_routing_assets_sha256: String::new(),
+            table_routing_pipeline: String::new(),
         },
     }
 }
 
 /// Single-page attempt machine (Q1.4a): attempt 1 plain greedy; attempts
 /// 2..=4 walk the frozen ladder (2048 grid → penalty chain → column split,
-/// gated). Truncated pages enter the ladder too (Q1.5/D-14).
+/// gated). Truncated pages enter the ladder too (Q1.5/D-14). Each attempt's
+/// render passes through the table-routing pre-decode stage when armed
+/// (plan + white-out; the accepted attempt's plan is what post-decode
+/// consumes).
+///
+/// # Errors
+///
+/// Table-routing layout failures propagate (same degrade semantics as the
+/// post-decode gate).
 #[allow(clippy::too_many_arguments)]
 fn serial_attempt_outcome(
     session: &mut dyn InferenceSession,
@@ -820,7 +943,9 @@ fn serial_attempt_outcome(
     start_attempt: u32,
     cancellation: &CancellationToken,
     heartbeat: &mut dyn FnMut(GenerationProgress),
-) -> SerialOutcome {
+    arms: &mut crate::app::RereadArms<'_>,
+    table_plans: &mut std::collections::BTreeMap<u32, crate::ocr::table_routing::PageRoutingPlan>,
+) -> std::io::Result<SerialOutcome> {
     let mut attempts = start_attempt.saturating_sub(1);
     loop {
         attempts += 1;
@@ -862,14 +987,22 @@ fn serial_attempt_outcome(
             generation,
             u64::try_from(render_started.elapsed().as_micros()).unwrap_or(u64::MAX),
         );
-        let image = match image {
+        let mut image = match image {
             Ok(image) => image,
             Err(_) => {
-                return SerialOutcome::RenderFailed {
+                return Ok(SerialOutcome::RenderFailed {
                     cancelled: cancellation.is_cancelled(),
-                };
+                });
             }
         };
+        // Table-routing v2 pre-decode stage on EVERY attempt (each retry
+        // render re-plans; the accepted attempt's plan is what post-decode
+        // consumes).
+        if let Some(state) = arms.table_routing.as_mut() {
+            let plan = crate::ocr::table_routing::plan_page_routing(&mut **state, &image)?;
+            crate::ocr::table_routing::white_out(&mut image, &plan.white_out_boxes());
+            table_plans.insert(page, plan);
+        }
         let mut recognizer =
             SessionRecognizer::new(session, root, config.max_output_tokens, config.prompt);
         // Rung 3 (column split) is gated by the CLI switch; a closed gate
@@ -927,10 +1060,13 @@ fn serial_attempt_outcome(
                 if ladder_worthy && attempts <= config.ladder.len() as u32 {
                     continue;
                 }
-                return SerialOutcome::Terminal(Ok((image, artifact, attempts)));
+                return Ok(SerialOutcome::Terminal(Ok((image, artifact, attempts))));
             }
             Err(error) => {
-                return SerialOutcome::Terminal(Err((Some(image.audit), error.to_string())));
+                return Ok(SerialOutcome::Terminal(Err((
+                    Some(image.audit),
+                    error.to_string(),
+                ))));
             }
         }
     }
@@ -1039,6 +1175,7 @@ pub(crate) fn commit_terminal(
                     }
                 }
                 let checkpoint = V6Checkpoint {
+                    rescued_by: None,
                     page_number: page,
                     status: V6Status::Complete,
                     compatibility: page_compatibility,
@@ -1220,6 +1357,7 @@ pub fn write_pending_ocr(
     write_v6(
         root.join(format!("page-{page:04}.checkpoint")),
         &V6Checkpoint {
+            rescued_by: None,
             page_number: page,
             status: V6Status::PendingOcr,
             compatibility: compatibility.clone(),

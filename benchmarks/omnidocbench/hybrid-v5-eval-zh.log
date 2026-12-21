@@ -1,0 +1,861 @@
+2026-12-11 17:16:16.562 | INFO     | src.dataset.end2end_dataset:_collect_page_matches:2055 - [quick-match] using page workers=8
+Matching pages:   0%|                                                                                               | 0/765 [00:00<?, ?it/s]Matching pages:   0%|1                                                                                      | 1/765 [00:00<08:40,  1.47it/s]2026-12-11 17:16:17.343 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] page-ba4443e6-f432-435f-89e7-ddf0a571d2cd.png: choose=quick_unsplit page_cost=4.3083
+2026-12-11 17:16:18.096 | INFO     | src.dataset.end2end_dataset:_maybe_apply_local_text_span_fallback:640 - [text-fallback] page-affbb0cc-d616-481d-b493-80ed1ccb5a10.png: gt_idx=[4] edit=0.5493->0.2573 pred_idx=[4, 5, 6, 7, 8, 9]
+Matching pages:   0%|3                                                                                      | 3/765 [00:01<06:19,  2.01it/s]Matching pages:   1%|4                                                                                      | 4/765 [00:02<07:37,  1.66it/s]2026-12-11 17:16:19.780 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] page-99c0fd2f-608e-479c-9af5-5b012de4f6af.png: choose=quick_unsplit page_cost=15.0476
+Matching pages:   1%|5                                                                                      | 5/765 [00:03<08:45,  1.45it/s]2026-12-11 17:16:20.298 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] page-52875b3d-f4dc-44c2-a9bb-514b0763833d.png: choose=logic_norm_quick_unsplit page_cost=21.0000
+Matching pages:   1%|6                                                                                      | 6/765 [00:03<08:12,  1.54it/s]2026-12-11 17:16:20.696 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] page-74c7629d-b064-4b8f-8667-bf943f5ba367.png: choose=quick_unsplit page_cost=9.2465
+Matching pages:   1%|7                                                                                      | 7/765 [00:04<07:14,  1.74it/s]2026-12-11 17:16:20.796 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] page-1c08a4a2-8163-44d3-93f0-9449457dbba3.png: choose=logic_norm_quick_unsplit page_cost=43.0000
+2026-12-11 17:16:21.224 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] page-c9654418-0624-48d4-8be7-6065f45dd1f9.png: choose=quick_unsplit page_cost=26.4954
+Matching pages:   1%|#1                                                                                    | 10/765 [00:04<04:16,  2.95it/s]2026-12-11 17:16:21.711 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] page-7dfc88d8-6d95-446c-b910-2410e8552f76.png: choose=quick_unsplit page_cost=0.8100
+Matching pages:   1%|#2                                                                                    | 11/765 [00:05<04:37,  2.72it/s]2026-12-11 17:16:21.977 | INFO     | src.dataset.end2end_dataset:_maybe_apply_local_text_span_fallback:640 - [text-fallback] page-14cd673f-d86d-45a7-a13e-2b4e1d91c08f.png: gt_idx=[10] edit=0.4884->0.1538 pred_idx=[24, 25]
+2026-12-11 17:16:22.044 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] page-0c8b5994-685d-4b1b-816a-74f43aff8a53.png: choose=logic_norm_quick_unsplit page_cost=13.0000
+Matching pages:   2%|#4                                                                                    | 13/765 [00:05<03:43,  3.36it/s]2026-12-11 17:16:22.370 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] page-14cd673f-d86d-45a7-a13e-2b4e1d91c08f.png: choose=quick_unsplit page_cost=39.2963
+Matching pages:   2%|#5                                                                                    | 14/765 [00:05<03:43,  3.36it/s]2026-12-11 17:16:22.952 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] page-b21c7247-a843-4316-a44d-c3365077f077.png: choose=logic_norm_quick_unsplit page_cost=12.0509
+Matching pages:   2%|#6                                                                                    | 15/765 [00:06<04:32,  2.75it/s]2026-12-11 17:16:23.179 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] page-39551bb3-1b65-4562-b258-1bc97898cdf9.png: choose=quick_unsplit page_cost=7.2612
+Matching pages:   2%|#7                                                                                    | 16/765 [00:06<04:06,  3.04it/s]2026-12-11 17:16:23.238 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] page-49776237-a9be-441d-a326-002eb7084385.png: choose=quick_unsplit page_cost=1.5895
+2026-12-11 17:16:23.315 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] page-44a14308-9d3e-4044-9508-5c3e30141a19.png: choose=quick_unsplit page_cost=8.0765
+Matching pages:   2%|##                                                                                    | 18/765 [00:06<02:43,  4.58it/s]Matching pages:   3%|##3                                                                                   | 21/765 [00:07<02:01,  6.14it/s]Matching pages:   3%|##4                                                                                   | 22/765 [00:07<01:57,  6.33it/s]2026-12-11 17:16:23.808 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] page-4b8f8a9d-e061-4207-a42e-ebf9b7090099.png: choose=quick_unsplit page_cost=13.8162
+Matching pages:   3%|##6                                                                                   | 24/765 [00:07<01:41,  7.33it/s]2026-12-11 17:16:24.315 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] page-d43b98f8-6a96-44f8-a3cf-65de9397f582.png: choose=logic_norm_quick_unsplit page_cost=14.2656
+Matching pages:   3%|##9                                                                                   | 26/765 [00:07<01:53,  6.48it/s]Matching pages:   4%|###1                                                                                  | 28/765 [00:07<01:39,  7.43it/s]2026-12-11 17:16:24.752 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] page-b2349b51-01db-4dc1-9e4a-58e52f5e4362.png: choose=quick_unsplit page_cost=7.7712
+Matching pages:   4%|###4                                                                                  | 31/765 [00:08<01:24,  8.71it/s]2026-12-11 17:16:24.890 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] page-bea34248-acae-4578-9ff2-3149a84d7c38.png: choose=hungarian_unsplit page_cost=10.8761
+Matching pages:   4%|###5                                                                                  | 32/765 [00:08<01:25,  8.53it/s]Matching pages:   4%|###8                                                                                  | 34/765 [00:09<02:36,  4.67it/s]Matching pages:   5%|####                                                                                  | 36/765 [00:09<02:09,  5.64it/s]2026-12-11 17:16:25.960 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] page-e2fbf592-51f5-431a-8ae6-0c62e3349e89.png: choose=quick_unsplit page_cost=25.8800
+2026-12-11 17:16:26.451 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] page-8f6792bd-b5e4-435e-b1b0-1b2daa3f7234.png: choose=quick_unsplit page_cost=15.0000
+Matching pages:   5%|####2                                                                                 | 38/765 [00:09<02:28,  4.90it/s]Matching pages:   5%|####3                                                                                 | 39/765 [00:10<02:16,  5.32it/s]2026-12-11 17:16:26.705 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] page-b13fef06-6ae9-4b2d-a948-0340e03f97ce.png: choose=hungarian_unsplit page_cost=1.7011
+Matching pages:   5%|####4                                                                                 | 40/765 [00:10<02:08,  5.65it/s]Matching pages:   5%|####7                                                                                 | 42/765 [00:10<01:35,  7.58it/s]Matching pages:   6%|#####2                                                                                | 47/765 [00:10<01:15,  9.45it/s]2026-12-11 17:16:27.501 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] page-aee8f1d9-7240-4517-b615-389594556d57.png: choose=quick_unsplit page_cost=3.0006
+Matching pages:   6%|#####5                                                                                | 49/765 [00:10<01:19,  8.96it/s]Matching pages:   7%|#####7                                                                                | 51/765 [00:11<01:12,  9.79it/s]2026-12-11 17:16:28.717 | INFO     | src.dataset.end2end_dataset:_maybe_apply_local_text_span_fallback:640 - [text-fallback] page-961a543b-d09d-4fd8-944a-1a38d67bb3bc.png: gt_idx=[7] edit=0.5631->0.3276 pred_idx=[6]
+2026-12-11 17:16:28.748 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] page-961a543b-d09d-4fd8-944a-1a38d67bb3bc.png: choose=quick_unsplit page_cost=4.4621
+Matching pages:   7%|######                                                                                | 54/765 [00:12<02:21,  5.02it/s]Matching pages:   7%|######1                                                                               | 55/765 [00:12<02:11,  5.39it/s]Matching pages:   7%|######2                                                                               | 56/765 [00:12<02:05,  5.65it/s]2026-12-11 17:16:29.056 | INFO     | src.dataset.end2end_dataset:_maybe_apply_local_text_span_fallback:640 - [text-fallback] page-89180317-baf8-4c13-9b21-722e7d634eeb.png: gt_idx=[15] edit=0.7188->0.3205 pred_idx=[16, 17]
+Matching pages:   7%|######4                                                                               | 57/765 [00:12<02:06,  5.62it/s]2026-12-11 17:16:29.309 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] page-89180317-baf8-4c13-9b21-722e7d634eeb.png: choose=quick_unsplit page_cost=18.2351
+Matching pages:   8%|######6                                                                               | 59/765 [00:12<01:33,  7.56it/s]Matching pages:   8%|#######                                                                               | 63/765 [00:12<00:58, 12.04it/s]Matching pages:   8%|#######3                                                                              | 65/765 [00:13<00:54, 12.92it/s]Matching pages:   9%|#######5                                                                              | 67/765 [00:13<00:57, 12.05it/s]Matching pages:   9%|#######7                                                                              | 69/765 [00:13<01:17,  8.95it/s]2026-12-11 17:16:30.232 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] page-6788acda-bfb0-479c-bc2a-9b471ec2cc33.png: choose=quick_unsplit page_cost=22.8763
+Matching pages:   9%|#######9                                                                              | 71/765 [00:13<01:05, 10.61it/s]Matching pages:  10%|########2                                                                             | 73/765 [00:13<00:59, 11.62it/s]2026-12-11 17:16:30.392 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] page-08172901-09b1-4698-827e-f7379ca6b531.png: choose=quick_unsplit page_cost=10.1402
+Matching pages:  10%|########4                                                                             | 75/765 [00:13<00:54, 12.68it/s]2026-12-11 17:16:30.541 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] page-af9aded3-1faf-4d12-ad5f-28a66d0a9114.png: choose=hungarian_unsplit page_cost=4.2494
+Matching pages:  10%|########8                                                                             | 79/765 [00:14<00:38, 17.99it/s]Matching pages:  11%|#########4                                                                            | 84/765 [00:14<00:31, 21.43it/s]Matching pages:  11%|#########7                                                                            | 87/765 [00:14<00:34, 19.66it/s]2026-12-11 17:16:31.103 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] page-51757cee-c153-4baf-8616-ac106b543885.png: choose=quick_unsplit page_cost=17.6790
+Matching pages:  12%|##########1                                                                           | 90/765 [00:14<00:35, 19.01it/s]Matching pages:  12%|##########4                                                                           | 93/765 [00:14<00:36, 18.59it/s]Matching pages:  13%|##########7                                                                           | 96/765 [00:14<00:33, 19.95it/s]Matching pages:  13%|###########1                                                                         | 100/765 [00:15<00:31, 20.87it/s]Matching pages:  14%|###########5                                                                         | 104/765 [00:15<00:26, 24.71it/s]Matching pages:  14%|############                                                                         | 108/765 [00:15<00:27, 23.99it/s]Matching pages:  15%|############4                                                                        | 112/765 [00:15<00:23, 27.23it/s]2026-12-11 17:16:32.123 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] page-28657a85-95cc-4bfa-8156-cc98518a0b4c.png: choose=quick_unsplit page_cost=0.0000
+Matching pages:  15%|############8                                                                        | 116/765 [00:15<00:22, 28.51it/s]Matching pages:  16%|#############3                                                                       | 120/765 [00:15<00:23, 27.39it/s]Matching pages:  16%|#############6                                                                       | 123/765 [00:15<00:23, 27.39it/s]Matching pages:  16%|##############                                                                       | 126/765 [00:16<00:38, 16.52it/s]Matching pages:  17%|##############3                                                                      | 129/765 [00:16<00:36, 17.60it/s]Matching pages:  17%|##############7                                                                      | 133/765 [00:16<00:29, 21.65it/s]Matching pages:  18%|###############6                                                                     | 141/765 [00:16<00:20, 31.00it/s]Matching pages:  20%|################7                                                                    | 151/765 [00:16<00:14, 41.89it/s]Matching pages:  21%|#################5                                                                   | 158/765 [00:16<00:13, 46.34it/s]Matching pages:  21%|##################2                                                                  | 164/765 [00:17<00:13, 44.69it/s]Matching pages:  22%|##################7                                                                  | 169/765 [00:17<00:13, 43.36it/s]2026-12-11 17:16:34.169 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] yanbaopptmerge_yanbaoPPT_1465.jpg: choose=quick_unsplit page_cost=0.5432
+Matching pages:  23%|###################3                                                                 | 174/765 [00:17<00:25, 23.54it/s]Matching pages:  24%|####################1                                                                | 181/765 [00:17<00:19, 29.64it/s]Matching pages:  24%|####################6                                                                | 186/765 [00:17<00:17, 32.36it/s]2026-12-11 17:16:34.474 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] yanbaopptmerge_yanbaoPPT_2460.jpg: choose=quick_unsplit page_cost=11.2357
+Matching pages:  25%|#####################3                                                               | 192/765 [00:17<00:15, 35.93it/s]2026-12-11 17:16:34.645 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] page-9f6bc620-1983-4503-bb0f-f9c7949ccb77.png: choose=quick_unsplit page_cost=4.4761
+Matching pages:  26%|######################3                                                              | 201/765 [00:18<00:12, 46.72it/s]2026-12-11 17:16:34.726 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] yanbaopptmerge_yanbaoPPT_4310.jpg: choose=quick_unsplit page_cost=5.5152
+Matching pages:  28%|#######################5                                                             | 212/765 [00:18<00:09, 58.40it/s]2026-12-11 17:16:34.770 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] yanbaopptmerge_yanbaoPPT_4710.jpg: choose=quick_unsplit page_cost=4.0000
+Matching pages:  30%|#########################1                                                           | 226/765 [00:18<00:07, 76.23it/s]Matching pages:  32%|##########################8                                                          | 242/765 [00:18<00:05, 95.66it/s]Matching pages:  33%|############################1                                                        | 253/765 [00:18<00:05, 85.69it/s]2026-12-11 17:16:35.311 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] docstructbench_dianzishu_zhongwenzaixian-o.O-61520788.pdf_391.jpg: choose=quick_unsplit page_cost=1.0000
+Matching pages:  34%|#############################2                                                       | 263/765 [00:18<00:08, 62.53it/s]Matching pages:  35%|##############################1                                                      | 271/765 [00:19<00:08, 55.13it/s]2026-12-11 17:16:35.715 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] docstructbench_dianzishu_zhongwenzaixian-o.O-61569751.pdf_155.jpg: choose=quick_unsplit page_cost=1.5747
+Matching pages:  36%|##############################8                                                      | 278/765 [00:19<00:09, 48.88it/s]Matching pages:  38%|################################1                                                    | 289/765 [00:19<00:07, 60.15it/s]Matching pages:  39%|#################################                                                    | 297/765 [00:19<00:07, 62.91it/s]Matching pages:  40%|#################################8                                                   | 305/765 [00:19<00:09, 49.35it/s]Matching pages:  41%|##################################6                                                  | 312/765 [00:19<00:09, 48.38it/s]Matching pages:  42%|###################################5                                                 | 320/765 [00:20<00:08, 50.67it/s]Matching pages:  43%|####################################2                                                | 326/765 [00:20<00:09, 46.56it/s]Matching pages:  43%|####################################8                                                | 332/765 [00:20<00:19, 21.72it/s]2026-12-11 17:16:40.193 | INFO     | src.dataset.end2end_dataset:_maybe_apply_local_text_span_fallback:640 - [text-fallback] jiaocai_71434495.pdf_0.jpg: gt_idx=[10] edit=0.5941->0.0000 pred_idx=[10]
+2026-12-11 17:16:40.194 | INFO     | src.dataset.end2end_dataset:_maybe_apply_local_text_span_fallback:640 - [text-fallback] jiaocai_71434495.pdf_0.jpg: gt_idx=[9] edit=0.6979->0.3095 pred_idx=[9]
+2026-12-11 17:16:40.200 | INFO     | src.dataset.end2end_dataset:_maybe_apply_local_text_span_fallback:640 - [text-fallback] jiaocai_71434495.pdf_0.jpg: gt_idx=[39] edit=0.5783->0.3750 pred_idx=[86]
+2026-12-11 17:16:41.698 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] jiaocai_71434495.pdf_0.jpg: choose=quick_unsplit page_cost=44.6723
+Matching pages:  44%|#####################################3                                               | 336/765 [00:25<01:51,  3.85it/s]2026-12-11 17:16:42.824 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] jiaocaineedrop_38247658.pdf_0.jpg: choose=quick_unsplit page_cost=49.5246
+Matching pages:  44%|#####################################6                                               | 339/765 [00:26<02:06,  3.37it/s]Matching pages:  45%|######################################1                                              | 343/765 [00:27<01:37,  4.32it/s]2026-12-11 17:16:43.846 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] jiaocaineedrop_jiaocai_needrop_en_1253.jpg: choose=quick_unsplit page_cost=4.0476
+2026-12-11 17:16:44.001 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] jiaocaineedrop_j70ke43p.pdf_69.jpg: choose=quick_unsplit page_cost=7.5016
+Matching pages:  45%|######################################4                                              | 346/765 [00:27<01:34,  4.42it/s]2026-12-11 17:16:45.413 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] jiaocaineedrop_20608808.pdf_0.jpg: choose=hungarian_unsplit page_cost=59.4600
+Matching pages:  45%|######################################6                                              | 348/765 [00:28<02:01,  3.43it/s]Matching pages:  46%|######################################8                                              | 350/765 [00:29<01:55,  3.60it/s]Matching pages:  46%|#######################################1                                             | 352/765 [00:29<01:38,  4.21it/s]Matching pages:  46%|#######################################3                                             | 354/765 [00:29<01:27,  4.67it/s]2026-12-11 17:16:47.244 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] jiaocaineedrop_jiaocai_needrop_en_1276.jpg: choose=quick_unsplit page_cost=10.0250
+Matching pages:  47%|#######################################5                                             | 356/765 [00:30<01:53,  3.59it/s]Matching pages:  47%|#######################################6                                             | 357/765 [00:30<01:45,  3.88it/s]Matching pages:  47%|#######################################8                                             | 359/765 [00:32<02:24,  2.81it/s]Matching pages:  47%|########################################                                             | 360/765 [00:32<02:06,  3.20it/s]2026-12-11 17:16:51.805 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] jiaocaineedrop_jiaocai_needrop_en_1349.jpg: choose=quick_unsplit page_cost=27.4865
+Matching pages:  47%|########################################1                                            | 361/765 [00:35<05:58,  1.13it/s]2026-12-11 17:16:52.049 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] jiaocaineedrop_42351289.pdf_1.jpg: choose=quick_unsplit page_cost=67.1892
+Matching pages:  47%|########################################2                                            | 362/765 [00:35<04:58,  1.35it/s]Matching pages:  48%|########################################4                                            | 364/765 [00:35<03:08,  2.12it/s]Matching pages:  48%|########################################5                                            | 365/765 [00:35<02:42,  2.46it/s]2026-12-11 17:16:52.452 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] jiaocaineedrop_jiaocai_needrop_en_1539.jpg: choose=quick_unsplit page_cost=4.6190
+Matching pages:  48%|########################################7                                            | 367/765 [00:35<01:49,  3.64it/s]2026-12-11 17:16:52.826 | INFO     | src.dataset.end2end_dataset:_maybe_apply_local_text_span_fallback:640 - [text-fallback] jiaocaineedrop_jiaocai_needrop_en_1198.jpg: gt_idx=[0] edit=0.5652->0.2105 pred_idx=[1]
+Matching pages:  48%|#########################################                                            | 369/765 [00:37<02:30,  2.63it/s]Matching pages:  48%|#########################################1                                           | 370/765 [00:37<02:08,  3.07it/s]Matching pages:  48%|#########################################2                                           | 371/765 [00:37<02:19,  2.83it/s]2026-12-11 17:16:54.240 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] jiaocaineedrop_jiaocai_needrop_en_1198.jpg: choose=quick_unsplit page_cost=72.1111
+2026-12-11 17:16:54.393 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] jiaocaineedrop_jiaocai_needrop_en_1496.jpg: choose=quick_unsplit page_cost=7.1935
+Matching pages:  49%|#########################################4                                           | 373/765 [00:37<01:42,  3.82it/s]Matching pages:  49%|#########################################6                                           | 375/765 [00:37<01:16,  5.12it/s]Matching pages:  49%|#########################################8                                           | 377/765 [00:38<00:58,  6.66it/s]Matching pages:  50%|##########################################1                                          | 379/765 [00:39<01:43,  3.73it/s]Matching pages:  50%|##########################################2                                          | 380/765 [00:39<01:34,  4.09it/s]Matching pages:  50%|##########################################3                                          | 381/765 [00:40<02:22,  2.70it/s]2026-12-11 17:16:56.809 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] jiaocaineedrop_jiaocai_needrop_en_1363.jpg: choose=quick_unsplit page_cost=55.5905
+Matching pages:  50%|##########################################4                                          | 382/765 [00:40<01:59,  3.20it/s]Matching pages:  50%|##########################################5                                          | 383/765 [00:40<01:39,  3.82it/s]Matching pages:  50%|##########################################6                                          | 384/765 [00:40<01:37,  3.89it/s]Matching pages:  50%|##########################################7                                          | 385/765 [00:40<01:21,  4.65it/s]Matching pages:  51%|###########################################1                                         | 388/765 [00:40<00:47,  7.94it/s]Matching pages:  51%|###########################################3                                         | 390/765 [00:41<00:54,  6.94it/s]Matching pages:  51%|###########################################4                                         | 391/765 [00:41<00:59,  6.28it/s]Matching pages:  51%|###########################################5                                         | 392/765 [00:41<01:02,  5.98it/s]2026-12-11 17:16:58.842 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] jiaocaineedrop_jiaocai_needrop_en_1761.jpg: choose=quick_unsplit page_cost=16.0822
+Matching pages:  52%|###########################################7                                         | 394/765 [00:42<01:24,  4.39it/s]Matching pages:  52%|###########################################8                                         | 395/765 [00:42<01:18,  4.73it/s]Matching pages:  52%|############################################1                                        | 397/765 [00:42<01:22,  4.47it/s]Matching pages:  52%|############################################4                                        | 400/765 [00:43<01:22,  4.40it/s]2026-12-11 17:17:02.009 | INFO     | src.dataset.end2end_dataset:_maybe_apply_local_text_span_fallback:640 - [text-fallback] jiaocaineedrop_jiaocai_needrop_en_1435.jpg: gt_idx=[9] edit=0.6168->0.2195 pred_idx=[9]
+Matching pages:  52%|############################################5                                        | 401/765 [00:45<03:08,  1.93it/s]2026-12-11 17:17:02.047 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] jiaocaineedrop_jiaocai_needrop_en_1290.jpg: choose=quick_unsplit page_cost=98.0665
+Matching pages:  53%|############################################7                                        | 403/765 [00:46<02:56,  2.05it/s]Matching pages:  53%|############################################8                                        | 404/765 [00:47<03:13,  1.87it/s]2026-12-11 17:17:03.671 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] jiaocaineedrop_jiaocai_needrop_en_250.jpg: choose=hungarian_unsplit page_cost=2.3783
+Matching pages:  53%|#############################################1                                       | 406/765 [00:47<02:30,  2.39it/s]2026-12-11 17:17:10.453 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] jiaocaineedrop_jiaocai_needrop_en_2518.jpg: choose=hungarian_unsplit page_cost=65.1938
+Matching pages:  53%|#############################################2                                       | 407/765 [00:53<09:44,  1.63s/it]Matching pages:  53%|#############################################4                                       | 409/765 [00:55<07:45,  1.31s/it]Matching pages:  54%|#############################################5                                       | 410/765 [00:55<06:20,  1.07s/it]Matching pages:  54%|#############################################7                                       | 412/765 [00:55<04:24,  1.34it/s]2026-12-11 17:17:13.689 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] jiaocaineedrop_jiaocai_needrop_en_2718.jpg: choose=quick_unsplit page_cost=6.3035
+Matching pages:  54%|#############################################8                                       | 413/765 [00:57<04:55,  1.19it/s]2026-12-11 17:17:14.064 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] jiaocaineedrop_jiaocai_needrop_en_2211.jpg: choose=quick_unsplit page_cost=68.8897
+Matching pages:  54%|##############################################                                       | 414/765 [00:57<04:14,  1.38it/s]Matching pages:  54%|##############################################2                                      | 416/765 [00:58<03:10,  1.83it/s]Matching pages:  55%|##############################################4                                      | 418/765 [00:58<02:24,  2.40it/s]Matching pages:  55%|##############################################6                                      | 420/765 [00:59<02:24,  2.39it/s]2026-12-11 17:17:16.341 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] jiaocaineedrop_jiaocai_needrop_en_2893.jpg: choose=quick_unsplit page_cost=9.0000
+Matching pages:  55%|##############################################7                                      | 421/765 [00:59<02:30,  2.29it/s]2026-12-11 17:17:17.009 | INFO     | src.dataset.end2end_dataset:_maybe_apply_local_text_span_fallback:640 - [text-fallback] jiaocaineedrop_jiaocai_needrop_en_2559.jpg: gt_idx=[1] edit=0.5512->0.3391 pred_idx=[9, 10, 11, 12, 13]
+Matching pages:  55%|###############################################                                      | 423/765 [01:00<02:17,  2.49it/s]Matching pages:  55%|###############################################1                                     | 424/765 [01:00<02:19,  2.45it/s]2026-12-11 17:17:18.441 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] jiaocaineedrop_jiaocai_needrop_en_3009.jpg: choose=quick_unsplit page_cost=1.8261
+Matching pages:  56%|###############################################2                                     | 425/765 [01:01<03:02,  1.86it/s]Matching pages:  56%|###############################################3                                     | 426/765 [01:02<02:41,  2.10it/s]Matching pages:  56%|###############################################5                                     | 428/765 [01:03<02:45,  2.04it/s]Matching pages:  56%|###############################################6                                     | 429/765 [01:03<02:37,  2.14it/s]2026-12-11 17:17:20.880 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] jiaocaineedrop_jiaocai_needrop_en_3303.jpg: choose=hungarian_unsplit page_cost=6.1473
+Matching pages:  56%|###############################################7                                     | 430/765 [01:04<02:58,  1.88it/s]Matching pages:  56%|################################################                                     | 432/765 [01:04<01:52,  2.96it/s]Matching pages:  57%|################################################2                                    | 434/765 [01:04<01:22,  4.00it/s]Matching pages:  57%|################################################3                                    | 435/765 [01:05<01:40,  3.27it/s]Matching pages:  57%|################################################4                                    | 436/765 [01:05<01:39,  3.32it/s]Matching pages:  57%|################################################6                                    | 438/765 [01:05<01:20,  4.08it/s]Matching pages:  57%|################################################7                                    | 439/765 [01:06<01:51,  2.91it/s]Matching pages:  58%|################################################9                                    | 441/765 [01:06<01:20,  4.00it/s]Matching pages:  58%|#################################################1                                   | 442/765 [01:07<02:02,  2.64it/s]2026-12-11 17:17:24.168 | INFO     | src.dataset.end2end_dataset:_maybe_apply_local_text_span_fallback:640 - [text-fallback] jiaocaineedrop_jiaocai_needrop_en_2591.jpg: gt_idx=[17] edit=0.7602->0.2119 pred_idx=[65, 66, 67]
+Matching pages:  58%|#################################################2                                   | 443/765 [01:07<01:42,  3.14it/s]Matching pages:  58%|#################################################3                                   | 444/765 [01:08<02:07,  2.52it/s]Matching pages:  58%|#################################################4                                   | 445/765 [01:08<02:04,  2.56it/s]Matching pages:  58%|#################################################6                                   | 447/765 [01:08<01:25,  3.73it/s]Matching pages:  59%|#################################################8                                   | 449/765 [01:09<01:10,  4.47it/s]Matching pages:  59%|##################################################                                   | 450/765 [01:09<01:06,  4.75it/s]Matching pages:  59%|##################################################1                                  | 451/765 [01:09<01:26,  3.62it/s]Matching pages:  59%|##################################################2                                  | 452/765 [01:09<01:12,  4.31it/s]Matching pages:  59%|##################################################4                                  | 454/765 [01:18<09:44,  1.88s/it]Matching pages:  59%|##################################################5                                  | 455/765 [01:18<07:58,  1.54s/it]2026-12-11 17:17:35.867 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] jiaocaineedrop_jiaocai_needrop_en_3458.jpg: choose=hungarian_unsplit page_cost=27.7430
+Matching pages:  60%|##################################################6                                  | 456/765 [01:19<06:49,  1.33s/it]Matching pages:  60%|##################################################7                                  | 457/765 [01:19<05:16,  1.03s/it]Matching pages:  60%|##################################################8                                  | 458/765 [01:20<04:56,  1.03it/s]2026-12-11 17:17:37.283 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] jiaocaineedrop_jiaocai_needrop_en_546.jpg: choose=quick_unsplit page_cost=22.6863
+Matching pages:  60%|###################################################                                  | 459/765 [01:20<04:08,  1.23it/s]Matching pages:  60%|###################################################1                                 | 460/765 [01:20<03:08,  1.61it/s]Matching pages:  60%|###################################################2                                 | 461/765 [01:21<02:26,  2.07it/s]Matching pages:  61%|###################################################4                                 | 463/765 [01:21<01:28,  3.41it/s]Matching pages:  61%|###################################################6                                 | 465/765 [01:21<01:06,  4.53it/s]Matching pages:  61%|###################################################8                                 | 467/765 [01:21<00:53,  5.59it/s]Matching pages:  61%|####################################################1                                | 469/765 [01:22<01:03,  4.68it/s]Matching pages:  61%|####################################################2                                | 470/765 [01:22<00:57,  5.17it/s]Matching pages:  62%|####################################################4                                | 472/765 [01:22<00:54,  5.34it/s]2026-12-11 17:17:40.942 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] jiaocaineedrop_jiaocai_needrop_en_3063.jpg: choose=quick_unsplit page_cost=76.1947
+Matching pages:  62%|####################################################5                                | 473/765 [01:24<02:29,  1.95it/s]Matching pages:  62%|####################################################6                                | 474/765 [01:24<02:03,  2.36it/s]Matching pages:  62%|####################################################8                                | 476/765 [01:24<01:23,  3.46it/s]Matching pages:  62%|#####################################################1                               | 478/765 [01:24<01:10,  4.07it/s]Matching pages:  63%|#####################################################3                               | 480/765 [01:25<00:54,  5.22it/s]Matching pages:  63%|#####################################################6                               | 483/765 [01:25<00:35,  7.92it/s]Matching pages:  63%|#####################################################8                               | 485/765 [01:26<01:07,  4.14it/s]2026-12-11 17:17:42.939 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] jiaocaineedrop_jiaocai_needrop_en_913.jpg: choose=quick_unsplit page_cost=32.6176
+Matching pages:  64%|######################################################2                              | 488/765 [01:26<00:45,  6.12it/s]Matching pages:  64%|######################################################4                              | 490/765 [01:26<00:40,  6.74it/s]Matching pages:  64%|######################################################6                              | 492/765 [01:26<00:33,  8.17it/s]Matching pages:  65%|#######################################################2                             | 497/765 [01:26<00:19, 13.61it/s]Matching pages:  65%|#######################################################6                             | 501/765 [01:27<00:16, 16.41it/s]Matching pages:  66%|########################################################                             | 504/765 [01:27<00:34,  7.63it/s]Matching pages:  66%|########################################################2                            | 506/765 [01:28<00:29,  8.69it/s]Matching pages:  67%|########################################################5                            | 509/765 [01:28<00:25, 10.18it/s]Matching pages:  67%|########################################################9                            | 513/765 [01:28<00:21, 11.84it/s]2026-12-11 17:17:45.137 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] notes_1ba14cb325bc448f7201b20502ecf2b5_16.jpg: choose=quick_unsplit page_cost=3.0000
+Matching pages:  67%|#########################################################3                           | 516/765 [01:28<00:20, 12.33it/s]Matching pages:  68%|#########################################################6                           | 519/765 [01:28<00:17, 14.06it/s]2026-12-11 17:17:45.436 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] jiaocaineedrop_jiaocai_needrop_en_999.jpg: choose=quick_unsplit page_cost=5.2022
+Matching pages:  69%|##########################################################3                          | 525/765 [01:28<00:11, 21.08it/s]Matching pages:  69%|##########################################################6                          | 528/765 [01:29<00:10, 21.89it/s]Matching pages:  69%|###########################################################                          | 531/765 [01:29<00:10, 22.52it/s]Matching pages:  70%|###########################################################5                         | 536/765 [01:29<00:08, 25.75it/s]Matching pages:  71%|############################################################2                        | 542/765 [01:29<00:06, 32.46it/s]Matching pages:  72%|############################################################7                        | 547/765 [01:29<00:05, 36.38it/s]2026-12-11 17:17:48.612 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] notes_9e951846094758afac08c620144e3a76_14.jpg: choose=quick_unsplit page_cost=15.5833
+2026-12-11 17:17:48.816 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] notes_9e951846094758afac08c620144e3a76_15.jpg: choose=quick_unsplit page_cost=16.2668
+Matching pages:  72%|#############################################################3                       | 552/765 [01:32<00:40,  5.31it/s]Matching pages:  73%|#############################################################6                       | 555/765 [01:33<00:48,  4.29it/s]Matching pages:  73%|##############################################################                       | 558/765 [01:33<00:39,  5.23it/s]Matching pages:  73%|##############################################################3                      | 561/765 [01:33<00:35,  5.83it/s]2026-12-11 17:17:50.549 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] notes_9e951846094758afac08c620144e3a76_10.jpg: choose=quick_unsplit page_cost=9.2136
+Matching pages:  74%|##############################################################5                      | 563/765 [01:34<00:35,  5.69it/s]Matching pages:  74%|##############################################################7                      | 565/765 [01:34<00:34,  5.87it/s]Matching pages:  74%|###############################################################                      | 567/765 [01:34<00:32,  6.15it/s]Matching pages:  74%|###############################################################2                     | 569/765 [01:35<00:32,  6.05it/s]Matching pages:  75%|###############################################################4                     | 571/765 [01:35<00:30,  6.39it/s]Matching pages:  75%|###############################################################6                     | 573/765 [01:35<00:25,  7.44it/s]Matching pages:  75%|###############################################################7                     | 574/765 [01:35<00:29,  6.50it/s]Matching pages:  75%|################################################################                     | 576/765 [01:36<00:28,  6.70it/s]Matching pages:  76%|################################################################2                    | 578/765 [01:36<00:24,  7.78it/s]Matching pages:  76%|################################################################4                    | 580/765 [01:36<00:21,  8.52it/s]Matching pages:  76%|################################################################6                    | 582/765 [01:36<00:18,  9.83it/s]Matching pages:  76%|################################################################8                    | 584/765 [01:37<00:21,  8.47it/s]Matching pages:  77%|#################################################################1                   | 586/765 [01:37<00:17, 10.03it/s]Matching pages:  77%|#################################################################3                   | 588/765 [01:37<00:19,  9.31it/s]Matching pages:  77%|#################################################################5                   | 590/765 [01:37<00:19,  9.12it/s]Matching pages:  78%|#################################################################8                   | 593/765 [01:37<00:17,  9.97it/s]Matching pages:  78%|##################################################################1                  | 595/765 [01:38<00:23,  7.26it/s]Matching pages:  78%|##################################################################3                  | 597/765 [01:38<00:21,  7.74it/s]Matching pages:  78%|##################################################################4                  | 598/765 [01:38<00:26,  6.36it/s]Matching pages:  78%|##################################################################5                  | 599/765 [01:39<00:27,  6.10it/s]Matching pages:  79%|##################################################################7                  | 601/765 [01:39<00:26,  6.28it/s]2026-12-11 17:17:55.988 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] notes_9e951846094758afac08c620144e3a76_16.jpg: choose=quick_unsplit page_cost=22.5706
+Matching pages:  79%|###################################################################                  | 603/765 [01:39<00:24,  6.53it/s]Matching pages:  79%|###################################################################1                 | 604/765 [01:39<00:29,  5.38it/s]Matching pages:  79%|###################################################################2                 | 605/765 [01:40<00:39,  4.08it/s]Matching pages:  79%|###################################################################3                 | 606/765 [01:40<00:46,  3.44it/s]Matching pages:  79%|###################################################################4                 | 607/765 [01:41<00:40,  3.94it/s]Matching pages:  79%|###################################################################5                 | 608/765 [01:41<00:35,  4.38it/s]Matching pages:  80%|###################################################################6                 | 609/765 [01:41<00:36,  4.28it/s]Matching pages:  80%|###################################################################7                 | 610/765 [01:41<00:40,  3.79it/s]Matching pages:  80%|###################################################################8                 | 611/765 [01:41<00:35,  4.39it/s]Matching pages:  80%|####################################################################                 | 612/765 [01:42<00:38,  4.00it/s]Matching pages:  80%|####################################################################1                | 613/765 [01:42<00:34,  4.35it/s]Matching pages:  80%|####################################################################3                | 615/765 [01:42<00:22,  6.66it/s]Matching pages:  81%|####################################################################4                | 616/765 [01:42<00:31,  4.74it/s]Matching pages:  81%|####################################################################6                | 618/765 [01:43<00:22,  6.60it/s]Matching pages:  81%|####################################################################7                | 619/765 [01:43<00:24,  5.87it/s]Matching pages:  81%|####################################################################8                | 620/765 [01:43<00:27,  5.18it/s]Matching pages:  81%|#####################################################################2               | 623/765 [01:43<00:19,  7.44it/s]Matching pages:  82%|#####################################################################4               | 625/765 [01:43<00:17,  8.03it/s]Matching pages:  82%|#####################################################################5               | 626/765 [01:44<00:20,  6.94it/s]Matching pages:  82%|#####################################################################6               | 627/765 [01:44<00:20,  6.90it/s]Matching pages:  82%|######################################################################               | 630/765 [01:44<00:14,  9.01it/s]Matching pages:  82%|######################################################################1              | 631/765 [01:44<00:19,  6.89it/s]Matching pages:  83%|######################################################################3              | 633/765 [01:44<00:14,  8.88it/s]Matching pages:  83%|######################################################################5              | 635/765 [01:45<00:12, 10.70it/s]Matching pages:  83%|######################################################################7              | 637/765 [01:45<00:10, 12.09it/s]Matching pages:  84%|#######################################################################              | 639/765 [01:45<00:10, 12.05it/s]Matching pages:  84%|#######################################################################2             | 641/765 [01:45<00:09, 13.04it/s]Matching pages:  84%|#######################################################################4             | 643/765 [01:45<00:08, 14.29it/s]Matching pages:  84%|#######################################################################6             | 645/765 [01:45<00:10, 11.02it/s]Matching pages:  85%|#######################################################################8             | 647/765 [01:46<00:12,  9.41it/s]Matching pages:  85%|########################################################################2            | 650/765 [01:46<00:09, 12.18it/s]Matching pages:  85%|########################################################################4            | 652/765 [01:46<00:11,  9.46it/s]Matching pages:  85%|########################################################################6            | 654/765 [01:46<00:10, 10.60it/s]Matching pages:  86%|#########################################################################1           | 658/765 [01:46<00:07, 14.04it/s]Matching pages:  86%|#########################################################################3           | 660/765 [01:47<00:07, 14.22it/s]Matching pages:  87%|#########################################################################6           | 663/765 [01:47<00:07, 13.12it/s]Matching pages:  87%|##########################################################################1          | 667/765 [01:47<00:05, 17.84it/s]Matching pages:  88%|##########################################################################4          | 670/765 [01:47<00:04, 20.07it/s]Matching pages:  88%|##########################################################################7          | 673/765 [01:47<00:04, 19.83it/s]Matching pages:  88%|###########################################################################1         | 676/765 [01:47<00:04, 18.87it/s]Matching pages:  89%|###########################################################################4         | 679/765 [01:48<00:04, 19.27it/s]Matching pages:  89%|###########################################################################7         | 682/765 [01:48<00:04, 19.97it/s]Matching pages:  90%|############################################################################1        | 685/765 [01:48<00:03, 21.65it/s]Matching pages:  90%|############################################################################5        | 689/765 [01:48<00:03, 21.57it/s]Matching pages:  91%|#############################################################################        | 693/765 [01:48<00:03, 23.98it/s]Matching pages:  91%|#############################################################################3       | 696/765 [01:48<00:03, 22.08it/s]Matching pages:  91%|#############################################################################6       | 699/765 [01:48<00:03, 21.46it/s]Matching pages:  92%|##############################################################################       | 702/765 [01:49<00:03, 19.24it/s]Matching pages:  92%|##############################################################################2      | 704/765 [01:49<00:03, 18.11it/s]Matching pages:  92%|##############################################################################5      | 707/765 [01:49<00:03, 18.74it/s]Matching pages:  93%|###############################################################################1     | 712/765 [01:49<00:03, 17.51it/s]Matching pages:  94%|###############################################################################6     | 717/765 [01:49<00:02, 22.39it/s]Matching pages:  94%|################################################################################     | 720/765 [01:49<00:01, 22.93it/s]Matching pages:  95%|################################################################################3    | 723/765 [01:50<00:01, 23.16it/s]Matching pages:  95%|################################################################################6    | 726/765 [01:50<00:02, 18.89it/s]Matching pages:  96%|#################################################################################2   | 731/765 [01:50<00:01, 24.07it/s]Matching pages:  96%|#################################################################################6   | 735/765 [01:50<00:01, 24.39it/s]Matching pages:  97%|##################################################################################1  | 739/765 [01:50<00:01, 20.75it/s]2026-12-11 17:18:07.905 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] book_zh_YDT10512018_extracted_page_30.png: choose=hungarian_unsplit page_cost=4.4160
+Matching pages:  97%|##################################################################################4  | 742/765 [01:51<00:01, 11.68it/s]2026-12-11 17:18:09.618 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] book_zh_DLT10902008_extracted_page_8.png: choose=quick_unsplit page_cost=1.1866
+2026-12-11 17:18:09.738 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] book_zh_DLT10562007_extracted_page_17.png: choose=quick_unsplit page_cost=1.2797
+Matching pages:  97%|##################################################################################6  | 744/765 [01:53<00:05,  4.19it/s]2026-12-11 17:18:13.595 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] book_zh_SYT57941993_extracted_page_3.png: choose=hungarian_unsplit page_cost=4.2477
+Matching pages:  98%|##################################################################################8  | 746/765 [01:57<00:12,  1.54it/s]2026-12-11 17:18:14.380 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] book_zh_GB115041989_extracted_page_9.png: choose=quick_unsplit page_cost=35.1847
+Matching pages:  98%|###################################################################################  | 747/765 [01:57<00:10,  1.64it/s]2026-12-11 17:18:14.746 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] book_zh_CNASGL0072018_extracted_page_48.png: choose=quick_unsplit page_cost=12.6020
+Matching pages:  98%|###################################################################################1 | 748/765 [01:58<00:09,  1.76it/s]2026-12-11 17:18:15.221 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] book_zh_GB12082006_extracted_page_8.png: choose=quick_unsplit page_cost=0.2826
+Matching pages:  98%|###################################################################################2 | 749/765 [01:58<00:08,  1.82it/s]2026-12-11 17:18:15.490 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] book_zh_CNASGL0262018_extracted_page_82.png: choose=quick_unsplit page_cost=3.6647
+Matching pages:  98%|###################################################################################3 | 750/765 [01:58<00:07,  2.04it/s]Matching pages:  98%|###################################################################################4 | 751/765 [01:59<00:08,  1.62it/s]2026-12-11 17:18:16.853 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] book_zh_CNASGL082006_extracted_page_50.png: choose=quick_unsplit page_cost=8.1650
+Matching pages:  98%|###################################################################################5 | 752/765 [02:00<00:07,  1.81it/s]2026-12-11 17:18:18.302 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] book_zh_GB14536.11998_extracted_page_145.png: choose=quick_unsplit page_cost=6.4545
+Matching pages:  98%|###################################################################################6 | 753/765 [02:01<00:09,  1.28it/s]2026-12-11 17:18:19.155 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] book_zh_GB149361994_extracted_page_7.png: choose=quick_unsplit page_cost=2.3935
+Matching pages:  99%|###################################################################################7 | 754/765 [02:02<00:08,  1.26it/s]2026-12-11 17:18:20.285 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] book_zh_HGT51022016_extracted_page_12.png: choose=quick_unsplit page_cost=3.0000
+Matching pages:  99%|###################################################################################8 | 755/765 [02:03<00:09,  1.11it/s]2026-12-11 17:18:21.752 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] book_zh_CNASGL0092018_extracted_page_73.png: choose=hungarian_unsplit page_cost=15.1247
+2026-12-11 17:18:21.806 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] book_zh_CNASGL0092018_extracted_page_70.png: choose=hungarian_unsplit page_cost=10.0844
+Matching pages:  99%|#################################################################################### | 756/765 [02:05<00:09,  1.07s/it]Matching pages:  99%|####################################################################################2| 758/765 [02:05<00:04,  1.56it/s]2026-12-11 17:18:23.559 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] book_zh_JGJ1022003_extracted_page_27.png: choose=quick_unsplit page_cost=10.0173
+Matching pages:  99%|####################################################################################3| 759/765 [02:07<00:05,  1.17it/s]Matching pages:  99%|####################################################################################4| 760/765 [02:07<00:03,  1.34it/s]2026-12-11 17:18:24.701 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] book_zh_JJD10031991_extracted_page_6.png: choose=hungarian_unsplit page_cost=6.3881
+Matching pages:  99%|####################################################################################5| 761/765 [02:08<00:02,  1.36it/s]2026-12-11 17:18:29.678 | INFO     | src.dataset.end2end_dataset:_maybe_apply_local_text_span_fallback:640 - [text-fallback] jiaocaineedrop_jiaocai_needrop_en_349.jpg: gt_idx=[17] edit=0.6446->0.0862 pred_idx=[18]
+2026-12-11 17:18:29.685 | INFO     | src.dataset.end2end_dataset:_maybe_apply_local_text_span_fallback:640 - [text-fallback] jiaocaineedrop_jiaocai_needrop_en_349.jpg: gt_idx=[6] edit=0.5491->0.0050 pred_idx=[2]
+2026-12-11 17:18:29.694 | INFO     | src.dataset.end2end_dataset:_maybe_apply_local_text_span_fallback:640 - [text-fallback] jiaocaineedrop_jiaocai_needrop_en_349.jpg: gt_idx=[22] edit=0.5612->0.1400 pred_idx=[130]
+2026-12-11 17:18:29.740 | INFO     | src.dataset.end2end_dataset:_maybe_apply_local_text_span_fallback:640 - [text-fallback] jiaocaineedrop_jiaocai_needrop_en_349.jpg: gt_idx=[20] edit=0.7104->0.3421 pred_idx=[119, 120, 121, 122, 123, 124]
+2026-12-11 17:18:29.771 | INFO     | src.dataset.end2end_dataset:_maybe_apply_local_text_span_fallback:640 - [text-fallback] jiaocaineedrop_jiaocai_needrop_en_349.jpg: gt_idx=[21] edit=0.5736->0.2614 pred_idx=[24]
+2026-12-11 17:18:29.819 | WARNING  | src.dataset.end2end_dataset:_log_slow_stage:116 - [match-stage-slow] jiaocaineedrop_jiaocai_needrop_en_349.jpg: stage=page_total elapsed=68.11s
+Matching pages: 100%|####################################################################################6| 762/765 [02:13<00:05,  1.95s/it]2026-12-11 17:18:31.329 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] book_zh_GB14930.21994_extracted_page_4.png: choose=quick_unsplit page_cost=58.0556
+Matching pages: 100%|####################################################################################7| 763/765 [02:14<00:03,  1.83s/it]2026-12-11 17:18:31.499 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] book_zh_TB100782001_extracted_page_21.png: choose=quick_unsplit page_cost=35.2950
+Matching pages: 100%|####################################################################################8| 764/765 [02:14<00:01,  1.35s/it]2026-12-11 17:19:05.041 | WARNING  | src.dataset.end2end_dataset:_log_slow_stage:116 - [match-stage-slow] newspaper_0b1bb8d03b4287eb95f67b68c2cf9f92_1.jpg: stage=page_total elapsed=74.49s
+Matching pages: 100%|#####################################################################################| 765/765 [02:48<00:00, 10.74s/it]Matching pages: 100%|#####################################################################################| 765/765 [02:48<00:00,  4.54it/s]
+###### Process:  paddleocr-vl-v5-hybrid-zh_quick_match
+【text_block】
+Edit_dist:
+---------------  --------
+ALL_page_avg     0.118696
+edit_whole       0.12655
+edit_sample_avg  0.100469
+---------------  --------
+====================================================================================================
+----Anno Attribute---------------
+sample_count:
+
+====================================================================================================
+Edit_dist:
+--------------------------------  ---------
+ALL                               0.118696
+None                              0.0846767
+colorful_backgroud                0.0839677
+data_source: PPT2PDF              0.10765
+data_source: academic_literature  0.0297662
+data_source: book                 0.11969
+data_source: colorful_textbook    0.133557
+data_source: exam_paper           0.161775
+data_source: historical_document  0.0922619
+data_source: magazine             0.03139
+data_source: newspaper            0.119001
+data_source: note                 0.08759
+data_source: research_report      0.15857
+fuzzy_content                     0.0047947
+fuzzy_scan                        0.110374
+geometric_deformation             0.102102
+handwriting                       0.521994
+language: simplified_chinese      0.118696
+layout: 1andmore_column           0.104149
+layout: double_column             0.151828
+layout: other_layout              0.12606
+layout: single_column             0.110985
+layout: three_column              0.10673
+subset: equation_hard             0.269437
+subset: layout_hard               0.11913
+subset: table_hard                0.222157
+subset: v1.5                      0.104385
+text_L-shaped_wrap                0.281462
+text_O-shaped_wrap                0.123711
+text_embedded_in_image            0.0191083
+transparent_pages                 0.0990595
+watermark                         0.118685
+with_watermark                    0.0672422
+--------------------------------  ---------
+====================================================================================================
+[CDM] texlive_root=/usr/local/texlive/2025
+[CDM] texlive_bin=/usr/local/texlive/2025/bin/x86_64-linux
+[CDM] pdflatex=/usr/local/texlive/2025/bin/x86_64-linux/pdflatex
+[CDM] pdflatex_version=pdfTeX 3.141592653-2.6-1.40.28 (TeX Live 2025)
+[CDM] kpsewhich=/usr/local/texlive/2025/bin/x86_64-linux/kpsewhich
+[CDM] kpsewhich_texmfroot=/usr/local/texlive/2025
+[CDM] texmfcnf=/usr/local/texlive/2025:/usr/local/texlive/2025/texmf-dist/web2c
+[CDM] cjk_font=gkai
+[CDM] cjk_sty=/usr/local/texlive/2025/texmf-dist/tex/latex/cjk/texinput/CJK.sty
+[CDM] cjk_font_fd=/usr/local/texlive/2025/texmf-dist/tex/latex/cjk/texinput/UTF8/c70gkai.fd
+[CDM] workers=8 samples=446
+CDM:   0%|                                                                                                          | 0/446 [00:00<?, ?it/s]/opt/miniconda310/envs/omnidocbench_v16_smoke_20260408_py310/lib/python3.10/site-packages/PIL/Image.py:1056: UserWarning: Palette images with Transparency expressed in bytes should be converted to RGBA images
+  warnings.warn(
+/opt/miniconda310/envs/omnidocbench_v16_smoke_20260408_py310/lib/python3.10/site-packages/PIL/Image.py:1056: UserWarning: Palette images with Transparency expressed in bytes should be converted to RGBA images
+  warnings.warn(
+/opt/miniconda310/envs/omnidocbench_v16_smoke_20260408_py310/lib/python3.10/site-packages/PIL/Image.py:1056: UserWarning: Palette images with Transparency expressed in bytes should be converted to RGBA images
+  warnings.warn(
+/opt/miniconda310/envs/omnidocbench_v16_smoke_20260408_py310/lib/python3.10/site-packages/PIL/Image.py:1056: UserWarning: Palette images with Transparency expressed in bytes should be converted to RGBA images
+  warnings.warn(
+CDM:   0%|2                                                                                                 | 1/446 [00:02<17:24,  2.35s/it]CDM:   1%|8                                                                                                 | 4/446 [00:02<03:33,  2.07it/s]CDM:   1%|#3                                                                                                | 6/446 [00:02<02:13,  3.30it/s]CDM:   2%|#7                                                                                                | 8/446 [00:02<01:31,  4.80it/s]/opt/miniconda310/envs/omnidocbench_v16_smoke_20260408_py310/lib/python3.10/site-packages/PIL/Image.py:1056: UserWarning: Palette images with Transparency expressed in bytes should be converted to RGBA images
+  warnings.warn(
+CDM:   2%|##1                                                                                              | 10/446 [00:04<03:34,  2.03it/s]CDM:   3%|##6                                                                                              | 12/446 [00:04<02:34,  2.82it/s]CDM:   3%|###                                                                                              | 14/446 [00:05<01:55,  3.76it/s]/opt/miniconda310/envs/omnidocbench_v16_smoke_20260408_py310/lib/python3.10/site-packages/PIL/Image.py:1056: UserWarning: Palette images with Transparency expressed in bytes should be converted to RGBA images
+  warnings.warn(
+CDM:   4%|###6                                                                                             | 17/446 [00:06<02:57,  2.41it/s]CDM:   4%|####1                                                                                            | 19/446 [00:07<02:20,  3.05it/s]CDM:   4%|####3                                                                                            | 20/446 [00:07<02:05,  3.40it/s]CDM:   5%|####7                                                                                            | 22/446 [00:07<01:41,  4.19it/s]CDM:   5%|#####2                                                                                           | 24/446 [00:07<01:23,  5.05it/s]/opt/miniconda310/envs/omnidocbench_v16_smoke_20260408_py310/lib/python3.10/site-packages/PIL/Image.py:1056: UserWarning: Palette images with Transparency expressed in bytes should be converted to RGBA images
+  warnings.warn(
+/opt/miniconda310/envs/omnidocbench_v16_smoke_20260408_py310/lib/python3.10/site-packages/PIL/Image.py:1056: UserWarning: Palette images with Transparency expressed in bytes should be converted to RGBA images
+  warnings.warn(
+CDM:   6%|#####4                                                                                           | 25/446 [00:09<03:24,  2.06it/s]CDM:   6%|######                                                                                           | 28/446 [00:09<02:04,  3.37it/s]CDM:   7%|######5                                                                                          | 30/446 [00:09<01:37,  4.28it/s]CDM:   7%|######9                                                                                          | 32/446 [00:10<01:27,  4.71it/s]CDM:   7%|#######1                                                                                         | 33/446 [00:11<03:01,  2.27it/s]CDM:   8%|#######3                                                                                         | 34/446 [00:12<02:51,  2.40it/s]CDM:   9%|########2                                                                                        | 38/446 [00:12<01:35,  4.26it/s]CDM:   9%|########6                                                                                        | 40/446 [00:13<02:07,  3.18it/s]CDM:   9%|########9                                                                                        | 41/446 [00:14<02:43,  2.48it/s]CDM:   9%|#########1                                                                                       | 42/446 [00:14<02:31,  2.67it/s]CDM:  10%|#########3                                                                                       | 43/446 [00:14<02:13,  3.02it/s]CDM:  10%|##########                                                                                       | 46/446 [00:14<01:30,  4.43it/s]CDM:  11%|##########2                                                                                      | 47/446 [00:15<01:25,  4.69it/s]CDM:  11%|##########4                                                                                      | 48/446 [00:16<02:24,  2.76it/s]CDM:  11%|##########6                                                                                      | 49/446 [00:16<02:57,  2.23it/s]CDM:  11%|##########8                                                                                      | 50/446 [00:17<02:48,  2.35it/s]CDM:  12%|###########3                                                                                     | 52/446 [00:17<01:48,  3.62it/s]CDM:  12%|###########9                                                                                     | 55/446 [00:17<01:05,  5.98it/s]CDM:  13%|############3                                                                                    | 57/446 [00:19<02:51,  2.27it/s]CDM:  13%|############6                                                                                    | 58/446 [00:19<02:45,  2.34it/s]CDM:  13%|#############                                                                                    | 60/446 [00:20<01:57,  3.30it/s]CDM:  14%|#############9                                                                                   | 64/446 [00:22<02:39,  2.39it/s]CDM:  15%|##############3                                                                                  | 66/446 [00:22<02:11,  2.88it/s]CDM:  15%|##############5                                                                                  | 67/446 [00:22<02:07,  2.97it/s]CDM:  15%|###############                                                                                  | 69/446 [00:22<01:41,  3.73it/s]CDM:  16%|###############2                                                                                 | 70/446 [00:23<02:23,  2.63it/s]CDM:  16%|###############4                                                                                 | 71/446 [00:24<03:16,  1.91it/s]CDM:  16%|###############6                                                                                 | 72/446 [00:25<02:45,  2.26it/s]CDM:  16%|###############8                                                                                 | 73/446 [00:25<02:15,  2.75it/s]CDM:  17%|################3                                                                                | 75/446 [00:25<01:44,  3.56it/s]CDM:  17%|################5                                                                                | 76/446 [00:26<02:01,  3.05it/s]CDM:  17%|################7                                                                                | 77/446 [00:27<03:57,  1.55it/s]CDM:  18%|#################3                                                                               | 80/446 [00:28<02:19,  2.62it/s]CDM:  18%|#################6                                                                               | 81/446 [00:28<02:23,  2.55it/s]CDM:  18%|#################8                                                                               | 82/446 [00:30<04:09,  1.46it/s]CDM:  19%|##################7                                                                              | 86/446 [00:30<01:56,  3.09it/s]CDM:  20%|###################1                                                                             | 88/446 [00:30<01:50,  3.24it/s]CDM:  20%|###################3                                                                             | 89/446 [00:31<01:38,  3.63it/s]CDM:  20%|###################5                                                                             | 90/446 [00:32<03:01,  1.96it/s]CDM:  20%|###################7                                                                             | 91/446 [00:32<02:40,  2.22it/s]CDM:  21%|####################4                                                                            | 94/446 [00:32<01:28,  3.99it/s]CDM:  22%|####################8                                                                            | 96/446 [00:33<01:16,  4.55it/s]CDM:  22%|#####################3                                                                           | 98/446 [00:34<02:29,  2.33it/s]CDM:  22%|#####################5                                                                           | 99/446 [00:35<02:09,  2.68it/s]CDM:  22%|#####################5                                                                          | 100/446 [00:35<02:05,  2.75it/s]CDM:  23%|#####################9                                                                          | 102/446 [00:35<01:25,  4.00it/s]CDM:  23%|######################3                                                                         | 104/446 [00:35<01:02,  5.49it/s]CDM:  24%|######################8                                                                         | 106/446 [00:37<02:04,  2.73it/s]CDM:  24%|#######################                                                                         | 107/446 [00:37<02:02,  2.77it/s]CDM:  24%|#######################2                                                                        | 108/446 [00:37<02:02,  2.76it/s]CDM:  24%|#######################4                                                                        | 109/446 [00:37<01:49,  3.07it/s]CDM:  25%|#######################6                                                                        | 110/446 [00:38<01:31,  3.67it/s]CDM:  25%|########################1                                                                       | 112/446 [00:38<01:03,  5.23it/s]CDM:  26%|########################5                                                                       | 114/446 [00:39<02:01,  2.74it/s]CDM:  26%|########################7                                                                       | 115/446 [00:39<01:59,  2.78it/s]CDM:  26%|########################9                                                                       | 116/446 [00:40<01:46,  3.10it/s]CDM:  26%|#########################1                                                                      | 117/446 [00:40<01:52,  2.93it/s]CDM:  27%|#########################8                                                                      | 120/446 [00:40<01:04,  5.06it/s]CDM:  27%|##########################                                                                      | 121/446 [00:40<01:09,  4.65it/s]CDM:  27%|##########################2                                                                     | 122/446 [00:42<02:10,  2.48it/s]CDM:  28%|##########################4                                                                     | 123/446 [00:42<02:02,  2.64it/s]CDM:  28%|##########################9                                                                     | 125/446 [00:42<01:33,  3.45it/s]CDM:  28%|###########################1                                                                    | 126/446 [00:43<01:40,  3.19it/s]CDM:  28%|###########################3                                                                    | 127/446 [00:43<01:26,  3.70it/s]CDM:  29%|###########################5                                                                    | 128/446 [00:43<01:13,  4.30it/s]CDM:  29%|###########################7                                                                    | 129/446 [00:43<01:07,  4.72it/s]CDM:  29%|###########################9                                                                    | 130/446 [00:44<02:16,  2.32it/s]CDM:  29%|############################1                                                                   | 131/446 [00:44<01:48,  2.91it/s]CDM:  30%|############################4                                                                   | 132/446 [00:45<02:05,  2.50it/s]CDM:  30%|############################6                                                                   | 133/446 [00:45<01:38,  3.18it/s]CDM:  30%|############################8                                                                   | 134/446 [00:45<01:44,  2.98it/s]CDM:  30%|#############################2                                                                  | 136/446 [00:45<01:09,  4.47it/s]CDM:  31%|#############################4                                                                  | 137/446 [00:46<02:09,  2.38it/s]CDM:  31%|#############################7                                                                  | 138/446 [00:46<01:46,  2.88it/s]CDM:  31%|#############################9                                                                  | 139/446 [00:47<02:00,  2.54it/s]CDM:  31%|##############################1                                                                 | 140/446 [00:47<01:38,  3.09it/s]CDM:  32%|##############################3                                                                 | 141/446 [00:48<02:10,  2.34it/s]magick: profile 'icc': 'RGB ': RGB color space not permitted on grayscale PNG `result/paddleocr-vl-v5-hybrid-zh_quick_match_display_formula/CDM/cdm_calc_2a1b21ca/pred/vis/sample_0_base.tmp.17390.1797009597852562152.png' @ warning/png.c/MagickPNGWarningHandler/1531.
+magick: profile 'icc': 'RGB ': RGB color space not permitted on grayscale PNG `result/paddleocr-vl-v5-hybrid-zh_quick_match_display_formula/CDM/cdm_calc_ohfpyb1m/pred/vis/sample_0_base.tmp.17387.1797009598306269632.png' @ warning/png.c/MagickPNGWarningHandler/1531.
+CDM:  33%|###############################2                                                                | 145/446 [00:49<01:42,  2.94it/s]CDM:  33%|###############################4                                                                | 146/446 [00:49<01:49,  2.74it/s]CDM:  33%|###############################6                                                                | 147/446 [00:50<01:59,  2.50it/s]CDM:  33%|###############################8                                                                | 148/446 [00:50<01:47,  2.77it/s]CDM:  33%|################################                                                                | 149/446 [00:51<01:52,  2.65it/s]CDM:  34%|################################7                                                               | 152/446 [00:51<00:59,  4.97it/s]CDM:  35%|#################################1                                                              | 154/446 [00:52<01:43,  2.81it/s]CDM:  35%|#################################5                                                              | 156/446 [00:52<01:25,  3.40it/s]CDM:  35%|#################################7                                                              | 157/446 [00:53<01:28,  3.28it/s]CDM:  35%|##################################                                                              | 158/446 [00:53<01:28,  3.24it/s]CDM:  36%|##################################4                                                             | 160/446 [00:53<01:09,  4.11it/s]CDM:  36%|##################################6                                                             | 161/446 [00:54<01:47,  2.64it/s]CDM:  36%|##################################8                                                             | 162/446 [00:55<02:08,  2.21it/s]CDM:  37%|###################################                                                             | 163/446 [00:55<01:56,  2.44it/s]CDM:  37%|###################################3                                                            | 164/446 [00:55<01:43,  2.72it/s]CDM:  37%|###################################5                                                            | 165/446 [00:56<01:24,  3.32it/s]CDM:  37%|###################################7                                                            | 166/446 [00:56<01:11,  3.90it/s]CDM:  37%|###################################9                                                            | 167/446 [00:56<01:15,  3.71it/s]CDM:  38%|####################################1                                                           | 168/446 [00:56<01:01,  4.53it/s]CDM:  38%|####################################3                                                           | 169/446 [00:57<01:33,  2.96it/s]CDM:  38%|####################################5                                                           | 170/446 [00:57<01:58,  2.33it/s]CDM:  38%|####################################8                                                           | 171/446 [00:58<01:40,  2.74it/s]CDM:  39%|#####################################                                                           | 172/446 [00:58<01:28,  3.09it/s]CDM:  39%|#####################################2                                                          | 173/446 [00:58<01:12,  3.78it/s]CDM:  39%|#####################################4                                                          | 174/446 [00:58<01:30,  3.00it/s]CDM:  39%|#####################################6                                                          | 175/446 [00:59<01:34,  2.86it/s]CDM:  39%|#####################################8                                                          | 176/446 [00:59<01:30,  3.00it/s]CDM:  40%|######################################                                                          | 177/446 [01:00<02:08,  2.09it/s]CDM:  40%|######################################3                                                         | 178/446 [01:00<01:45,  2.53it/s]CDM:  40%|######################################5                                                         | 179/446 [01:00<01:32,  2.90it/s]CDM:  41%|######################################9                                                         | 181/446 [01:01<01:25,  3.10it/s]CDM:  41%|#######################################3                                                        | 183/446 [01:02<01:23,  3.15it/s]CDM:  41%|#######################################6                                                        | 184/446 [01:02<01:39,  2.65it/s]CDM:  41%|#######################################8                                                        | 185/446 [01:03<01:38,  2.66it/s]CDM:  42%|########################################                                                        | 186/446 [01:03<01:26,  3.01it/s]CDM:  42%|########################################4                                                       | 188/446 [01:03<01:13,  3.51it/s]CDM:  43%|#########################################1                                                      | 191/446 [01:04<01:27,  2.92it/s]CDM:  43%|#########################################3                                                      | 192/446 [01:05<01:26,  2.93it/s]CDM:  43%|#########################################5                                                      | 193/446 [01:05<01:26,  2.94it/s]CDM:  44%|##########################################1                                                     | 196/446 [01:06<01:10,  3.56it/s]CDM:  45%|##########################################8                                                     | 199/446 [01:07<01:23,  2.97it/s]CDM:  45%|###########################################                                                     | 200/446 [01:07<01:18,  3.12it/s]CDM:  45%|###########################################2                                                    | 201/446 [01:08<01:16,  3.21it/s]CDM:  46%|###########################################9                                                    | 204/446 [01:08<01:08,  3.55it/s]CDM:  46%|############################################5                                                   | 207/446 [01:10<01:19,  2.99it/s]CDM:  47%|############################################7                                                   | 208/446 [01:10<01:14,  3.19it/s]CDM:  47%|############################################9                                                   | 209/446 [01:10<01:12,  3.27it/s]CDM:  47%|#############################################4                                                  | 211/446 [01:10<00:54,  4.34it/s]CDM:  48%|#############################################6                                                  | 212/446 [01:11<01:11,  3.28it/s]CDM:  48%|##############################################2                                                 | 215/446 [01:12<01:21,  2.84it/s]CDM:  48%|##############################################4                                                 | 216/446 [01:12<01:11,  3.22it/s]CDM:  49%|##############################################7                                                 | 217/446 [01:12<01:11,  3.19it/s]CDM:  49%|###############################################1                                                | 219/446 [01:13<00:51,  4.39it/s]CDM:  49%|###############################################3                                                | 220/446 [01:13<01:08,  3.31it/s]CDM:  50%|###############################################5                                                | 221/446 [01:13<01:03,  3.53it/s]CDM:  50%|###############################################7                                                | 222/446 [01:14<00:55,  4.03it/s]CDM:  50%|################################################                                                | 223/446 [01:15<01:47,  2.07it/s]CDM:  50%|################################################2                                               | 224/446 [01:15<01:28,  2.50it/s]CDM:  50%|################################################4                                               | 225/446 [01:15<01:32,  2.39it/s]CDM:  51%|################################################8                                               | 227/446 [01:16<00:59,  3.68it/s]CDM:  51%|#################################################                                               | 228/446 [01:16<00:53,  4.04it/s]CDM:  51%|#################################################2                                              | 229/446 [01:16<00:57,  3.80it/s]CDM:  52%|#################################################5                                              | 230/446 [01:16<00:47,  4.52it/s]CDM:  52%|#################################################7                                              | 231/446 [01:17<01:30,  2.37it/s]CDM:  52%|#################################################9                                              | 232/446 [01:17<01:14,  2.88it/s]CDM:  52%|##################################################1                                             | 233/446 [01:18<01:15,  2.83it/s]CDM:  53%|##################################################5                                             | 235/446 [01:18<00:50,  4.22it/s]CDM:  53%|##################################################7                                             | 236/446 [01:18<00:46,  4.52it/s]CDM:  53%|###################################################                                             | 237/446 [01:18<00:50,  4.10it/s]CDM:  54%|###################################################4                                            | 239/446 [01:19<01:13,  2.83it/s]CDM:  54%|###################################################6                                            | 240/446 [01:19<01:06,  3.08it/s]CDM:  54%|###################################################8                                            | 241/446 [01:20<01:07,  3.03it/s]CDM:  54%|####################################################3                                           | 243/446 [01:20<00:46,  4.32it/s]CDM:  55%|####################################################5                                           | 244/446 [01:20<00:41,  4.82it/s]CDM:  55%|####################################################7                                           | 245/446 [01:20<00:46,  4.34it/s]CDM:  55%|####################################################9                                           | 246/446 [01:21<00:39,  5.00it/s]CDM:  55%|#####################################################1                                          | 247/446 [01:21<01:13,  2.70it/s]CDM:  56%|#####################################################3                                          | 248/446 [01:22<01:09,  2.86it/s]CDM:  56%|#####################################################5                                          | 249/446 [01:22<01:09,  2.84it/s]CDM:  56%|######################################################                                          | 251/446 [01:22<00:46,  4.18it/s]CDM:  57%|######################################################2                                         | 252/446 [01:22<00:41,  4.66it/s]CDM:  57%|######################################################4                                         | 253/446 [01:23<00:45,  4.26it/s]CDM:  57%|######################################################6                                         | 254/446 [01:23<00:43,  4.44it/s]CDM:  57%|######################################################8                                         | 255/446 [01:24<01:09,  2.76it/s]CDM:  57%|#######################################################1                                        | 256/446 [01:24<01:08,  2.78it/s]CDM:  58%|#######################################################3                                        | 257/446 [01:24<01:14,  2.54it/s]CDM:  58%|#######################################################5                                        | 258/446 [01:25<00:58,  3.24it/s]CDM:  58%|#######################################################7                                        | 259/446 [01:25<00:49,  3.81it/s]CDM:  58%|#######################################################9                                        | 260/446 [01:25<00:48,  3.83it/s]CDM:  59%|########################################################1                                       | 261/446 [01:25<00:52,  3.51it/s]CDM:  59%|########################################################3                                       | 262/446 [01:25<00:48,  3.83it/s]CDM:  59%|########################################################6                                       | 263/446 [01:27<01:39,  1.83it/s]CDM:  59%|########################################################8                                       | 264/446 [01:27<01:45,  1.73it/s]CDM:  59%|#########################################################                                       | 265/446 [01:28<01:33,  1.94it/s]CDM:  60%|#########################################################2                                      | 266/446 [01:28<01:10,  2.55it/s]CDM:  60%|#########################################################6                                      | 268/446 [01:29<01:16,  2.32it/s]CDM:  60%|#########################################################9                                      | 269/446 [01:31<02:29,  1.19it/s]CDM:  61%|##########################################################1                                     | 270/446 [01:32<02:22,  1.24it/s]CDM:  61%|##########################################################3                                     | 271/446 [01:36<05:15,  1.80s/it]CDM:  61%|##########################################################5                                     | 272/446 [01:38<05:09,  1.78s/it]CDM:  61%|##########################################################7                                     | 273/446 [01:38<03:49,  1.33s/it]CDM:  61%|##########################################################9                                     | 274/446 [01:38<02:54,  1.01s/it]CDM:  62%|###########################################################4                                    | 276/446 [01:39<02:24,  1.17it/s]CDM:  62%|###########################################################6                                    | 277/446 [01:40<02:29,  1.13it/s]CDM:  63%|############################################################                                    | 279/446 [01:41<01:57,  1.42it/s]CDM:  63%|############################################################2                                   | 280/446 [01:42<01:52,  1.47it/s]CDM:  63%|############################################################4                                   | 281/446 [01:42<01:32,  1.79it/s]CDM:  63%|############################################################9                                   | 283/446 [01:42<01:02,  2.63it/s]CDM:  64%|#############################################################1                                  | 284/446 [01:43<00:59,  2.73it/s]magick: profile 'icc': 'RGB ': RGB color space not permitted on grayscale PNG `result/paddleocr-vl-v5-hybrid-zh_quick_match_display_formula/CDM/cdm_calc_rk78vpbt/pred/vis/sample_0_base.tmp.17390.1797009652553972903.png' @ warning/png.c/MagickPNGWarningHandler/1531.
+CDM:  64%|#############################################################3                                  | 285/446 [01:43<01:02,  2.56it/s]CDM:  64%|#############################################################5                                  | 286/446 [01:43<00:51,  3.12it/s]CDM:  64%|#############################################################7                                  | 287/446 [01:44<00:50,  3.17it/s]CDM:  65%|#############################################################9                                  | 288/446 [01:45<01:21,  1.95it/s]CDM:  65%|##############################################################2                                 | 289/446 [01:45<01:08,  2.29it/s]CDM:  65%|##############################################################6                                 | 291/446 [01:45<00:41,  3.76it/s]CDM:  65%|##############################################################8                                 | 292/446 [01:45<00:38,  3.99it/s]CDM:  66%|###############################################################                                 | 293/446 [01:46<00:44,  3.46it/s]CDM:  66%|###############################################################2                                | 294/446 [01:46<00:37,  4.01it/s]CDM:  66%|###############################################################4                                | 295/446 [01:46<00:42,  3.56it/s]CDM:  66%|###############################################################7                                | 296/446 [01:47<01:08,  2.20it/s]magick: profile 'icc': 'RGB ': RGB color space not permitted on grayscale PNG `result/paddleocr-vl-v5-hybrid-zh_quick_match_display_formula/CDM/cdm_calc_izw4qdhu/pred/vis/sample_0_base.tmp.17385.1797009656656126889.png' @ warning/png.c/MagickPNGWarningHandler/1531.
+CDM:  67%|###############################################################9                                | 297/446 [01:47<00:57,  2.59it/s]magick: profile 'icc': 'RGB ': RGB color space not permitted on grayscale PNG `result/paddleocr-vl-v5-hybrid-zh_quick_match_display_formula/CDM/cdm_calc_wuef139_/pred/vis/sample_0_base.tmp.17389.1797009656801426652.png' @ warning/png.c/MagickPNGWarningHandler/1531.
+magick: profile 'icc': 'RGB ': RGB color space not permitted on grayscale PNG `result/paddleocr-vl-v5-hybrid-zh_quick_match_display_formula/CDM/cdm_calc_zariol5x/pred/vis/sample_0_base.tmp.17390.1797009657145271276.png' @ warning/png.c/MagickPNGWarningHandler/1531.
+CDM:  67%|################################################################1                               | 298/446 [01:48<00:57,  2.57it/s]CDM:  67%|################################################################3                               | 299/446 [01:48<00:44,  3.27it/s]CDM:  67%|################################################################7                               | 301/446 [01:48<00:29,  4.96it/s]CDM:  68%|#################################################################2                              | 303/446 [01:48<00:24,  5.86it/s]magick: profile 'icc': 'RGB ': RGB color space not permitted on grayscale PNG `result/paddleocr-vl-v5-hybrid-zh_quick_match_display_formula/CDM/cdm_calc_puy7cq7a/pred/vis/sample_0_base.tmp.17386.1797009658100127167.png' @ warning/png.c/MagickPNGWarningHandler/1531.
+magick: profile 'icc': 'RGB ': RGB color space not permitted on grayscale PNG `result/paddleocr-vl-v5-hybrid-zh_quick_match_display_formula/CDM/cdm_calc_9zph45c8/pred/vis/sample_0_base.tmp.17388.1797009658304939457.png' @ warning/png.c/MagickPNGWarningHandler/1531.
+CDM:  68%|#################################################################4                              | 304/446 [01:49<00:51,  2.76it/s]magick: profile 'icc': 'RGB ': RGB color space not permitted on grayscale PNG `result/paddleocr-vl-v5-hybrid-zh_quick_match_display_formula/CDM/cdm_calc_57b7qjxe/pred/vis/sample_0_base.tmp.17384.1797009658717954414.png' @ warning/png.c/MagickPNGWarningHandler/1531.
+magick: profile 'icc': 'RGB ': RGB color space not permitted on grayscale PNG `result/paddleocr-vl-v5-hybrid-zh_quick_match_display_formula/CDM/cdm_calc_e0t6m6am/pred/vis/sample_0_base.tmp.17387.1797009658791353690.png' @ warning/png.c/MagickPNGWarningHandler/1531.
+magick: profile 'icc': 'RGB ': RGB color space not permitted on grayscale PNG `result/paddleocr-vl-v5-hybrid-zh_quick_match_display_formula/CDM/cdm_calc_21hb2zij/pred/vis/sample_0_base.tmp.17385.1797009658791505131.png' @ warning/png.c/MagickPNGWarningHandler/1531.
+CDM:  68%|#################################################################6                              | 305/446 [01:49<00:44,  3.15it/s]magick: profile 'icc': 'RGB ': RGB color space not permitted on grayscale PNG `result/paddleocr-vl-v5-hybrid-zh_quick_match_display_formula/CDM/cdm_calc_sue62232/pred/vis/sample_0_base.tmp.17389.1797009658999134721.png' @ warning/png.c/MagickPNGWarningHandler/1531.
+magick: profile 'icc': 'RGB ': RGB color space not permitted on grayscale PNG `result/paddleocr-vl-v5-hybrid-zh_quick_match_display_formula/CDM/cdm_calc_hirh01cx/pred/vis/sample_0_base.tmp.17383.1797009658965236793.png' @ warning/png.c/MagickPNGWarningHandler/1531.
+magick: profile 'icc': 'RGB ': RGB color space not permitted on grayscale PNG `result/paddleocr-vl-v5-hybrid-zh_quick_match_display_formula/CDM/cdm_calc_cwmdarp3/pred/vis/sample_0_base.tmp.17390.1797009659289325171.png' @ warning/png.c/MagickPNGWarningHandler/1531.
+CDM:  69%|#################################################################8                              | 306/446 [01:50<00:46,  3.03it/s]CDM:  69%|##################################################################5                             | 309/446 [01:50<00:27,  4.93it/s]CDM:  70%|##################################################################9                             | 311/446 [01:50<00:23,  5.67it/s]CDM:  70%|###################################################################1                            | 312/446 [01:51<00:51,  2.58it/s]CDM:  70%|###################################################################3                            | 313/446 [01:52<00:44,  2.98it/s]CDM:  70%|###################################################################5                            | 314/446 [01:52<00:46,  2.82it/s]CDM:  71%|####################################################################2                           | 317/446 [01:52<00:28,  4.48it/s]CDM:  72%|####################################################################6                           | 319/446 [01:52<00:22,  5.70it/s]CDM:  72%|####################################################################8                           | 320/446 [01:54<00:48,  2.59it/s]CDM:  72%|#####################################################################                           | 321/446 [01:54<00:43,  2.89it/s]CDM:  72%|#####################################################################3                          | 322/446 [01:54<00:44,  2.78it/s]CDM:  73%|#####################################################################9                          | 325/446 [01:55<00:26,  4.53it/s]CDM:  73%|######################################################################3                         | 327/446 [01:55<00:24,  4.79it/s]CDM:  74%|######################################################################6                         | 328/446 [01:56<00:49,  2.37it/s]CDM:  74%|######################################################################8                         | 329/446 [01:56<00:41,  2.79it/s]CDM:  74%|#######################################################################                         | 330/446 [01:57<00:41,  2.80it/s]CDM:  74%|#######################################################################2                        | 331/446 [01:57<00:33,  3.39it/s]CDM:  74%|#######################################################################4                        | 332/446 [01:57<00:29,  3.92it/s]CDM:  75%|#######################################################################6                        | 333/446 [01:57<00:24,  4.55it/s]CDM:  75%|#######################################################################8                        | 334/446 [01:57<00:22,  4.96it/s]CDM:  75%|########################################################################1                       | 335/446 [01:58<00:28,  3.90it/s]magick: profile 'icc': 'RGB ': RGB color space not permitted on grayscale PNG `result/paddleocr-vl-v5-hybrid-zh_quick_match_display_formula/CDM/cdm_calc_36_zg8wv/pred/vis/sample_0_base.tmp.17388.1797009667705507758.png' @ warning/png.c/MagickPNGWarningHandler/1531.
+magick: profile 'icc': 'RGB ': RGB color space not permitted on grayscale PNG `result/paddleocr-vl-v5-hybrid-zh_quick_match_display_formula/CDM/cdm_calc_wwzwmfkw/pred/vis/sample_0_base.tmp.17384.1797009668088087573.png' @ warning/png.c/MagickPNGWarningHandler/1531.
+magick: profile 'icc': 'RGB ': RGB color space not permitted on grayscale PNG `result/paddleocr-vl-v5-hybrid-zh_quick_match_display_formula/CDM/cdm_calc_ow4ekchm/pred/vis/sample_0_base.tmp.17385.1797009668150497618.png' @ warning/png.c/MagickPNGWarningHandler/1531.
+CDM:  75%|########################################################################3                       | 336/446 [01:59<00:50,  2.16it/s]CDM:  76%|########################################################################5                       | 337/446 [01:59<00:47,  2.29it/s]CDM:  76%|########################################################################9                       | 339/446 [01:59<00:29,  3.64it/s]CDM:  76%|#########################################################################1                      | 340/446 [01:59<00:27,  3.91it/s]CDM:  77%|#########################################################################6                      | 342/446 [02:00<00:22,  4.71it/s]CDM:  77%|#########################################################################8                      | 343/446 [02:00<00:29,  3.52it/s]CDM:  77%|##########################################################################                      | 344/446 [02:01<00:41,  2.47it/s]CDM:  77%|##########################################################################2                     | 345/446 [02:02<00:47,  2.14it/s]CDM:  78%|##########################################################################6                     | 347/446 [02:02<00:29,  3.40it/s]CDM:  78%|###########################################################################1                    | 349/446 [02:02<00:19,  4.86it/s]CDM:  78%|###########################################################################3                    | 350/446 [02:02<00:21,  4.42it/s]CDM:  79%|###########################################################################5                    | 351/446 [02:02<00:20,  4.60it/s]CDM:  79%|###########################################################################7                    | 352/446 [02:03<00:33,  2.82it/s]CDM:  79%|###########################################################################9                    | 353/446 [02:04<00:43,  2.14it/s]CDM:  79%|############################################################################1                   | 354/446 [02:04<00:36,  2.49it/s]CDM:  80%|############################################################################6                   | 356/446 [02:04<00:22,  3.98it/s]CDM:  80%|############################################################################8                   | 357/446 [02:05<00:23,  3.86it/s]CDM:  80%|#############################################################################2                  | 359/446 [02:05<00:17,  4.92it/s]CDM:  81%|#############################################################################4                  | 360/446 [02:06<00:32,  2.66it/s]CDM:  81%|#############################################################################7                  | 361/446 [02:07<00:40,  2.12it/s]CDM:  81%|#############################################################################9                  | 362/446 [02:07<00:40,  2.06it/s]CDM:  82%|##############################################################################5                 | 365/446 [02:07<00:22,  3.56it/s]CDM:  82%|##############################################################################7                 | 366/446 [02:07<00:19,  4.07it/s]CDM:  82%|##############################################################################9                 | 367/446 [02:08<00:30,  2.55it/s]CDM:  83%|###############################################################################2                | 368/446 [02:09<00:38,  2.05it/s]CDM:  83%|###############################################################################4                | 369/446 [02:10<00:43,  1.77it/s]CDM:  83%|################################################################################                | 372/446 [02:10<00:23,  3.10it/s]CDM:  84%|################################################################################2               | 373/446 [02:10<00:21,  3.45it/s]CDM:  84%|################################################################################5               | 374/446 [02:11<00:22,  3.18it/s]CDM:  84%|################################################################################7               | 375/446 [02:11<00:22,  3.11it/s]CDM:  84%|################################################################################9               | 376/446 [02:12<00:28,  2.49it/s]CDM:  85%|#################################################################################1              | 377/446 [02:12<00:29,  2.36it/s]CDM:  85%|#################################################################################3              | 378/446 [02:12<00:24,  2.81it/s]CDM:  85%|#################################################################################5              | 379/446 [02:13<00:21,  3.12it/s]CDM:  86%|##################################################################################2             | 382/446 [02:13<00:17,  3.70it/s]CDM:  86%|##################################################################################4             | 383/446 [02:14<00:14,  4.24it/s]CDM:  86%|##################################################################################6             | 384/446 [02:14<00:19,  3.12it/s]CDM:  86%|##################################################################################8             | 385/446 [02:15<00:24,  2.48it/s]CDM:  87%|###################################################################################             | 386/446 [02:15<00:24,  2.42it/s]CDM:  87%|###################################################################################3            | 387/446 [02:15<00:20,  2.88it/s]CDM:  87%|###################################################################################7            | 389/446 [02:16<00:14,  3.94it/s]CDM:  87%|###################################################################################9            | 390/446 [02:16<00:16,  3.42it/s]CDM:  88%|####################################################################################1           | 391/446 [02:16<00:16,  3.42it/s]CDM:  88%|####################################################################################3           | 392/446 [02:17<00:21,  2.54it/s]CDM:  88%|####################################################################################5           | 393/446 [02:18<00:23,  2.30it/s]CDM:  88%|####################################################################################8           | 394/446 [02:18<00:21,  2.39it/s]CDM:  89%|#####################################################################################           | 395/446 [02:18<00:17,  2.93it/s]CDM:  89%|#####################################################################################4          | 397/446 [02:18<00:10,  4.66it/s]CDM:  89%|#####################################################################################6          | 398/446 [02:19<00:11,  4.08it/s]CDM:  89%|#####################################################################################8          | 399/446 [02:19<00:10,  4.48it/s]magick: profile 'icc': 'RGB ': RGB color space not permitted on grayscale PNG `result/paddleocr-vl-v5-hybrid-zh_quick_match_display_formula/CDM/cdm_calc_m_9umxun/pred/vis/sample_0_base.tmp.17389.1797009690033778198.png' @ warning/png.c/MagickPNGWarningHandler/1531.
+magick: profile 'icc': 'RGB ': RGB color space not permitted on grayscale PNG `result/paddleocr-vl-v5-hybrid-zh_quick_match_display_formula/CDM/cdm_calc_bhxmbf_u/pred/vis/sample_0_base.tmp.17390.1797009690357749360.png' @ warning/png.c/MagickPNGWarningHandler/1531.
+CDM:  90%|######################################################################################          | 400/446 [02:22<00:53,  1.16s/it]magick: profile 'icc': 'RGB ': RGB color space not permitted on grayscale PNG `result/paddleocr-vl-v5-hybrid-zh_quick_match_display_formula/CDM/cdm_calc_us5pd6dt/pred/vis/sample_0_base.tmp.17384.1797009690958439323.png' @ warning/png.c/MagickPNGWarningHandler/1531.
+CDM:  90%|######################################################################################3         | 401/446 [02:24<00:55,  1.24s/it]CDM:  91%|######################################################################################9         | 404/446 [02:24<00:24,  1.70it/s]CDM:  91%|#######################################################################################3        | 406/446 [02:24<00:17,  2.23it/s]CDM:  91%|#######################################################################################6        | 407/446 [02:25<00:17,  2.24it/s]CDM:  91%|#######################################################################################8        | 408/446 [02:26<00:25,  1.52it/s]CDM:  92%|########################################################################################        | 409/446 [02:27<00:27,  1.37it/s]CDM:  93%|########################################################################################8       | 413/446 [02:27<00:11,  2.98it/s]CDM:  93%|#########################################################################################1      | 414/446 [02:28<00:10,  2.98it/s]CDM:  93%|#########################################################################################5      | 416/446 [02:29<00:15,  1.97it/s]CDM:  93%|#########################################################################################7      | 417/446 [02:31<00:20,  1.43it/s]CDM:  94%|##########################################################################################1     | 419/446 [02:31<00:14,  1.92it/s]CDM:  94%|##########################################################################################6     | 421/446 [02:32<00:11,  2.23it/s]CDM:  95%|##########################################################################################8     | 422/446 [02:32<00:09,  2.42it/s]CDM:  95%|###########################################################################################     | 423/446 [02:33<00:09,  2.47it/s]CDM:  95%|###########################################################################################2    | 424/446 [02:34<00:13,  1.64it/s]CDM:  95%|###########################################################################################4    | 425/446 [02:35<00:13,  1.54it/s]CDM:  96%|###########################################################################################6    | 426/446 [02:35<00:11,  1.80it/s]CDM:  96%|############################################################################################1   | 428/446 [02:35<00:07,  2.43it/s]CDM:  96%|############################################################################################3   | 429/446 [02:36<00:06,  2.75it/s]CDM:  96%|############################################################################################5   | 430/446 [02:36<00:04,  3.26it/s]CDM:  97%|############################################################################################9   | 432/446 [02:37<00:06,  2.27it/s]CDM:  97%|#############################################################################################2  | 433/446 [02:38<00:06,  2.10it/s]CDM:  97%|#############################################################################################4  | 434/446 [02:38<00:04,  2.41it/s]CDM:  98%|#############################################################################################6  | 435/446 [02:38<00:04,  2.58it/s]CDM:  98%|##############################################################################################  | 437/446 [02:38<00:02,  3.69it/s]CDM:  98%|##############################################################################################2 | 438/446 [02:39<00:02,  3.90it/s]CDM:  98%|##############################################################################################4 | 439/446 [02:39<00:01,  3.95it/s]CDM:  99%|##############################################################################################7 | 440/446 [02:40<00:02,  2.27it/s]CDM:  99%|##############################################################################################9 | 441/446 [02:40<00:02,  2.42it/s]CDM:  99%|###############################################################################################3| 443/446 [02:40<00:00,  3.14it/s]CDM: 100%|################################################################################################| 446/446 [02:41<00:00,  4.18it/s]CDM: 100%|################################################################################################| 446/446 [02:41<00:00,  2.76it/s]
+【display_formula】
+Edit_dist:
+---------------  --------
+ALL_page_avg     0.267757
+edit_whole       0.260325
+edit_sample_avg  0.228692
+---------------  --------
+====================================================================================================
+CDM:
+---  --------
+all  0.825942
+---  --------
+====================================================================================================
+----Anno Attribute---------------
+sample_count:
+
+====================================================================================================
+CDM:
+--------------------------------  --------
+ALL                               0.783345
+None                              0.718193
+colorful_backgroud                0.750549
+data_source: PPT2PDF              0.916098
+data_source: academic_literature  0.9607
+data_source: book                 0.744783
+data_source: colorful_textbook    0.81936
+data_source: exam_paper           0.777192
+data_source: note                 0.757586
+fuzzy_content                     0.986625
+fuzzy_scan                        0.6571
+geometric_deformation             0.524874
+handwriting                       0.933333
+language: simplified_chinese      0.783345
+layout: 1andmore_column           0.747688
+layout: double_column             0.752527
+layout: other_layout              0.861396
+layout: single_column             0.764509
+subset: equation_hard             0.852638
+subset: layout_hard               0.835945
+subset: table_hard                0.9607
+subset: v1.5                      0.747561
+text_L-shaped_wrap                0.968214
+text_O-shaped_wrap                1
+watermark                         0.783263
+with_watermark                    0.972298
+--------------------------------  --------
+====================================================================================================
+Edit_dist:
+--------------------------------  ---------
+ALL                               0.267757
+None                              0.34213
+colorful_backgroud                0.313562
+data_source: PPT2PDF              0.238678
+data_source: academic_literature  0.0466321
+data_source: book                 0.28367
+data_source: colorful_textbook    0.245253
+data_source: exam_paper           0.279514
+data_source: note                 0.282338
+fuzzy_content                     0.14011
+fuzzy_scan                        0.384967
+geometric_deformation             0.518837
+handwriting                       0.109589
+language: simplified_chinese      0.267757
+layout: 1andmore_column           0.268194
+layout: double_column             0.285891
+layout: other_layout              0.25899
+layout: single_column             0.264214
+subset: equation_hard             0.167684
+subset: layout_hard               0.284586
+subset: table_hard                0.0466321
+subset: v1.5                      0.30095
+text_L-shaped_wrap                0.0780604
+text_O-shaped_wrap                0
+watermark                         0.272251
+with_watermark                    0.143336
+--------------------------------  ---------
+====================================================================================================
+[TEDS] workers=8 samples=382 timeout=120.0
+TEDS:   0%|                                                                                                         | 0/382 [00:00<?, ?it/s]TEDS:   0%|2                                                                                                | 1/382 [00:00<00:40,  9.45it/s]TEDS:   4%|###5                                                                                            | 14/382 [00:00<00:05, 70.37it/s]TEDS:   5%|#####2                                                                                          | 21/382 [00:00<00:05, 64.00it/s]TEDS:   7%|#######                                                                                         | 28/382 [00:00<00:06, 54.13it/s]TEDS:  10%|#########2                                                                                      | 37/382 [00:00<00:05, 63.10it/s]TEDS:  13%|############                                                                                    | 48/382 [00:00<00:04, 72.77it/s]TEDS:  15%|##############                                                                                  | 56/382 [00:00<00:04, 69.51it/s]TEDS:  17%|################3                                                                               | 65/382 [00:00<00:04, 72.84it/s]TEDS:  19%|##################5                                                                             | 74/382 [00:01<00:04, 73.91it/s]TEDS:  21%|####################6                                                                           | 82/382 [00:01<00:04, 67.77it/s]TEDS:  23%|######################3                                                                         | 89/382 [00:01<00:05, 54.73it/s]TEDS:  25%|#######################8                                                                        | 95/382 [00:01<00:05, 50.69it/s]TEDS:  26%|#########################1                                                                     | 101/382 [00:01<00:05, 47.42it/s]TEDS:  28%|##########################3                                                                    | 106/382 [00:02<00:13, 19.80it/s]TEDS:  29%|###########################3                                                                   | 110/382 [00:02<00:15, 17.96it/s]TEDS:  30%|############################1                                                                  | 113/382 [00:02<00:14, 18.66it/s]TEDS:  30%|############################8                                                                  | 116/382 [00:03<00:17, 15.14it/s]TEDS:  31%|#############################5                                                                 | 119/382 [00:03<00:15, 17.05it/s]TEDS:  32%|##############################3                                                                | 122/382 [00:03<00:15, 16.78it/s]TEDS:  33%|###############################                                                                | 125/382 [00:03<00:14, 18.11it/s]TEDS:  34%|###############################8                                                               | 128/382 [00:03<00:13, 18.31it/s]TEDS:  35%|################################8                                                              | 132/382 [00:03<00:11, 22.08it/s]TEDS:  36%|##################################                                                             | 137/382 [00:04<00:08, 27.27it/s]TEDS:  37%|###################################                                                            | 141/382 [00:04<00:10, 22.53it/s]TEDS:  38%|####################################3                                                          | 146/382 [00:04<00:08, 26.61it/s]TEDS:  39%|#####################################3                                                         | 150/382 [00:04<00:08, 26.07it/s]TEDS:  40%|######################################2                                                        | 154/382 [00:04<00:08, 27.66it/s]TEDS:  42%|#######################################7                                                       | 160/382 [00:04<00:06, 32.20it/s]TEDS:  43%|########################################7                                                      | 164/382 [00:04<00:06, 33.05it/s]TEDS:  44%|#########################################7                                                     | 168/382 [00:05<00:06, 33.84it/s]TEDS:  45%|##########################################7                                                    | 172/382 [00:05<00:06, 34.31it/s]TEDS:  46%|###########################################7                                                   | 176/382 [00:05<00:05, 34.85it/s]TEDS:  47%|#############################################                                                  | 181/382 [00:05<00:06, 31.63it/s]TEDS:  49%|##############################################2                                                | 186/382 [00:05<00:05, 35.93it/s]TEDS:  51%|###############################################9                                               | 193/382 [00:05<00:04, 43.24it/s]TEDS:  52%|#################################################4                                             | 199/382 [00:05<00:04, 43.98it/s]TEDS:  55%|###################################################9                                           | 209/382 [00:05<00:02, 57.68it/s]TEDS:  57%|#####################################################7                                         | 216/382 [00:06<00:02, 60.39it/s]TEDS:  59%|#######################################################7                                       | 224/382 [00:06<00:02, 65.27it/s]TEDS:  61%|#########################################################9                                     | 233/382 [00:06<00:02, 67.45it/s]TEDS:  63%|###########################################################9                                   | 241/382 [00:06<00:02, 69.67it/s]TEDS:  65%|#############################################################9                                 | 249/382 [00:06<00:01, 71.90it/s]TEDS:  67%|###############################################################9                               | 257/382 [00:06<00:01, 63.96it/s]TEDS:  69%|#################################################################6                             | 264/382 [00:06<00:02, 58.15it/s]TEDS:  71%|###################################################################3                           | 271/382 [00:06<00:02, 51.04it/s]TEDS:  73%|####################################################################8                          | 277/382 [00:07<00:02, 44.61it/s]TEDS:  74%|######################################################################1                        | 282/382 [00:07<00:03, 32.49it/s]TEDS:  75%|#######################################################################1                       | 286/382 [00:07<00:03, 24.15it/s]TEDS:  76%|########################################################################1                      | 290/382 [00:07<00:03, 23.95it/s]TEDS:  77%|########################################################################8                      | 293/382 [00:08<00:04, 20.37it/s]TEDS:  77%|#########################################################################6                     | 296/382 [00:08<00:04, 20.26it/s]TEDS:  78%|##########################################################################3                    | 299/382 [00:08<00:03, 21.38it/s]TEDS:  79%|###########################################################################1                   | 302/382 [00:08<00:04, 16.97it/s]TEDS:  80%|###########################################################################6                   | 304/382 [00:08<00:05, 13.25it/s]TEDS:  80%|############################################################################                   | 306/382 [00:09<00:07,  9.99it/s]TEDS:  81%|############################################################################5                  | 308/382 [00:09<00:09,  8.16it/s]TEDS:  82%|#############################################################################5                 | 312/382 [00:09<00:05, 11.95it/s]TEDS:  83%|###############################################################################                | 318/382 [00:09<00:03, 17.79it/s]TEDS:  84%|###############################################################################8               | 321/382 [00:10<00:03, 18.73it/s]TEDS:  86%|#################################################################################8             | 329/382 [00:10<00:01, 29.38it/s]TEDS:  87%|##################################################################################8            | 333/382 [00:10<00:01, 30.70it/s]TEDS:  88%|###################################################################################8           | 337/382 [00:10<00:02, 18.52it/s]TEDS:  89%|####################################################################################5          | 340/382 [00:10<00:02, 18.47it/s]TEDS:  90%|#####################################################################################3         | 343/382 [00:11<00:01, 19.55it/s]TEDS:  91%|######################################################################################         | 346/382 [00:11<00:01, 21.44it/s]TEDS:  91%|######################################################################################7        | 349/382 [00:11<00:02, 12.80it/s]TEDS:  93%|########################################################################################       | 354/382 [00:11<00:01, 17.89it/s]TEDS:  93%|########################################################################################7      | 357/382 [00:11<00:01, 17.37it/s]TEDS:  94%|#########################################################################################5     | 360/382 [00:12<00:01, 19.25it/s]TEDS:  95%|##########################################################################################2    | 363/382 [00:12<00:01, 15.10it/s]TEDS:  96%|###########################################################################################    | 366/382 [00:12<00:00, 16.67it/s]TEDS:  97%|############################################################################################5  | 372/382 [00:12<00:00, 23.47it/s]TEDS:  99%|#############################################################################################7 | 377/382 [00:12<00:00, 27.45it/s]TEDS: 100%|##############################################################################################7| 381/382 [00:15<00:00,  4.61it/s]TEDS: 100%|###############################################################################################| 382/382 [00:20<00:00, 18.84it/s]
+【table】
+TEDS:
+---  --------
+all  0.846825
+---  --------
+====================================================================================================
+TEDS_structure_only:
+---  --------
+all  0.869383
+---  --------
+====================================================================================================
+Edit_dist:
+---------------  --------
+ALL_page_avg     0.117687
+edit_whole       0.146449
+edit_sample_avg  0.122403
+---------------  --------
+====================================================================================================
+----Anno Attribute---------------
+sample_count:
+
+====================================================================================================
+Edit_dist:
+--------------------------------  ---------
+ALL                               0.117687
+colorful_backgroud                0.192149
+data_source: PPT2PDF              0.167389
+data_source: academic_literature  0.114903
+data_source: book                 0.125883
+data_source: colorful_textbook    0.118728
+data_source: exam_paper           0.062142
+data_source: magazine             0.221412
+data_source: newspaper            0.0199186
+data_source: note                 0.155022
+data_source: research_report      0.115406
+fuzzy_scan                        0.0733183
+geometric_deformation             0.191011
+language: simplified_chinese      0.117687
+layout: 1andmore_column           0.0876208
+layout: double_column             0.0726278
+layout: other_layout              0.110909
+layout: single_column             0.126214
+subset: layout_hard               0.21535
+subset: table_hard                0.151326
+subset: v1.5                      0.107748
+watermark                         0.0485201
+with_watermark                    0.0641648
+--------------------------------  ---------
+====================================================================================================
+TEDS:
+--------------------------------  --------
+ALL                               0.855545
+colorful_backgroud                0.790908
+data_source: PPT2PDF              0.858041
+data_source: academic_literature  0.898125
+data_source: book                 0.843166
+data_source: colorful_textbook    0.881393
+data_source: exam_paper           0.910375
+data_source: magazine             0.749691
+data_source: newspaper            0.966452
+data_source: note                 0.778888
+data_source: research_report      0.85754
+fuzzy_scan                        0.920633
+geometric_deformation             0.5
+language: simplified_chinese      0.855545
+layout: 1andmore_column           0.881529
+layout: double_column             0.906055
+layout: other_layout              0.85406
+layout: single_column             0.847406
+subset: layout_hard               0.738782
+subset: table_hard                0.836163
+subset: v1.5                      0.8621
+watermark                         0.942744
+with_watermark                    0.926041
+--------------------------------  --------
+====================================================================================================
+TEDS_structure_only:
+--------------------------------  --------
+ALL                               0.878635
+colorful_backgroud                0.816914
+data_source: PPT2PDF              0.889433
+data_source: academic_literature  0.978831
+data_source: book                 0.865558
+data_source: colorful_textbook    0.905561
+data_source: exam_paper           0.922387
+data_source: magazine             0.753537
+data_source: newspaper            0.976025
+data_source: note                 0.816365
+data_source: research_report      0.878093
+fuzzy_scan                        0.92809
+geometric_deformation             0.5
+language: simplified_chinese      0.878635
+layout: 1andmore_column           0.896394
+layout: double_column             0.914109
+layout: other_layout              0.889286
+layout: single_column             0.871868
+subset: layout_hard               0.851313
+subset: table_hard                0.873403
+subset: v1.5                      0.880348
+watermark                         0.947834
+with_watermark                    0.962676
+--------------------------------  --------
+====================================================================================================
+【reading_order】
+Edit_dist:
+---------------  --------
+ALL_page_avg     0.225454
+edit_whole       0.235485
+edit_sample_avg  0.225454
+---------------  --------
+====================================================================================================
+----Anno Attribute---------------
+sample_count:
+
+====================================================================================================
+Edit_dist:
+--------------------------------  ---------
+ALL                               0.225454
+None                              0.144238
+colorful_backgroud                0.141653
+data_source: PPT2PDF              0.102082
+data_source: academic_literature  0.319639
+data_source: book                 0.26449
+data_source: colorful_textbook    0.199167
+data_source: exam_paper           0.199305
+data_source: historical_document  0.483871
+data_source: magazine             0.161673
+data_source: newspaper            0.261616
+data_source: note                 0.17399
+data_source: research_report      0.371758
+fuzzy_content                     0.047619
+fuzzy_scan                        0.154563
+geometric_deformation             0.25588
+handwriting                       0.1875
+language: simplified_chinese      0.225454
+layout: 1andmore_column           0.238631
+layout: double_column             0.243152
+layout: other_layout              0.207887
+layout: single_column             0.228564
+layout: three_column              0.20303
+subset: equation_hard             0.154974
+subset: layout_hard               0.134822
+subset: table_hard                0.364933
+subset: v1.5                      0.223204
+text_L-shaped_wrap                0.131746
+text_O-shaped_wrap                0.222222
+text_embedded_in_image            0.393939
+transparent_pages                 0.0204082
+watermark                         0.244575
+with_watermark                    0.101584
+--------------------------------  ---------
+====================================================================================================
+========== RUNTIME_ENVIRONMENT paddleocr-vl-v5-hybrid-zh_quick_match ==========
+save_name: paddleocr-vl-v5-hybrid-zh_quick_match
+[system]
+platform: Linux-5.15.167.4-microsoft-standard-WSL2-x86_64-with-glibc2.35
+python_version: 3.10.16 (main, Dec 11 2024, 16:24:50) [GCC 11.2.0]
+python_executable: /opt/miniconda310/envs/omnidocbench_v16_smoke_20260408_py310/bin/python
+python_prefix: /opt/miniconda310/envs/omnidocbench_v16_smoke_20260408_py310
+conda_env: omnidocbench_v16_smoke_20260408_py310
+conda_prefix: /opt/miniconda310/envs/omnidocbench_v16_smoke_20260408_py310
+libc: glibc 2.35
+uname: Linux eaf3c8583d66 5.15.167.4-microsoft-standard-WSL2 #1 SMP Tue Nov 5 00:21:55 UTC 2024 x86_64 x86_64
+os_release: {"BUG_REPORT_URL": "https://bugs.launchpad.net/ubuntu/", "HOME_URL": "https://www.ubuntu.com/", "ID": "ubuntu", "ID_LIKE": "debian", "NAME": "Ubuntu", "PRETTY_NAME": "Ubuntu 22.04.5 LTS", "PRIVACY_POLICY_URL": "https://www.ubuntu.com/legal/terms-and-policies/privacy-policy", "SUPPORT_URL": "https://help.ubuntu.com/", "UBUNTU_CODENAME": "jammy", "VERSION": "22.04.5 LTS (Jammy Jellyfish)", "VERSION_CODENAME": "jammy", "VERSION_ID": "22.04"}
+[system_packages]
+package_manager: dpkg-query
+fontconfig: fontconfig=2.13.1-4.2ubuntu5
+ghostscript: ghostscript=9.55.0~dfsg1-0ubuntu5.11
+imagemagick: unavailable (dpkg-query: no packages found matching imagemagick)
+latexml: latexml=
+python3: python3=3.10.6-1~22.04.1
+python3-pip: python3-pip=22.0.2+dfsg-1ubuntu0.7
+python3-setuptools: python3-setuptools=59.6.0-1.2ubuntu0.22.04.2
+python3-wheel: python3-wheel=0.37.1-2ubuntu0.22.04.1
+texlive-base: unavailable (dpkg-query: no packages found matching texlive-base)
+texlive-binaries: texlive-binaries=
+texlive-fonts-recommended: unavailable (dpkg-query: no packages found matching texlive-fonts-recommended)
+texlive-lang-chinese: unavailable (dpkg-query: no packages found matching texlive-lang-chinese)
+texlive-lang-cjk: unavailable (dpkg-query: no packages found matching texlive-lang-cjk)
+texlive-latex-base: unavailable (dpkg-query: no packages found matching texlive-latex-base)
+texlive-latex-extra: unavailable (dpkg-query: no packages found matching texlive-latex-extra)
+texlive-plain-generic: unavailable (dpkg-query: no packages found matching texlive-plain-generic)
+[python_packages]
+Levenshtein: 0.25.1
+Pillow: 10.4.0
+PyYAML: 6.0.2
+apted: 1.0.3
+beautifulsoup4: 4.11.1
+evaluate: 0.4.3
+func-timeout: 4.3.5
+loguru: 0.7.2
+lxml: 4.9.1
+matplotlib: 3.7.5
+nltk: 3.9.1
+numpy: 1.24.4
+pandas: 2.0.3
+pip: 25.0
+pylatexenc: 2.10
+scipy: 1.10.1
+setuptools: 75.8.0
+tabulate: 0.9.0
+tqdm: 4.67.1
+wheel: 0.45.1
+[external_tools]
+convert: path=/usr/local/bin/convert returncode=0 output=WARNING: The convert command is deprecated in IMv7, use "magick" instead of "convert" or "magick convert" | Version: ImageMagick 7.1.1-47 Q16-HDRI x86_64 c8f4e8cb7:20250329 https://imagemagick.org | Copyright: (C) 1999 ImageMagick Studio LLC | License: https://imagemagick.org/script/license.php | Features: Cipher DPC HDRI OpenMP(4.5)
+ghostscript: path=/usr/bin/gs returncode=0 output=9.55.0
+identify: path=/usr/local/bin/identify returncode=0 output=Version: ImageMagick 7.1.1-47 Q16-HDRI x86_64 c8f4e8cb7:20250329 https://imagemagick.org | Copyright: (C) 1999 ImageMagick Studio LLC | License: https://imagemagick.org/script/license.php | Features: Cipher DPC HDRI OpenMP(4.5) | Delegates (built-in): fontconfig freetype jbig jng jpeg lzma pangocairo png tiff x zlib
+kpsewhich: path=/usr/local/texlive/2025/bin/x86_64-linux/kpsewhich returncode=0 output=kpathsea version 6.4.1 | Copyright 2023 Karl Berry & Olaf Weber. | License LGPLv2.1+: GNU Lesser GPL version 2.1 or later <https://gnu.org/licenses/lgpl.html> | This is free software: you are free to change and redistribute it. | There is NO WARRANTY, to the extent permitted by law.
+latexmlc: path=latexmlc returncode=None output=unavailable (FileNotFoundError: [Errno 2] No such file or directory: 'latexmlc')
+magick: path=/usr/local/bin/magick returncode=0 output=Version: ImageMagick 7.1.1-47 Q16-HDRI x86_64 c8f4e8cb7:20250329 https://imagemagick.org | Copyright: (C) 1999 ImageMagick Studio LLC | License: https://imagemagick.org/script/license.php | Features: Cipher DPC HDRI OpenMP(4.5) | Delegates (built-in): fontconfig freetype jbig jng jpeg lzma pangocairo png tiff x zlib
+pdflatex: path=/usr/local/texlive/2025/bin/x86_64-linux/pdflatex returncode=0 output=pdfTeX 3.141592653-2.6-1.40.28 (TeX Live 2025) | kpathsea version 6.4.1 | Copyright 2025 Han The Thanh (pdfTeX) et al. | There is NO warranty.  Redistribution of this software is | covered by the terms of both the pdfTeX copyright and
+tlmgr: path=/usr/local/texlive/2025/bin/x86_64-linux/tlmgr returncode=0 output=tlmgr revision 76773 (2025-11-06 20:43:29 +0100) | tlmgr using installation: /usr/local/texlive/2025 | TeX Live (https://tug.org/texlive) version 2025
+[texlive]
+cjk_font_family: gkai
+cjk_sty: status=ok path=/usr/local/texlive/2025/texmf-dist/tex/latex/cjk/texinput/CJK.sty version=4.8.5 (16-Oct-2021) date=2021/10/16 header=% This is the file CJK.sty of the CJK package
+cjk_font_fd: status=ok path=/usr/local/texlive/2025/texmf-dist/tex/latex/cjk/texinput/UTF8/c70gkai.fd version=4.8.5 (16-Oct-2021) date=2021/10/16 header=% This is the file c70gkai.fd of the CJK package
+
+========== END_RUNTIME_ENVIRONMENT paddleocr-vl-v5-hybrid-zh_quick_match ==========
+========== STAGE_EXECUTION paddleocr-vl-v5-hybrid-zh_quick_match ==========
+save_name: paddleocr-vl-v5-hybrid-zh_quick_match
+[page_match]
+workers: 8
+page_count: 765
+quick_match_truncated_timeout_sec: 300
+match_timeout_sec: 420
+fallbacks:
+  - page_timeout: count=0
+  - quick_match_timeout: count=0
+[display_formula.CDM]
+workers: 8
+timeout_sec: None
+sample_count: 446
+timeout_case_count: 0
+error_case_count: 0
+exception_case_count: 0
+[table.TEDS]
+workers: 8
+timeout_sec: 120.0
+sample_count: 382
+timeout_case_count: 0
+error_case_count: 0
+exception_case_count: 0
+
+========== END_STAGE_EXECUTION paddleocr-vl-v5-hybrid-zh_quick_match ==========
+========== FINAL_EVAL_RUN_REPORT paddleocr-vl-v5-hybrid-zh_quick_match ==========
+{
+  "notebook_metric_summary": {
+    "metrics": {
+      "display_formula_CDM": {
+        "notebook_value": 78.33453061227975,
+        "page_denominator": 89,
+        "raw": 0.7833453061227975
+      },
+      "reading_order_Edit_dist": {
+        "notebook_value": 0.22545383621456458,
+        "page_denominator": 757,
+        "raw": 0.22545383621456458
+      },
+      "table_TEDS": {
+        "notebook_value": 85.55447550228827,
+        "page_denominator": 278,
+        "raw": 0.8555447550228827
+      },
+      "table_TEDS_structure_only": {
+        "notebook_value": 87.86354386796582,
+        "page_denominator": 278,
+        "raw": 0.8786354386796582
+      },
+      "text_block_Edit_dist": {
+        "notebook_value": 0.11869557459733478,
+        "page_denominator": 710,
+        "raw": 0.11869557459733478
+      }
+    },
+    "overall_notebook": 84.00648288494484,
+    "source": "tools/generate_result_tables.ipynb#cell-2"
+  },
+  "page_denominators": {
+    "display_formula": {
+      "CDM": {
+        "ALL": 89
+      },
+      "Edit_dist": {
+        "ALL": 89
+      }
+    },
+    "reading_order": {
+      "Edit_dist": {
+        "ALL": 757
+      }
+    },
+    "table": {
+      "Edit_dist": {
+        "ALL": 278
+      },
+      "TEDS": {
+        "ALL": 278
+      },
+      "TEDS_structure_only": {
+        "ALL": 278
+      }
+    },
+    "text_block": {
+      "Edit_dist": {
+        "ALL": 710
+      }
+    }
+  },
+  "runtime_environment": {
+    "external_tools": {
+      "convert": {
+        "output": "WARNING: The convert command is deprecated in IMv7, use \"magick\" instead of \"convert\" or \"magick convert\" | Version: ImageMagick 7.1.1-47 Q16-HDRI x86_64 c8f4e8cb7:20250329 https://imagemagick.org | Copyright: (C) 1999 ImageMagick Studio LLC | License: https://imagemagick.org/script/license.php | Features: Cipher DPC HDRI OpenMP(4.5)",
+        "path": "/usr/local/bin/convert",
+        "returncode": 0
+      },
+      "ghostscript": {
+        "output": "9.55.0",
+        "path": "/usr/bin/gs",
+        "returncode": 0
+      },
+      "identify": {
+        "output": "Version: ImageMagick 7.1.1-47 Q16-HDRI x86_64 c8f4e8cb7:20250329 https://imagemagick.org | Copyright: (C) 1999 ImageMagick Studio LLC | License: https://imagemagick.org/script/license.php | Features: Cipher DPC HDRI OpenMP(4.5) | Delegates (built-in): fontconfig freetype jbig jng jpeg lzma pangocairo png tiff x zlib",
+        "path": "/usr/local/bin/identify",
+        "returncode": 0
+      },
+      "kpsewhich": {
+        "output": "kpathsea version 6.4.1 | Copyright 2023 Karl Berry & Olaf Weber. | License LGPLv2.1+: GNU Lesser GPL version 2.1 or later <https://gnu.org/licenses/lgpl.html> | This is free software: you are free to change and redistribute it. | There is NO WARRANTY, to the extent permitted by law.",
+        "path": "/usr/local/texlive/2025/bin/x86_64-linux/kpsewhich",
+        "returncode": 0
+      },
+      "latexmlc": {
+        "output": "unavailable (FileNotFoundError: [Errno 2] No such file or directory: 'latexmlc')",
+        "path": "latexmlc",
+        "returncode": null
+      },
+      "magick": {
+        "output": "Version: ImageMagick 7.1.1-47 Q16-HDRI x86_64 c8f4e8cb7:20250329 https://imagemagick.org | Copyright: (C) 1999 ImageMagick Studio LLC | License: https://imagemagick.org/script/license.php | Features: Cipher DPC HDRI OpenMP(4.5) | Delegates (built-in): fontconfig freetype jbig jng jpeg lzma pangocairo png tiff x zlib",
+        "path": "/usr/local/bin/magick",
+        "returncode": 0
+      },
+      "pdflatex": {
+        "output": "pdfTeX 3.141592653-2.6-1.40.28 (TeX Live 2025) | kpathsea version 6.4.1 | Copyright 2025 Han The Thanh (pdfTeX) et al. | There is NO warranty.  Redistribution of this software is | covered by the terms of both the pdfTeX copyright and",
+        "path": "/usr/local/texlive/2025/bin/x86_64-linux/pdflatex",
+        "returncode": 0
+      },
+      "tlmgr": {
+        "output": "tlmgr revision 76773 (2025-11-06 20:43:29 +0100) | tlmgr using installation: /usr/local/texlive/2025 | TeX Live (https://tug.org/texlive) version 2025",
+        "path": "/usr/local/texlive/2025/bin/x86_64-linux/tlmgr",
+        "returncode": 0
+      }
+    },
+    "python_packages": {
+      "Levenshtein": "0.25.1",
+      "Pillow": "10.4.0",
+      "PyYAML": "6.0.2",
+      "apted": "1.0.3",
+      "beautifulsoup4": "4.11.1",
+      "evaluate": "0.4.3",
+      "func-timeout": "4.3.5",
+      "loguru": "0.7.2",
+      "lxml": "4.9.1",
+      "matplotlib": "3.7.5",
+      "nltk": "3.9.1",
+      "numpy": "1.24.4",
+      "pandas": "2.0.3",
+      "pip": "25.0",
+      "pylatexenc": "2.10",
+      "scipy": "1.10.1",
+      "setuptools": "75.8.0",
+      "tabulate": "0.9.0",
+      "tqdm": "4.67.1",
+      "wheel": "0.45.1"
+    },
+    "system": {
+      "conda_env": "omnidocbench_v16_smoke_20260408_py310",
+      "conda_prefix": "/opt/miniconda310/envs/omnidocbench_v16_smoke_20260408_py310",
+      "libc": "glibc 2.35",
+      "os_release": {
+        "BUG_REPORT_URL": "https://bugs.launchpad.net/ubuntu/",
+        "HOME_URL": "https://www.ubuntu.com/",
+        "ID": "ubuntu",
+        "ID_LIKE": "debian",
+        "NAME": "Ubuntu",
+        "PRETTY_NAME": "Ubuntu 22.04.5 LTS",
+        "PRIVACY_POLICY_URL": "https://www.ubuntu.com/legal/terms-and-policies/privacy-policy",
+        "SUPPORT_URL": "https://help.ubuntu.com/",
+        "UBUNTU_CODENAME": "jammy",
+        "VERSION": "22.04.5 LTS (Jammy Jellyfish)",
+        "VERSION_CODENAME": "jammy",
+        "VERSION_ID": "22.04"
+      },
+      "platform": "Linux-5.15.167.4-microsoft-standard-WSL2-x86_64-with-glibc2.35",
+      "python_executable": "/opt/miniconda310/envs/omnidocbench_v16_smoke_20260408_py310/bin/python",
+      "python_prefix": "/opt/miniconda310/envs/omnidocbench_v16_smoke_20260408_py310",
+      "python_version": "3.10.16 (main, Dec 11 2024, 16:24:50) [GCC 11.2.0]",
+      "uname": "Linux eaf3c8583d66 5.15.167.4-microsoft-standard-WSL2 #1 SMP Tue Nov 5 00:21:55 UTC 2024 x86_64 x86_64"
+    },
+    "system_packages": {
+      "package_manager": "dpkg-query",
+      "tracked_packages": {
+        "fontconfig": "fontconfig=2.13.1-4.2ubuntu5",
+        "ghostscript": "ghostscript=9.55.0~dfsg1-0ubuntu5.11",
+        "imagemagick": "unavailable (dpkg-query: no packages found matching imagemagick)",
+        "latexml": "latexml=",
+        "python3": "python3=3.10.6-1~22.04.1",
+        "python3-pip": "python3-pip=22.0.2+dfsg-1ubuntu0.7",
+        "python3-setuptools": "python3-setuptools=59.6.0-1.2ubuntu0.22.04.2",
+        "python3-wheel": "python3-wheel=0.37.1-2ubuntu0.22.04.1",
+        "texlive-base": "unavailable (dpkg-query: no packages found matching texlive-base)",
+        "texlive-binaries": "texlive-binaries=",
+        "texlive-fonts-recommended": "unavailable (dpkg-query: no packages found matching texlive-fonts-recommended)",
+        "texlive-lang-chinese": "unavailable (dpkg-query: no packages found matching texlive-lang-chinese)",
+        "texlive-lang-cjk": "unavailable (dpkg-query: no packages found matching texlive-lang-cjk)",
+        "texlive-latex-base": "unavailable (dpkg-query: no packages found matching texlive-latex-base)",
+        "texlive-latex-extra": "unavailable (dpkg-query: no packages found matching texlive-latex-extra)",
+        "texlive-plain-generic": "unavailable (dpkg-query: no packages found matching texlive-plain-generic)"
+      }
+    },
+    "texlive": {
+      "cjk_font_family": "gkai",
+      "cjk_font_fd": {
+        "date": "2021/10/16",
+        "header": "% This is the file c70gkai.fd of the CJK package",
+        "path": "/usr/local/texlive/2025/texmf-dist/tex/latex/cjk/texinput/UTF8/c70gkai.fd",
+        "status": "ok",
+        "version": "4.8.5 (16-Oct-2021)"
+      },
+      "cjk_sty": {
+        "date": "2021/10/16",
+        "header": "% This is the file CJK.sty of the CJK package",
+        "path": "/usr/local/texlive/2025/texmf-dist/tex/latex/cjk/texinput/CJK.sty",
+        "status": "ok",
+        "version": "4.8.5 (16-Oct-2021)"
+      }
+    }
+  },
+  "save_name": "paddleocr-vl-v5-hybrid-zh_quick_match",
+  "stage_execution": {
+    "metrics": {
+      "display_formula": {
+        "CDM": {
+          "error_case_count": 0,
+          "error_cases": [],
+          "exception_case_count": 0,
+          "exception_cases": [],
+          "sample_count": 446,
+          "timeout_case_count": 0,
+          "timeout_cases": [],
+          "timeout_sec": null,
+          "workers": 8
+        }
+      },
+      "table": {
+        "TEDS": {
+          "error_case_count": 0,
+          "error_cases": [],
+          "exception_case_count": 0,
+          "exception_cases": [],
+          "sample_count": 382,
+          "timeout_case_count": 0,
+          "timeout_cases": [],
+          "timeout_sec": 120.0,
+          "workers": 8
+        }
+      }
+    },
+    "page_match": {
+      "fallbacks": {
+        "page_timeout": {
+          "cases": [],
+          "count": 0
+        },
+        "quick_match_timeout": {
+          "cases": [],
+          "count": 0
+        }
+      },
+      "match_timeout_sec": 420,
+      "page_count": 765,
+      "quick_match_truncated_timeout_sec": 300,
+      "workers": 8
+    }
+  }
+}
+========== END_FINAL_EVAL_RUN_REPORT paddleocr-vl-v5-hybrid-zh_quick_match ==========
+[final-eval-run-report] saved to ./result/paddleocr-vl-v5-hybrid-zh_quick_match_run_summary.json
+[runtime-environment-json] saved to ./result/paddleocr-vl-v5-hybrid-zh_quick_match_runtime_environment.json
+[runtime-environment-log] saved to ./result/paddleocr-vl-v5-hybrid-zh_quick_match_runtime_environment.log
+[stage-execution-json] saved to ./result/paddleocr-vl-v5-hybrid-zh_quick_match_stage_execution.json
+[stage-execution-log] saved to ./result/paddleocr-vl-v5-hybrid-zh_quick_match_stage_execution.log
+[eval:paddleocr-vl-v5-hybrid-zh] config=D:\Develop\OCR-CLI\benchmarks\omnidocbench\eval-configs\paddleocr-vl-v5-hybrid-zh.yaml
+[eval:paddleocr-vl-v5-hybrid-zh] done, metric result: D:\Develop\OCR-CLI\benchmarks\omnidocbench\reports\paddleocr-vl-v5-hybrid-zh_quick_match_metric_result.json
+{
+    "text_block": {
+        "all": {
+            "Edit_dist": {
+                "ALL_page_avg": 0.11869557459733478,
+                "edit_whole": 0.1265497290843971,
+                "edit_sample_avg": 0.10046894983083397
+            }
+        },
+        "group": {
+            "sample_count": {}
+        },
+        "page": {
+            "Edit_dist": {
+                "ALL": 0.11869557459733478,
+                "None": 0.08467674924074667,
+                "colorful_backgroud": 0.08396769963263201,
+                "data_source: PPT2PDF": 0.10765007106289028,
+                "data_source: academic_literature": 0.02976622747864578,
+                "data_source: book": 0.11969017696985801,
+                "data_source: colorful_textbook": 0.13355746684616607,
+                "data_source: exam_paper": 0.16177512985152834,
+                "data_source: historical_document": 0.09226190476190477,
+                "data_source: magazine": 0.03139003585237935,
+                "data_source: newspaper": 0.11900087432825682,
+                "data_source: note": 0.08759003631439889,
+                "data_source: research_report": 0.15856983937092342,
+                "fuzzy_content": 0.004794701843659013,
+                "fuzzy_scan": 0.1103739733550036,
+                "geometric_deformation": 0.10210173952497555,
+                "handwriting": 0.5219941348973607,
+                "language: simplified_chinese": 0.11869557459733478,
+                "layout: 1andmore_column": 0.10414918140901341,
+                "layout: double_column": 0.151827982838596,
+                "layout: other_layout": 0.12605997319637446,
+                "layout: single_column": 0.11098539206863199,
+                "layout: three_column": 0.10673041980934624,
+                "subset: equation_hard": 0.269436558516615,
+                "subset: layout_hard": 0.11913034726932062,
+                "subset: table_hard": 0.22215662463481195,
+                "subset: v1.5": 0.10438546409068754,
+                "text_L-shaped_wrap": 0.2814620741689871,
+                "text_O-shaped_wrap": 0.12371134020618557,
+                "text_embedded_in_image": 0.01910828025477707,
+                "transparent_pages": 0.0990594529919834,
+                "watermark": 0.1186851367581851,
+                "with_watermark": 0.06724222856293709
+            }
+        }
+    },
+    "display_formula": {
+        "all": {
+            "Edit_dist": {
+                "ALL_page_avg": 0.26775732735544794,
+                "edit_whole": 0.2603248841190963,
+                "edit_sample_avg": 0.22869192116010575
+            },
+            "CDM": {
+                "all": 0.825941704035874
+            }
+        },
+        "group": {
+            "sample_count": {}
+        },
+        "page": {
+            "CDM": {
+                "ALL": 0.7833453061227975,
+                "None": 0.7181926020408164,
+                "colorful_backgroud": 0.7505489849321372,
+                "data_source: PPT2PDF": 0.9160982142857143,
+                "data_source: academic_literature": 0.9607,
+                "data_source: book": 0.7447832998350856,
+                "data_source: colorful_textbook": 0.8193602564102563,
+                "data_source: exam_paper": 0.7771915520872043,
+                "data_source: note": 0.7575861111111112,
+                "fuzzy_content": 0.986625,
+                "fuzzy_scan": 0.6571,
+                "geometric_deformation": 0.5248737373737373,
+                "handwriting": 0.9333333333333332,
+                "language: simplified_chinese": 0.7833453061227975,
+                "layout: 1andmore_column": 0.7476875000000001,
+                "layout: double_column": 0.7525266676306149,
+                "layout: other_layout": 0.8613959316770187,
+                "layout: single_column": 0.7645089984668109,
+                "subset: equation_hard": 0.8526380124777183,
+                "subset: layout_hard": 0.8359450216450216,
+                "subset: table_hard": 0.9607,
+                "subset: v1.5": 0.

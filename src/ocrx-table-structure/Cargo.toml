@@ -1,0 +1,11 @@
+[package]
+name = "ocrx-table-structure"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+ocrx-layout = { path = "../ocrx-layout" }
+ort = { workspace = true }
+
+[package.metadata.notes]
+assets = "slanet-plus.onnx (RapidTable v2.0.0 byte-identical, Apache-2.0) + table_structure_dict_ch.txt + ch_PP-OCRv4_rec_infer.onnx + ppocr_keys_v1.txt"

@@ -54,7 +54,17 @@ mod probe {
         let prompt = std::env::var("OCRX_RUNTIME_PROMPT").unwrap_or_else(|_| "\nExtract all readable content from the image in natural human reading order and output the result as a single Markdown document. For charts or images, represent them using an HTML image tag: <img src=\"images/bbox_{left}_{top}_{right}_{bottom}.jpg\" />, where left, top, right, bottom are bounding box coordinates scaled to [0, 1000). Format formulas as LaTeX. Format tables as HTML: <table>...</table>. Transcribe all other text as standard Markdown.\nPreserve the original text without translation or paraphrasing.".to_owned());
         let chunks = mtmd.tokenize(
             MtmdInputText {
-                text: format!("{}{}", mtmd_default_marker(), prompt),
+                // Chat templates place text around the image slot (e.g.
+                // "User: <__image__>OCR:\nAssistant:\n"); only prepend the
+                // default marker when the caller did not position it.
+                text: {
+                    let marker: &str = mtmd_default_marker();
+                    if prompt.contains(marker) {
+                        prompt
+                    } else {
+                        format!("{marker}{prompt}")
+                    }
+                },
                 add_special: true,
                 parse_special: true,
             },

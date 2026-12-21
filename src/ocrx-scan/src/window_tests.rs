@@ -375,6 +375,8 @@ fn reread_gate_off_never_constructs_the_pipeline() {
         &CancellationToken::new(),
         &mut |_, _| {},
         &mut crate::app::RereadArms {
+            region_prompts: crate::ocr::table_routing::RegionPrompts::paddle(),
+            table_routing: None,
             provider: None,
             vlm_armed: false,
             structure: None,
@@ -428,6 +430,8 @@ fn reread_gate_on_replaces_and_counts_through_the_production_decoder() {
         &CancellationToken::new(),
         &mut |_, _| {},
         &mut crate::app::RereadArms {
+            region_prompts: crate::ocr::table_routing::RegionPrompts::paddle(),
+            table_routing: None,
             provider: Some(&mut provider as &mut dyn crate::region_provider::RegionProvider),
             vlm_armed: true,
             structure: None,
@@ -487,6 +491,8 @@ fn reread_gate_skip_leaves_artifacts_untouched() {
         &CancellationToken::new(),
         &mut |_, _| {},
         &mut crate::app::RereadArms {
+            region_prompts: crate::ocr::table_routing::RegionPrompts::paddle(),
+            table_routing: None,
             provider: Some(&mut provider as &mut dyn crate::region_provider::RegionProvider),
             vlm_armed: true,
             structure: None,
@@ -550,6 +556,8 @@ fn r2_7_armed_but_not_triggered_is_byte_identical() {
             &CancellationToken::new(),
             &mut |_, _| {},
             &mut crate::app::RereadArms {
+                region_prompts: crate::ocr::table_routing::RegionPrompts::paddle(),
+                table_routing: None,
                 provider: if armed {
                     Some(&mut provider as &mut dyn crate::region_provider::RegionProvider)
                 } else {
@@ -617,6 +625,8 @@ fn r2_7_replacement_diff_is_exactly_the_target_table() {
             &CancellationToken::new(),
             &mut |_, _| {},
             &mut crate::app::RereadArms {
+                region_prompts: crate::ocr::table_routing::RegionPrompts::paddle(),
+                table_routing: None,
                 provider: if armed {
                     Some(&mut provider as &mut dyn crate::region_provider::RegionProvider)
                 } else {
@@ -696,6 +706,8 @@ fn r2_7_checkpoint_hash_matches_the_replaced_markdown() {
         &CancellationToken::new(),
         &mut |_, _| {},
         &mut crate::app::RereadArms {
+            region_prompts: crate::ocr::table_routing::RegionPrompts::paddle(),
+            table_routing: None,
             provider: Some(&mut provider as &mut dyn crate::region_provider::RegionProvider),
             vlm_armed: true,
             structure: None,
@@ -752,6 +764,8 @@ fn blk5_ovisocr3_retries_keep_the_plain_render_never_budgeted() {
         &CancellationToken::new(),
         &mut |_, _| {},
         &mut crate::app::RereadArms {
+            region_prompts: crate::ocr::table_routing::RegionPrompts::paddle(),
+            table_routing: None,
             provider: None,
             vlm_armed: false,
             structure: None,
@@ -814,6 +828,8 @@ fn blk4_bad_page_reread_always_triggers_but_identity_still_guards() {
         &CancellationToken::new(),
         &mut |_, _| {},
         &mut crate::app::RereadArms {
+            region_prompts: crate::ocr::table_routing::RegionPrompts::paddle(),
+            table_routing: None,
             provider: Some(&mut provider as &mut dyn crate::region_provider::RegionProvider),
             vlm_armed: true,
             structure: None,
@@ -857,6 +873,8 @@ fn window_fills_use_the_identity_batch_depth_without_backfill() {
         &CancellationToken::new(),
         &mut |_, _| {},
         &mut crate::app::RereadArms {
+            region_prompts: crate::ocr::table_routing::RegionPrompts::paddle(),
+            table_routing: None,
             provider: None,
             vlm_armed: false,
             structure: None,
@@ -908,6 +926,8 @@ fn keep_pages_true_keeps_full_page_pngs_non_empty_and_decodable() {
         &CancellationToken::new(),
         &mut |_, _| {},
         &mut crate::app::RereadArms {
+            region_prompts: crate::ocr::table_routing::RegionPrompts::paddle(),
+            table_routing: None,
             provider: None,
             vlm_armed: false,
             structure: None,
@@ -952,6 +972,8 @@ fn max_output_tokens_rides_every_request_blk3() {
         &CancellationToken::new(),
         &mut |_, _| {},
         &mut crate::app::RereadArms {
+            region_prompts: crate::ocr::table_routing::RegionPrompts::paddle(),
+            table_routing: None,
             provider: None,
             vlm_armed: false,
             structure: None,
@@ -987,6 +1009,8 @@ fn render_failures_record_diagnostics_and_continue() {
         &CancellationToken::new(),
         &mut |_, _| {},
         &mut crate::app::RereadArms {
+            region_prompts: crate::ocr::table_routing::RegionPrompts::paddle(),
+            table_routing: None,
             provider: None,
             vlm_armed: false,
             structure: None,
@@ -1023,6 +1047,8 @@ fn cancelled_windows_commit_nothing_mechanism_a() {
         &cancellation,
         &mut |_, _| {},
         &mut crate::app::RereadArms {
+            region_prompts: crate::ocr::table_routing::RegionPrompts::paddle(),
+            table_routing: None,
             provider: None,
             vlm_armed: false,
             structure: None,
@@ -1073,6 +1099,8 @@ fn degenerated_pages_retry_through_the_frozen_ladder() {
         &CancellationToken::new(),
         &mut |_, _| {},
         &mut crate::app::RereadArms {
+            region_prompts: crate::ocr::table_routing::RegionPrompts::paddle(),
+            table_routing: None,
             provider: None,
             vlm_armed: false,
             structure: None,
@@ -1128,6 +1156,8 @@ fn m2_rung_renders_budgeted_4096_and_escapes_with_the_2048_grid() {
         &CancellationToken::new(),
         &mut |_, _| {},
         &mut crate::app::RereadArms {
+            region_prompts: crate::ocr::table_routing::RegionPrompts::paddle(),
+            table_routing: None,
             provider: None,
             vlm_armed: false,
             structure: None,
@@ -1198,6 +1228,8 @@ fn m2_rung_stays_unused_when_the_penalty_rung_escapes() {
         &CancellationToken::new(),
         &mut |_, _| {},
         &mut crate::app::RereadArms {
+            region_prompts: crate::ocr::table_routing::RegionPrompts::paddle(),
+            table_routing: None,
             provider: None,
             vlm_armed: false,
             structure: None,
@@ -1256,6 +1288,8 @@ fn exhausted_five_attempt_ladder_commits_the_m2_terminal_attempt_marked() {
         &CancellationToken::new(),
         &mut |_, _| {},
         &mut crate::app::RereadArms {
+            region_prompts: crate::ocr::table_routing::RegionPrompts::paddle(),
+            table_routing: None,
             provider: None,
             vlm_armed: false,
             structure: None,
@@ -1290,6 +1324,8 @@ fn window_batch_failure_falls_back_to_depth_one() {
         &CancellationToken::new(),
         &mut |_, _| {},
         &mut crate::app::RereadArms {
+            region_prompts: crate::ocr::table_routing::RegionPrompts::paddle(),
+            table_routing: None,
             provider: None,
             vlm_armed: false,
             structure: None,
@@ -1442,6 +1478,8 @@ fn resume_reuses_candidate_pages_even_with_pending_decode() {
         &CancellationToken::new(),
         &mut |_, _| {},
         &mut crate::app::RereadArms {
+            region_prompts: crate::ocr::table_routing::RegionPrompts::paddle(),
+            table_routing: None,
             provider: None,
             vlm_armed: false,
             structure: None,
@@ -1487,6 +1525,8 @@ fn empty_eos_output_enters_the_ladder_and_lands_degenerated() {
         &CancellationToken::new(),
         &mut |_, _| {},
         &mut crate::app::RereadArms {
+            region_prompts: crate::ocr::table_routing::RegionPrompts::paddle(),
+            table_routing: None,
             provider: None,
             vlm_armed: false,
             structure: None,
@@ -1549,6 +1589,8 @@ fn empty_output_recovered_by_a_rung_commits_clean() {
         &CancellationToken::new(),
         &mut |_, _| {},
         &mut crate::app::RereadArms {
+            region_prompts: crate::ocr::table_routing::RegionPrompts::paddle(),
+            table_routing: None,
             provider: None,
             vlm_armed: false,
             structure: None,
@@ -1585,6 +1627,8 @@ fn boundary_samples_record_one_line_per_serial_attempt() {
         &CancellationToken::new(),
         &mut |_, _| {},
         &mut crate::app::RereadArms {
+            region_prompts: crate::ocr::table_routing::RegionPrompts::paddle(),
+            table_routing: None,
             provider: None,
             vlm_armed: false,
             structure: None,
@@ -1642,6 +1686,8 @@ fn boundary_samples_record_the_recovery_outcome() {
         &CancellationToken::new(),
         &mut |_, _| {},
         &mut crate::app::RereadArms {
+            region_prompts: crate::ocr::table_routing::RegionPrompts::paddle(),
+            table_routing: None,
             provider: None,
             vlm_armed: false,
             structure: None,
@@ -1678,6 +1724,8 @@ fn boundary_disabled_by_default_writes_nothing() {
         &CancellationToken::new(),
         &mut |_, _| {},
         &mut crate::app::RereadArms {
+            region_prompts: crate::ocr::table_routing::RegionPrompts::paddle(),
+            table_routing: None,
             provider: None,
             vlm_armed: false,
             structure: None,
@@ -1716,6 +1764,8 @@ fn ovisocr3_ladder_runs_the_sampling_rung_first() {
         &CancellationToken::new(),
         &mut |_, _| {},
         &mut crate::app::RereadArms {
+            region_prompts: crate::ocr::table_routing::RegionPrompts::paddle(),
+            table_routing: None,
             provider: None,
             vlm_armed: false,
             structure: None,
@@ -1771,6 +1821,8 @@ fn ovisocr2_ladder_keeps_the_frozen_rung_order() {
         &CancellationToken::new(),
         &mut |_, _| {},
         &mut crate::app::RereadArms {
+            region_prompts: crate::ocr::table_routing::RegionPrompts::paddle(),
+            table_routing: None,
             provider: None,
             vlm_armed: false,
             structure: None,
@@ -1913,6 +1965,8 @@ fn worker_death_boundary_pins_degraded_identity_from_page_k() {
         &CancellationToken::new(),
         &mut |_, _| {},
         &mut crate::app::RereadArms {
+            region_prompts: crate::ocr::table_routing::RegionPrompts::paddle(),
+            table_routing: None,
             provider: Some(&mut provider as &mut dyn crate::region_provider::RegionProvider),
             vlm_armed: false,
             structure: Some(&mut engine as &mut dyn crate::structure_engine::StructureTableEngine),

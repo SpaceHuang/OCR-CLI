@@ -40,3 +40,8 @@ plugins/*/.devhost/
 
 # stage-0 spike scratch (dsh dependency tree)
 /.spike-tmp/
+
+# model-integration spikes (downloads, scratch binaries, outputs)
+/spike/
+target-c/
+target-v6/

@@ -22,6 +22,9 @@ pub const REGISTRY_ADAPTER_ID: &str = "ovisocr2";
 /// The OvisOCR3 adapter id registered alongside (D-3 per-model mapping;
 /// both adapters share the frozen version line).
 pub const REGISTRY_ADAPTER_ID_OVISOCR3: &str = "ovisocr3";
+/// The PaddleOCR-VL adapter id registered alongside (D-3 per-model
+/// mapping; the frozen version line is shared across the registry).
+pub const REGISTRY_ADAPTER_ID_PADDLEOCRVL: &str = "paddleocr-vl";
 pub const REGISTRY_ADAPTER_VERSION: &str = "0.1.0";
 
 /// Asset roles the registry's runtime+adapter pairing supports.
@@ -73,10 +76,12 @@ pub fn adapter_identity_for_adapter(
     adapter: &AdapterId,
 ) -> Result<AdapterIdentity, InferenceError> {
     match adapter.as_str() {
-        REGISTRY_ADAPTER_ID | REGISTRY_ADAPTER_ID_OVISOCR3 => Ok(AdapterIdentity {
-            adapter: adapter.clone(),
-            version: REGISTRY_ADAPTER_VERSION.to_owned(),
-        }),
+        REGISTRY_ADAPTER_ID | REGISTRY_ADAPTER_ID_OVISOCR3 | REGISTRY_ADAPTER_ID_PADDLEOCRVL => {
+            Ok(AdapterIdentity {
+                adapter: adapter.clone(),
+                version: REGISTRY_ADAPTER_VERSION.to_owned(),
+            })
+        }
         other => Err(InferenceError::IncompatibleBinding(format!(
             "adapter id {other} is not registered"
         ))),
@@ -146,6 +151,10 @@ mod tests {
         let ovisocr3 = adapter_identity_for_adapter(&AdapterId::new("ovisocr3").unwrap()).unwrap();
         assert_eq!(ovisocr3.adapter.as_str(), "ovisocr3");
         assert_eq!(ovisocr3.version, "0.1.0");
+        let paddle =
+            adapter_identity_for_adapter(&AdapterId::new("paddleocr-vl").unwrap()).unwrap();
+        assert_eq!(paddle.adapter.as_str(), "paddleocr-vl");
+        assert_eq!(paddle.version, "0.1.0");
         assert!(adapter_identity_for_adapter(&AdapterId::new("qwen3-vl").unwrap()).is_err());
     }
 
@@ -164,6 +173,9 @@ mod tests {
         assert_eq!(RegistryVerifier.verify_binding(&ovisocr2), Ok(()));
         let ovisocr3 = ocrx_models::builtin::ovisocr3::ovisocr3_manifest("quality").unwrap();
         assert_eq!(RegistryVerifier.verify_binding(&ovisocr3), Ok(()));
+        let paddleocrvl =
+            ocrx_models::builtin::paddleocr_vl::paddleocrvl_manifest("quality").unwrap();
+        assert_eq!(RegistryVerifier.verify_binding(&paddleocrvl), Ok(()));
     }
 
     #[test]

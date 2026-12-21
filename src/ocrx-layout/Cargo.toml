@@ -1,0 +1,13 @@
+[package]
+name = "ocrx-layout"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ort = { workspace = true }
+image = { workspace = true, features = ["png"] }

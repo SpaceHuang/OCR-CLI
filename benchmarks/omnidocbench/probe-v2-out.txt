@@ -1,0 +1,30 @@
+===== newspaper_019d4d5296ba8f1c21277d72fb0cf0 (2754x3939)  detections=300
+  categories: {'text': 74, 'image': 2, 'doc_title': 9, 'paragraph_title': 4, 'header_image': 1, 'header': 4, 'footer': 2, 'number': 1}
+  table boxes: []
+===== newspaper_02912feb79994ae24665509d964ad9 (5933x3985)  detections=300
+  categories: {'text': 88, 'doc_title': 8, 'image': 2, 'header': 2, 'header_image': 2}
+  table boxes: []
+===== newspaper_06b975dbc47dc2dc2a3a1468293f6a (2754x3939)  detections=300
+  categories: {'text': 52, 'image': 6, 'doc_title': 7, 'header_image': 2, 'header': 3, 'vertical_text': 1}
+  table boxes: []
+===== newspaper_0b1bb8d03b4287eb95f67b68c2cf9f (5933x3985)  detections=300
+  categories: {'text': 111, 'doc_title': 1, 'paragraph_title': 109, 'header': 3, 'header_image': 2, 'image': 1}
+  table boxes: []
+===== newspaper_0cfb8a42b5d4194d8c73dba0cdf625 (2754x3939)  detections=300
+  categories: {'text': 63, 'image': 1, 'doc_title': 6, 'vision_footnote': 1, 'paragraph_title': 3, 'header_image': 1}
+  table boxes: []
+===== newspaper_1cddf9d22ca549f3a86cf1512a3110 (2754x3939)  detections=300
+  categories: {'image': 1, 'text': 69, 'doc_title': 6, 'paragraph_title': 5, 'vision_footnote': 1, 'number': 2, 'header_image': 1, 'header': 1}
+  table boxes: []
+===== newspaper_2a645bfcbcd473423581cd9f1ceb77 (2754x3939)  detections=300
+  categories: {'text': 65, 'image': 1, 'doc_title': 12, 'paragraph_title': 2, 'header': 3, 'header_image': 3, 'footer': 1}
+  table boxes: []
+===== newspaper_41a09cb64841567c220d8cac3c1cc1 (2754x3939)  detections=300
+  categories: {'image': 1, 'text': 73, 'doc_title': 9, 'paragraph_title': 3, 'header_image': 3, 'header': 3, 'vision_footnote': 1}
+  table boxes: []
+===== newspaper_571a946262006cd89199b67353c408 (2754x3939)  detections=300
+  categories: {'image': 1, 'text': 64, 'doc_title': 8, 'header_image': 1, 'vision_footnote': 1}
+  table boxes: []
+===== newspaper_5a8b7563a3262beecbecd7ddd3ef88 (2754x3939)  detections=300
+  categories: {'text': 70, 'image': 1, 'doc_title': 5, 'paragraph_title': 5, 'vision_footnote': 2, 'header_image': 2, 'header': 2}
+  table boxes: []

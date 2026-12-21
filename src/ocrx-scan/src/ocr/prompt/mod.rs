@@ -12,6 +12,7 @@
 
 mod ovisocr2;
 mod ovisocr3;
+mod paddleocr_vl;
 pub mod reread;
 
 use ocrx_inference_api::AdapterId;
@@ -46,6 +47,7 @@ pub fn pack_for_adapter(adapter: &AdapterId) -> &'static PromptPack {
     match adapter.as_str() {
         "ovisocr2" => &ovisocr2::PACK,
         "ovisocr3" => &ovisocr3::PACK,
+        "paddleocr-vl" => &paddleocr_vl::PACK,
         other => panic!("no frozen prompt pack for adapter {other} (internal wiring bug)"),
     }
 }
@@ -56,7 +58,7 @@ mod tests {
 
     #[test]
     fn every_registered_adapter_resolves_a_pack() {
-        for adapter in ["ovisocr2", "ovisocr3"] {
+        for adapter in ["ovisocr2", "ovisocr3", "paddleocr-vl"] {
             let pack = pack_for_adapter(&AdapterId::new(adapter).unwrap());
             assert!(!pack.prompt.is_empty());
             assert!(!pack.id.is_empty());

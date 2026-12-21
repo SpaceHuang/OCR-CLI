@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "analysis_id": "paddleocr-vl-routing-v2",
+  "date": "2026-12-11",
+  "question": "Do the four scoring follow-ups from the integration handoff §5 (table degeneration retry, markdown heading assembly, in-place table assembly via white-out, formula tag routing) close the remaining gap between the routed paddleocr-vl tier (84.24) and ovisocr3 (90.87)?",
+  "verdict": "GO for tables+titles, NO-GO for the formula arm. The v3 pipeline (routing gate v3: pre-decode white-out plan + post-decode in-place assembly + degeneration retry; formulas disabled at plan time) scores Overall 86.73 (+2.50 over the v1 routed tier) on the full OmniDocBench v1.6 set: table TEDS 0.7876 -> 0.8588 (now ABOVE the ovisocr3 SLANeXt reference 0.848), text 0.848 -> 0.849, reading 0.768 -> 0.772, formula CDM 0.8915 -> 0.8942 (recovered above baseline with the arm off). Low-TEDS table samples drop 8.3% -> 1.5% (55 -> 10 of 665) — the §5-① acceptance criterion, met. en split reaches 90.40 (v1: 87.05), 0.47 short of the ovisocr3 reference; zh 80.01 (v1: 77.80). Speed unchanged: 121.2 min full set (13.6 pages/min) vs v1 135.5 min — the gate overhead is paid for by fewer degeneration-ladder pages (100 -> 82 partial documents).",
+  "method": "Three-stage protocol, all evaluations official quick_match on the FULL 1,651-page prediction set (subset-direct scoring invalid per the 2026-12-09 methodology): (1) table-subset smokes with byte-identity checks against v1 counterparts — no-table pages byte-identical, formula-arm diffs isolated to formula-marker pages; (2) a hybrid gate (150 table-subset pages replaced into the v1 full prediction set) before committing GPU-minutes — +0.62 Overall at 9.1% coverage, GO; (3) full rescans with three-split evaluation. The hybrid gate missed the formula regression because it only replaced table-dense pages — protocol blind spot recorded: gates must replace a page sample covering every routed class.",
+  "arms": {
+    "v1_routed_baseline": {
+      "overall": 84.24, "text": 0.848, "formula_cdm": 0.8915,
+      "table_teds": 0.7876, "reading": 0.768,
+      "low_teds_share": "55/665 (8.3%)", "partial_docs": 100,
+      "elapsed_min": 135.5
+    },
+    "v2_full_formula_on": {
+      "overall": 81.27, "text": 0.8267, "formula_cdm": 0.7528,
+      "table_teds": 0.8588, "reading": 0.7169,
+      "note": "formula arm NO-GO evidence: 1057/2083 formula samples regressed (academic_literature 0.925->0.575, en_ch_mixed 0.967->0.095); formula-routed pages average reading-edit +0.216 vs baseline while table-only pages -0.006"
+    },
+    "v3_full_final": {
+      "overall": 86.73, "en": 90.40, "zh": 80.01,
+      "text": 0.8490, "formula_cdm": 0.8942,
+      "table_teds": 0.8588, "reading": 0.7721,
+      "low_teds_share": "10/665 (1.5%)", "partial_docs": 82,
+      "elapsed_min": 121.2,
+      "coverage": "477 table-routed pages, 1042 pages with heading structure, formula arm inert (0 fragments)"
+    }
+  },
+  "residuals": {
+    "formula_arm_no_go_root_causes": [
+      "the whole-page decode emits zero $$ blocks (all math inline \\(...\\)), so ordinal $$-pairing has no anchor and white-out+splice has no safe count check",
+      "PP-DocLayoutV4 under-detects on inline-dense/workbook pages — the detector found ~20 formula regions where the v1 inline rendering carried 60+ formulas, so white-out deletes content the crops never restore",
+      "unbalanced decode residue (a trailing \\] on an isolated crop) survived strip_math_delimiters' pair matching"
+    ],
+    "remaining_gap_to_ovisocr3_90_87": "overall 4.14; text 0.849 vs 0.928 and reading 0.772 vs 0.842 dominate — the whole-page transcription ceiling, not a routing gap; table 0.859 vs 0.848 is now ahead; formula 0.894 vs 0.940",
+    "partial_pages": "82 partial documents (v1: 100) — the known table-dense whole-page repetition-loop class; ①'s per-region retry cut it 18%"
+  },
+  "acceptance": {
+    "section_5_1_retry": "MET — TEDS<0.01 share 8.3% -> 1.5% (55 -> 10 of 665 samples); per-table report comparison",
+    "section_5_2_titles": "MET — 1042 pages carry heading structure; text +0.001 net of white-out effects",
+    "section_5_3_in_place": "MET — reading +0.004 and text +0.001 recovered above baseline with tables spliced at reading positions (v1 appended at page end)",
+    "section_5_4_formula": "NO-GO — arm disabled at plan level (FORMULA_ROUTING_ENABLED=false, pipeline table-routing-v3); machinery kept tested for a re-enable with detector/count fixes"
+  },
+  "artifacts": {
+    "v3_scan": "scans/paddleocr-vl-v3-full/",
+    "v3_predictions": "predictions/paddleocr-vl-v3-full/",
+    "v3_reports": "reports/paddleocr-vl-v3-full-{all,en,zh}_quick_match_*",
+    "v2_no_go_reports": "reports/paddleocr-vl-v2-full-all_quick_match_*",
+    "hybrid_gate": "reports/paddleocr-vl-v2-hybrid-all_quick_match_*",
+    "smokes": "scans/paddleocr-vl-v2-smoke{,2,3}/ (git-ignored), scans/paddleocr-vl-v{2,3}-formula-sample/"
+  }
+}

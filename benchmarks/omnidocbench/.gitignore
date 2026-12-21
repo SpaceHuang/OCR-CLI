@@ -34,3 +34,4 @@ degeneration-v0.1/predictions/
 degeneration-v0.1/truth-subset.json
 # ad-hoc export/eval driver iteration (see run-scans.sh / post-scan.sh above)
 post-scan3.sh
+scan-g1*

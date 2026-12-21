@@ -9,6 +9,7 @@ use ocrx_inference_api::{InferenceError, ModelId, ModelManifest, ProfileId};
 
 use crate::builtin::ovisocr2::{self, OVISOCR2_PROFILES};
 use crate::builtin::ovisocr3::{self, OVISOCR3_PROFILES};
+use crate::builtin::paddleocr_vl::{self, PADDLEOCRVL_PROFILES};
 use crate::custom::expand;
 use crate::custom::registry::CustomRegistry;
 
@@ -17,7 +18,7 @@ use crate::custom::registry::CustomRegistry;
 /// upstream (§6.2), not here.
 #[must_use]
 pub fn is_builtin(model: &ModelId) -> bool {
-    matches!(model.as_str(), "ovisocr2" | "ovisocr3")
+    matches!(model.as_str(), "ovisocr2" | "ovisocr3" | "paddleocr-vl")
 }
 
 /// The layered profile list for one model: builtin ⊕ user registry (D-11:
@@ -164,12 +165,13 @@ impl ModelCatalogV2 {
         match model.as_str() {
             "ovisocr2" => Ok(&OVISOCR2_PROFILES),
             "ovisocr3" => Ok(&OVISOCR3_PROFILES),
+            "paddleocr-vl" => Ok(&PADDLEOCRVL_PROFILES),
             _ => Err(InferenceError::UnsupportedModel(model.to_string())),
         }
     }
 
-    /// Lists registered model ids in declaration order (`ovisocr2`, then
-    /// `ovisocr3`).
+    /// Lists registered model ids in declaration order (`ovisocr2`,
+    /// `ovisocr3`, then `paddleocr-vl`).
     ///
     /// # Panics
     ///
@@ -179,6 +181,7 @@ impl ModelCatalogV2 {
         vec![
             ModelId::new("ovisocr2").expect("built-in model id is valid"),
             ModelId::new("ovisocr3").expect("built-in model id is valid"),
+            ModelId::new("paddleocr-vl").expect("built-in model id is valid"),
         ]
     }
 
@@ -211,6 +214,7 @@ impl ModelCatalogV2 {
         match model.as_str() {
             "ovisocr2" => ovisocr2::ovisocr2_manifest(profile.as_str()),
             "ovisocr3" => ovisocr3::ovisocr3_manifest(profile.as_str()),
+            "paddleocr-vl" => paddleocr_vl::paddleocrvl_manifest(profile.as_str()),
             _ => Err(InferenceError::UnsupportedModel(model.to_string())),
         }
     }
@@ -251,12 +255,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn catalog_lists_both_models_in_declaration_order_with_frozen_profiles() {
+    fn catalog_lists_all_models_in_declaration_order_with_frozen_profiles() {
         let catalog = ModelCatalogV2::builtin();
         let models = catalog.list();
-        assert_eq!(models.len(), 2);
+        assert_eq!(models.len(), 3);
         assert_eq!(models[0].as_str(), "ovisocr2");
         assert_eq!(models[1].as_str(), "ovisocr3");
+        assert_eq!(models[2].as_str(), "paddleocr-vl");
         let ovisocr2_profiles = catalog.profiles(&models[0]).unwrap();
         assert_eq!(
             ovisocr2_profiles
@@ -274,6 +279,37 @@ mod tests {
                 .map(ProfileId::as_str)
                 .collect::<Vec<_>>(),
             ["quality"]
+        );
+        // D-7: paddleocr-vl likewise declares one official BF16 rung.
+        let paddleocrvl_profiles = catalog.profiles(&models[2]).unwrap();
+        assert_eq!(
+            paddleocrvl_profiles
+                .iter()
+                .map(ProfileId::as_str)
+                .collect::<Vec<_>>(),
+            ["quality"]
+        );
+    }
+
+    #[test]
+    fn paddleocrvl_manifests_resolve_from_the_freeze_table() {
+        let catalog = ModelCatalogV2::builtin();
+        let model = ModelId::new("paddleocr-vl").unwrap();
+        let manifest = catalog
+            .manifest(&model, &ProfileId::new("quality").unwrap())
+            .unwrap();
+        assert_eq!(manifest.adapter_binding.adapter.as_str(), "paddleocr-vl");
+        assert_eq!(manifest.quantization, "BF16");
+        assert_eq!(manifest.display_name, "PaddleOCR-VL");
+        // The unavailable mirror rungs are structurally rejected.
+        assert!(matches!(
+            catalog.manifest(&model, &ProfileId::new("compact").unwrap()),
+            Err(InferenceError::UnsupportedProfile(_))
+        ));
+        // Auto lands on the only declared rung above the memory floor.
+        assert_eq!(
+            catalog.resolve_profile(&model, "auto", 8).unwrap().as_str(),
+            "quality"
         );
     }
 

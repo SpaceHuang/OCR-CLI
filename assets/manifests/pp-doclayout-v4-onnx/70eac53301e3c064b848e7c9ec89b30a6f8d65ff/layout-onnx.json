@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "model": "pp-doclayout-v4-onnx",
+  "source": {
+    "repository": "PaddlePaddle/PP-DocLayoutV4_onnx",
+    "revision": "70eac53301e3c064b848e7c9ec89b30a6f8d65ff",
+    "license": "apache-2.0",
+    "source_url": "https://hf-mirror.com/PaddlePaddle/PP-DocLayoutV4_onnx"
+  },
+  "assets": [
+    {
+      "file": "layout.onnx",
+      "sha256": "88729081d05408c7435a0c8766dc62f03d655767cca220bae00742e7a0cdf49a",
+      "size_bytes": 136864450,
+      "role": "layout-onnx"
+    }
+  ],
+  "runtime": {
+    "target_size": 800,
+    "pixel_scale": 255,
+    "conf": 0.5,
+    "class_table": 21,
+    "route": "B"
+  }
+}

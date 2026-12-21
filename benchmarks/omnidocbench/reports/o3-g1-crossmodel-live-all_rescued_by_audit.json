@@ -1,0 +1,318 @@
+{
+ "name": "g1-crossmodel-live",
+ "checkpoint_pages": 1651,
+ "flagged_pages_primary_decode": 0,
+ "rescued_pages": 62,
+ "rescued_detail": [
+  {
+   "doc": "docstructbench_dianzishu_zhongwenzaixian-o.O-61518266.pdf_149-20e63871",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "docstructbench_dianzishu_zhongwenzaixian-o.O-61520553.pdf_328-a4454cce",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "docstructbench_llm-raw-scihub-o.O-s00128-007-9171-1.pdf_3-f5a7406f",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "docstructbench_llm-raw-scihub-o.O-s10555-005-1578-8.pdf_5-85e7b9ae",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "docstructbench_llm-raw-the-eye-o.O-Character%20Sheet%20-%20Form%20Fillable.pdf_2-7c6e61bb",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "eastmoney_5f75d8df19ab34c706ae823d8ed54f845b6a693e31c0fae19b16cdd94c32a636.pdf_2-8f1155fb",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "eastmoney_6e1cdb75430fe7d7a7757754d163d1a4a8a1c2a3fca38b74a8a2e8df009f2ce0.pdf_2-029cab24",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "eastmoney_7f55aa1223310144165074707803522240cf20120b15f5d78fdf61eb4dcefba3.pdf_2-861d894a",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "jiaocaineedrop_2017.pdf_0-c0a4334f",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "jiaocaineedrop_jiaocai_needrop_en_1349-845e8857",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "jiaocaineedrop_jiaocai_needrop_en_1358-21db6852",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "jiaocaineedrop_jiaocai_needrop_en_1898-67156a03",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "jiaocaineedrop_jiaocai_needrop_en_194-11813ea5",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "jiaocaineedrop_jiaocai_needrop_en_2211-81d147c7",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "jiaocaineedrop_jiaocai_needrop_en_3713-7c28b43c",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "jiaocaineedrop_jiaocai_needrop_en_482-37374d1c",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "jiaocaineedrop_jiaocai_needrop_en_999-ca5cfb49",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "newspaper_019d4d5296ba8f1c21277d72fb0cf0db_1-68b0ddfd",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "newspaper_02912feb79994ae24665509d964ad9ce_1-c8553a4d",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "newspaper_06b975dbc47dc2dc2a3a1468293f6a2c_1-589deaf4",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "newspaper_0b1bb8d03b4287eb95f67b68c2cf9f92_1-91810916",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "newspaper_0cfb8a42b5d4194d8c73dba0cdf6256c_1-7a09666f",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "newspaper_1cddf9d22ca549f3a86cf1512a3110cc_1-d93e6a18",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "newspaper_2a645bfcbcd473423581cd9f1ceb778e_1-76ffbc41",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "newspaper_41a09cb64841567c220d8cac3c1cc193_1-1fcbda54",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "newspaper_571a946262006cd89199b67353c408b8_1-de6e7e83",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "newspaper_5a8b7563a3262beecbecd7ddd3ef8827_1-95c2be88",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "newspaper_9729b78cbf9f2820b9f257fff7e3171b_1-6d33d75e",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "newspaper_9eafddb83b0f7f99c42ff364b080e2c1_1-d2355ce9",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "newspaper_a105e3b0ddb10be6a596f76407c79180_1-b63c62b5",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "newspaper_a7666484ee01a811247e52f784164cbb_1-af74a64f",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "newspaper_b615618f3cdb0f2c13ffb5865dea799c_1-7488b518",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "newspaper_c3c88b76543e2caf044c9f7689f23ec9_1-5071858d",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "newspaper_c9e9b3e7b8a5f5a5b59304a9924c41b9_1-b67cb774",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "newspaper_Chicago Tribune_0801@magazinesclubnew_page_015-ff097e96",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "newspaper_d1716a12000a38e1e4c0bf66309558db_1-5741e2c9",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "newspaper_Daily Star 2025-1-8@magazinesclubnew_page_060-e41e2469",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "newspaper_e62730aaeb9b509119e0c3699ac18201_1-bf047425",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "newspaper_e6ddb0246224fb8bd8788e6cc7839021_1-f759687f",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "newspaper_ef5c785d9cc21ccf6b73d143f231b5c5_1-4908c68a",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "newspaper_f1de032fb6a25cf85c85c15cb2d2a63a_1-83cf6ed2",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "newspaper_The Guardian UK_0801@magazinesclubnew_page_052-bf77cc48",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "newspaper_TheBostonGlobe-2025-1-8@magazinesclubnew_page_025-6246ad9c",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "newspaper_TheWashingtonPost-2025-01-08@magazinesclubnew_page_042-199526c7",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "page-0cbdcfa9-3248-4e54-8704-2bc73e6d29e7-2cf523e4",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "page-35ecd651-17dd-43e6-8a6f-8f55d6796d96-671d9d32",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "page-69c15957-4d6d-485c-a244-04a1a8d29d37-9645f43e",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "page-b23ec9d4-e4aa-458f-8e65-c2c7f8e9dd46-382354b4",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "page-b342f5e6-cc5a-4920-b1b5-83f96bc476d8-d989b9ab",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "page-be2ebf31-5f24-4d3e-97f0-4a8df7e773b4-9c9f4998",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "page-d5e0cd38-ac0f-422c-b6d5-c8f001720491-a35923bb",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "page-dca64e05-1ce6-49ee-857a-9b5d05a87357-87f2b8d7",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "page-e6c5454d-90ad-495c-85db-a416b7cd6452-d98861dd",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "PPT_LEP power point presentation-English-FINAL-10-31-07_page_010-c3d4e81f",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "PPT_session 10_page_022-c6d37e63",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "scihub_ijop.12033.pdf_5-3cbc081e",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "scihub_j.1528-1167.2008.01552.x.pdf_3-1861bcc9",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "scihub_journal.pone.0166577.pdf_5-4f987a89",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "yanbaopptmerge_0dd24976bcc395ad595cf73b411d627e14c19ba0299bb3fa0d8108993d079545.pdf_8-e9380639",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "yanbaopptmerge_e3b48594d5a2a6dc86b51244737f24867a0c1781e9f0e4fb52d96bbc6f9d95c7.pdf_3-59a0c52c",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "yanbaor2_0aa9545ccbc482a37e3b55c96897f0f24cee08bb80c7addfb0c219814af44a3b.pdf_27-8a7e25bb",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  },
+  {
+   "doc": "yanbaor2_89c3718f5a45179ef57a5063c6df36fc2c9b7e3ab4275f4905ed89f1c17232ea.pdf_14-b1302f33",
+   "page": "1",
+   "rescued_by": "706164646c656f63722d766c40726567696f6e2d7265736375652d7631"
+  }
+ ]
+}

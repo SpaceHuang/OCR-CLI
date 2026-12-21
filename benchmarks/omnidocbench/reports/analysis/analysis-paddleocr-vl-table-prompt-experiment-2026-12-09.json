@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "analysis_id": "paddleocr-vl-table-prompt-experiment",
+  "date": "2026-12-09",
+  "question": "Can a prompt-level instruction make whole-page PaddleOCR-VL emit table HTML (fixing TEDS 0.0021 without layout routing)?",
+  "verdict": "NO-GO",
+  "method": "Two prompt arms built via transient pack-byte edits (m4m5 crop-spike precedent: edit -> build -> revert), scanned on a 150-page table-dense subset (458 GT table pages, uniform sample; 205 table samples), predictions exported and inspected for <table> emission.",
+  "arms": {
+    "baseline": {
+      "pack": "ocr-tag-v1 (\"User: OCR:\\nAssistant:\\n\")",
+      "subset_table_teds": { "samples": 205, "mean": 0.0019, "median": 0.0, "below_0.01": "99.5%" },
+      "source": "reports/paddleocr-vl-all_quick_match_table_per_table_TEDS.json filtered to subset stems"
+    },
+    "E1_tag_plus_instruction": {
+      "pack": "\"User: OCR: Output every table in the image as HTML <table>...</table>, and all other content as plain text.\\nAssistant:\\n\"",
+      "result": "0 / 150 predictions contain <table>; output near-identical to baseline arm on spot-checked pages"
+    },
+    "E2_markdown_instruction": {
+      "pack": "ovisocr2 family markdown instruction (reading order / LaTeX / \"Format tables as HTML: <table>...</table>\") inside the User:/Assistant: scaffolding",
+      "result": "0 / 150 predictions contain <table>; near-identical to baseline with added blank-line noise"
+    }
+  },
+  "conclusion": "PaddleOCR-VL is strictly task-tag-driven: natural-language instructions do not alter output format, and the OCR: tag is hardwired to plain-text transcription. Table HTML is only reachable through the Table Recognition: tag, which requires knowing where tables are — i.e., layout-driven region/page routing (workstream ① + tag routing). Pack-level fixes cannot move TEDS; the ~25-point Overall block is gated behind the layout workstream.",
+  "evidence_quality": "grep over all real predictions (empty stubs for un-scanned mapping pages removed) is sufficient: TEDS parses an HTML tree; with zero <table> emissions the score is 0 by construction, so the Docker eval was skipped.",
+  "artifacts": {
+    "subset_pdfs": "pdfs-table-e1e2/ (git-ignored)",
+    "subset_stems": "pdfs-table-e1e2-stems.txt",
+    "scans": "scans/paddleocr-vl-e1|e2/",
+    "predictions": "predictions/paddleocr-vl-e1|e2/ (150 real predictions each)",
+    "binaries": "spike/vl18-load/bin/ocrx-e1.exe|ocrx-e2.exe (outside repo)"
+  }
+}

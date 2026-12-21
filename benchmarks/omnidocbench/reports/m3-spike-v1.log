@@ -1,0 +1,621 @@
+2026-11-13 23:56:55.039 | INFO     | src.dataset.end2end_dataset:_collect_page_matches:2055 - [quick-match] using page workers=8
+Matching pages:   0%|                                                                                               | 0/171 [00:00<?, ?it/s]Matching pages:   4%|###                                                                                    | 6/171 [00:00<00:05, 32.75it/s]Matching pages:   6%|#####5                                                                                | 11/171 [00:00<00:07, 22.66it/s]2026-11-13 23:56:55.566 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] page-aee8f1d9-7240-4517-b615-389594556d57.png: choose=split_hungarian page_cost=1.9588
+Matching pages:   9%|########                                                                              | 16/171 [00:00<00:05, 27.78it/s]Matching pages:  16%|#############5                                                                        | 27/171 [00:00<00:03, 42.29it/s]Matching pages:  19%|################                                                                      | 32/171 [00:00<00:03, 41.83it/s]Matching pages:  22%|##################6                                                                   | 37/171 [00:01<00:06, 20.95it/s]Matching pages:  24%|####################6                                                                 | 41/171 [00:01<00:06, 19.51it/s]Matching pages:  26%|######################1                                                               | 44/171 [00:01<00:06, 20.18it/s]Matching pages:  27%|#######################6                                                              | 47/171 [00:02<00:12, 10.16it/s]Matching pages:  29%|########################6                                                             | 49/171 [00:03<00:22,  5.52it/s]Matching pages:  30%|#########################6                                                            | 51/171 [00:05<00:44,  2.67it/s]Matching pages:  30%|##########################1                                                           | 52/171 [00:06<00:52,  2.25it/s]Matching pages:  31%|##########################6                                                           | 53/171 [00:07<01:02,  1.89it/s]Matching pages:  32%|###########################1                                                          | 54/171 [00:08<00:53,  2.17it/s]2026-11-13 23:57:03.797 | INFO     | src.dataset.end2end_dataset:_match_display_formula_candidates:1569 - [formula-match-candidate] page-b4b6b1d1-5fa6-42ce-8a62-8a6ddd4608f6.png: choose=hungarian_unsplit page_cost=27.2751
+Matching pages:  32%|###########################6                                                          | 55/171 [00:08<01:01,  1.88it/s]Matching pages:  33%|############################1                                                         | 56/171 [00:10<01:24,  1.36it/s]Matching pages:  33%|############################6                                                         | 57/171 [00:10<01:22,  1.38it/s]Matching pages:  35%|#############################6                                                        | 59/171 [00:11<00:55,  2.03it/s]Matching pages:  35%|##############################1                                                       | 60/171 [00:11<00:48,  2.31it/s]Matching pages:  36%|###############################1                                                      | 62/171 [00:11<00:33,  3.29it/s]Matching pages:  37%|###############################6                                                      | 63/171 [00:12<00:36,  2.98it/s]Matching pages:  38%|################################6                                                     | 65/171 [00:12<00:24,  4.25it/s]Matching pages:  39%|#################################6                                                    | 67/171 [00:12<00:17,  5.79it/s]Matching pages:  40%|##################################7                                                   | 69/171 [00:13<00:27,  3.77it/s]Matching pages:  41%|###################################2                                                  | 70/171 [00:13<00:25,  3.93it/s]Matching pages:  42%|###################################7                                                  | 71/171 [00:13<00:23,  4.22it/s]Matching pages:  43%|####################################7                                                 | 73/171 [00:13<00:18,  5.21it/s]Matching pages:  43%|#####################################2                                                | 74/171 [00:14<00:28,  3.45it/s]Matching pages:  44%|######################################2                                               | 76/171 [00:16<00:43,  2.20it/s]Matching pages:  46%|#######################################2                                              | 78/171 [00:16<00:31,  2.97it/s]Matching pages:  46%|#######################################7                                              | 79/171 [00:16<00:33,  2.74it/s]Matching pages:  47%|########################################2                                             | 80/171 [00:17<00:38,  2.36it/s]Matching pages:  47%|########################################7                                             | 81/171 [00:17<00:33,  2.68it/s]Matching pages:  48%|#########################################2                                            | 82/171 [00:17<00:29,  2.97it/s]Matching pages:  49%|##########################################2                                           | 84/171 [00:18<00:32,  2.67it/s]Matching pages:  50%|##########################################7                                           | 85/171 [00:19<00:33,  2.60it/s]Matching pages:  50%|###########################################2                                          | 86/171 [00:19<00:41,  2.07it/s]Matching pages:  51%|###########################################7                                          | 87/171 [00:20<00:34,  2.46it/s]Matching pages:  51%|############################################2                                         | 88/171 [00:20<00:32,  2.57it/s]Matching pages:  52%|############################################7                                         | 89/171 [00:21<00:38,  2.10it/s]Matching pages:  53%|#############################################2                                        | 90/171 [00:21<00:40,  2.01it/s]Matching pages:  53%|#############################################7                                        | 91/171 [00:21<00:31,  2.50it/s]Matching pages:  54%|##############################################2                                       | 92/171 [00:23<01:03,  1.25it/s]Matching pages:  54%|##############################################7                                       | 93/171 [00:25<01:16,  1.02it/s]Matching pages:  55%|###############################################2                                      | 94/171 [00:26<01:17,  1.01s/it]Matching pages:  56%|###############################################7                                      | 95/171 [00:26<00:58,  1.29it/s]Matching pages:  56%|################################################2                                     | 96/171 [00:26<00:46,  1.62it/s]Matching pages:  57%|################################################7                                     | 97/171 [00:26<00:34,  2.13it/s]Matching pages:  57%|#################################################2                                    | 98/171 [00:27<00:35,  2.06it/s]Matching pages:  58%|#################################################7                                    | 99/171 [00:27<00:36,  1.95it/s]Matching pages:  58%|#################################################7                                   | 100/171 [00:30<01:31,  1.28s/it]Matching pages:  59%|##################################################2                                  | 101/171 [00:31<01:12,  1.04s/it]Matching pages:  60%|##################################################7                                  | 102/171 [00:33<01:27,  1.27s/it]Matching pages:  61%|###################################################6                                 | 104/171 [00:33<00:57,  1.18it/s]Matching pages:  61%|####################################################1                                | 105/171 [00:34<00:46,  1.43it/s]Matching pages:  62%|####################################################6                                | 106/171 [00:34<00:36,  1.77it/s]Matching pages:  63%|#####################################################1                               | 107/171 [00:35<00:50,  1.28it/s]Matching pages:  63%|#####################################################6                               | 108/171 [00:36<00:50,  1.25it/s]Matching pages:  64%|######################################################1                              | 109/171 [00:37<00:52,  1.18it/s]Matching pages:  64%|######################################################6                              | 110/171 [00:38<00:46,  1.30it/s]Matching pages:  65%|#######################################################6                             | 112/171 [00:39<00:37,  1.56it/s]Matching pages:  66%|########################################################1                            | 113/171 [00:39<00:40,  1.43it/s]Matching pages:  67%|########################################################6                            | 114/171 [00:42<01:01,  1.09s/it]Matching pages:  68%|#########################################################6                           | 116/171 [00:42<00:44,  1.25it/s]Matching pages:  68%|##########################################################1                          | 117/171 [00:43<00:46,  1.17it/s]Matching pages:  69%|##########################################################6                          | 118/171 [00:44<00:36,  1.47it/s]Matching pages:  70%|###########################################################1                         | 119/171 [00:44<00:28,  1.84it/s]Matching pages:  70%|###########################################################6                         | 120/171 [00:44<00:21,  2.33it/s]Matching pages:  71%|############################################################1                        | 121/171 [00:44<00:21,  2.38it/s]Matching pages:  71%|############################################################6                        | 122/171 [00:45<00:21,  2.26it/s]Matching pages:  73%|#############################################################6                       | 124/171 [00:45<00:14,  3.35it/s]Matching pages:  74%|###############################################################1                     | 127/171 [00:45<00:08,  5.35it/s]Matching pages:  75%|###############################################################6                     | 128/171 [00:46<00:10,  4.23it/s]Matching pages:  76%|################################################################6                    | 130/171 [00:46<00:08,  5.10it/s]Matching pages:  77%|#################################################################6                   | 132/171 [00:46<00:06,  6.06it/s]Matching pages:  78%|##################################################################1                  | 133/171 [00:46<00:07,  5.39it/s]Matching pages:  80%|###################################################################6                 | 136/171 [00:47<00:05,  6.84it/s]Matching pages:  81%|#####################################################################                | 139/171 [00:47<00:04,  6.81it/s]Matching pages:  82%|#####################################################################5               | 140/171 [00:47<00:04,  7.06it/s]Matching pages:  82%|######################################################################               | 141/171 [00:48<00:06,  4.36it/s]Matching pages:  83%|######################################################################5              | 142/171 [00:49<00:09,  3.10it/s]Matching pages:  84%|#######################################################################              | 143/171 [00:49<00:10,  2.80it/s]Matching pages:  84%|#######################################################################5             | 144/171 [00:49<00:09,  2.93it/s]Matching pages:  85%|########################################################################             | 145/171 [00:50<00:08,  3.12it/s]Matching pages:  85%|########################################################################5            | 146/171 [00:50<00:06,  3.63it/s]Matching pages:  87%|#########################################################################5           | 148/171 [00:50<00:04,  4.86it/s]Matching pages:  87%|##########################################################################           | 149/171 [00:50<00:04,  4.77it/s]Matching pages:  88%|##########################################################################5          | 150/171 [00:51<00:09,  2.31it/s]Matching pages:  88%|###########################################################################          | 151/171 [00:52<00:08,  2.35it/s]Matching pages:  89%|############################################################################         | 153/171 [00:52<00:06,  2.91it/s]Matching pages:  90%|############################################################################5        | 154/171 [00:53<00:08,  1.92it/s]Matching pages:  91%|#############################################################################        | 155/171 [00:54<00:08,  1.98it/s]Matching pages:  91%|#############################################################################5       | 156/171 [00:54<00:06,  2.25it/s]Matching pages:  92%|##############################################################################       | 157/171 [00:54<00:05,  2.34it/s]Matching pages:  92%|##############################################################################5      | 158/171 [00:55<00:04,  2.79it/s]Matching pages:  93%|###############################################################################      | 159/171 [00:55<00:05,  2.19it/s]Matching pages:  94%|###############################################################################5     | 160/171 [00:56<00:04,  2.41it/s]Matching pages:  94%|################################################################################     | 161/171 [00:56<00:03,  2.64it/s]Matching pages:  95%|################################################################################5    | 162/171 [00:56<00:03,  2.99it/s]Matching pages:  96%|#################################################################################5   | 164/171 [00:56<00:01,  4.48it/s]Matching pages:  96%|##################################################################################   | 165/171 [00:58<00:03,  1.84it/s]Matching pages:  97%|##################################################################################5  | 166/171 [00:58<00:02,  2.06it/s]Matching pages:  98%|###################################################################################  | 167/171 [01:08<00:11,  2.99s/it]Matching pages:  98%|###################################################################################5 | 168/171 [01:14<00:11,  3.90s/it]Matching pages:  99%|#################################################################################### | 169/171 [01:14<00:05,  2.82s/it]2026-11-13 23:58:40.015 | WARNING  | src.dataset.end2end_dataset:_log_slow_stage:116 - [match-stage-slow] newspaper_95f2062735b213b3d7d471a48d5ec71b_1.jpg: stage=page_total elapsed=84.62s
+Matching pages:  99%|####################################################################################5| 170/171 [01:44<00:10, 10.77s/it]2026-11-14 00:00:48.694 | WARNING  | src.dataset.end2end_dataset:_log_slow_stage:116 - [match-stage-slow] newspaper_0b1bb8d03b4287eb95f67b68c2cf9f92_1.jpg: stage=page_total elapsed=230.87s
+Matching pages: 100%|#####################################################################################| 171/171 [03:53<00:00, 45.25s/it]Matching pages: 100%|#####################################################################################| 171/171 [03:53<00:00,  1.37s/it]
+###### Process:  m3-spike-v1_quick_match
+【text_block】
+Edit_dist:
+---------------  --------
+ALL_page_avg     0.541274
+edit_whole       0.633095
+edit_sample_avg  0.668196
+---------------  --------
+====================================================================================================
+----Anno Attribute---------------
+sample_count:
+
+====================================================================================================
+Edit_dist:
+--------------------------------  ---------
+ALL                               0.541274
+None                              0.18625
+colorful_backgroud                0.160136
+data_source: PPT2PDF              0.246844
+data_source: academic_literature  0.650081
+data_source: book                 0.273603
+data_source: colorful_textbook    0.341281
+data_source: exam_paper           0.72815
+data_source: magazine             0.180029
+data_source: newspaper            0.589238
+data_source: note                 0.039739
+data_source: research_report      0.555741
+fuzzy_scan                        0.680105
+language: en_ch_mixed             0.522334
+language: english                 0.273506
+language: simplified_chinese      0.67992
+layout: 1andmore_column           0.722355
+layout: double_column             0.587296
+layout: other_layout              0.613407
+layout: single_column             0.439871
+layout: three_column              0.0136003
+subset: equation_hard             0.764996
+subset: layout_hard               0.189324
+subset: table_hard                0.521909
+subset: v1.5                      0.555626
+text_embedded_in_image            0.0254777
+transparent_pages                 0.335206
+watermark                         0.778316
+with_watermark                    0.5
+--------------------------------  ---------
+====================================================================================================
+[CDM] texlive_root=/usr/local/texlive/2025
+[CDM] texlive_bin=/usr/local/texlive/2025/bin/x86_64-linux
+[CDM] pdflatex=/usr/local/texlive/2025/bin/x86_64-linux/pdflatex
+[CDM] pdflatex_version=pdfTeX 3.141592653-2.6-1.40.28 (TeX Live 2025)
+[CDM] kpsewhich=/usr/local/texlive/2025/bin/x86_64-linux/kpsewhich
+[CDM] kpsewhich_texmfroot=/usr/local/texlive/2025
+[CDM] texmfcnf=/usr/local/texlive/2025:/usr/local/texlive/2025/texmf-dist/web2c
+[CDM] cjk_font=gkai
+[CDM] cjk_sty=/usr/local/texlive/2025/texmf-dist/tex/latex/cjk/texinput/CJK.sty
+[CDM] cjk_font_fd=/usr/local/texlive/2025/texmf-dist/tex/latex/cjk/texinput/UTF8/c70gkai.fd
+[CDM] workers=8 samples=22
+CDM:   0%|                                                                                                           | 0/22 [00:00<?, ?it/s]magick: profile 'icc': 'RGB ': RGB color space not permitted on grayscale PNG `result/m3-spike-v1_quick_match_display_formula/CDM/cdm_calc_xhz5sruc/pred/vis/sample_0_base.tmp.1226.1794614452265992442.png' @ warning/png.c/MagickPNGWarningHandler/1531.
+/opt/miniconda310/envs/omnidocbench_v16_smoke_20260408_py310/lib/python3.10/site-packages/PIL/Image.py:1056: UserWarning: Palette images with Transparency expressed in bytes should be converted to RGBA images
+  warnings.warn(
+/opt/miniconda310/envs/omnidocbench_v16_smoke_20260408_py310/lib/python3.10/site-packages/PIL/Image.py:1056: UserWarning: Palette images with Transparency expressed in bytes should be converted to RGBA images
+  warnings.warn(
+/opt/miniconda310/envs/omnidocbench_v16_smoke_20260408_py310/lib/python3.10/site-packages/PIL/Image.py:1056: UserWarning: Palette images with Transparency expressed in bytes should be converted to RGBA images
+  warnings.warn(
+/opt/miniconda310/envs/omnidocbench_v16_smoke_20260408_py310/lib/python3.10/site-packages/PIL/Image.py:1056: UserWarning: Palette images with Transparency expressed in bytes should be converted to RGBA images
+  warnings.warn(
+CDM:   5%|####5                                                                                              | 1/22 [00:03<01:03,  3.02s/it]CDM:   9%|#########                                                                                          | 2/22 [00:03<00:26,  1.31s/it]CDM:  18%|##################                                                                                 | 4/22 [00:03<00:09,  1.92it/s]CDM:  27%|##########################9                                                                        | 6/22 [00:03<00:04,  3.25it/s]CDM:  36%|####################################                                                               | 8/22 [00:03<00:03,  4.37it/s]/opt/miniconda310/envs/omnidocbench_v16_smoke_20260408_py310/lib/python3.10/site-packages/PIL/Image.py:1056: UserWarning: Palette images with Transparency expressed in bytes should be converted to RGBA images
+  warnings.warn(
+/opt/miniconda310/envs/omnidocbench_v16_smoke_20260408_py310/lib/python3.10/site-packages/PIL/Image.py:1056: UserWarning: Palette images with Transparency expressed in bytes should be converted to RGBA images
+  warnings.warn(
+magick: profile 'icc': 'RGB ': RGB color space not permitted on grayscale PNG `result/m3-spike-v1_quick_match_display_formula/CDM/cdm_calc_bq485r_r/pred/vis/sample_0_base.tmp.1225.1794614455045248440.png' @ warning/png.c/MagickPNGWarningHandler/1531.
+magick: profile 'icc': 'RGB ': RGB color space not permitted on grayscale PNG `result/m3-spike-v1_quick_match_display_formula/CDM/cdm_calc_m6qpalsf/pred/vis/sample_0_base.tmp.1224.1794614455066999331.png' @ warning/png.c/MagickPNGWarningHandler/1531.
+magick: profile 'icc': 'RGB ': RGB color space not permitted on grayscale PNG `result/m3-spike-v1_quick_match_display_formula/CDM/cdm_calc_qcbu7kb0/pred/vis/sample_0_base.tmp.1223.1794614455189100782.png' @ warning/png.c/MagickPNGWarningHandler/1531.
+magick: profile 'icc': 'RGB ': RGB color space not permitted on grayscale PNG `result/m3-spike-v1_quick_match_display_formula/CDM/cdm_calc_a53n8q97/pred/vis/sample_0_base.tmp.1227.1794614455272325308.png' @ warning/png.c/MagickPNGWarningHandler/1531.
+CDM:  45%|############################################5                                                     | 10/22 [00:06<00:07,  1.69it/s]CDM:  50%|#################################################                                                 | 11/22 [00:06<00:05,  2.03it/s]CDM:  59%|#########################################################9                                        | 13/22 [00:06<00:03,  2.61it/s]CDM:  64%|##############################################################3                                   | 14/22 [00:06<00:02,  2.71it/s]CDM:  73%|#######################################################################2                          | 16/22 [00:06<00:01,  4.01it/s]CDM:  82%|################################################################################1                 | 18/22 [00:10<00:03,  1.28it/s]CDM:  95%|#############################################################################################5    | 21/22 [00:10<00:00,  2.01it/s]CDM: 100%|##################################################################################################| 22/22 [00:11<00:00,  2.22it/s]CDM: 100%|##################################################################################################| 22/22 [00:11<00:00,  1.98it/s]
+【display_formula】
+Edit_dist:
+---------------  --------
+ALL_page_avg     0.649127
+edit_whole       0.633556
+edit_sample_avg  0.468563
+---------------  --------
+====================================================================================================
+CDM:
+---  --------
+all  0.577045
+---  --------
+====================================================================================================
+----Anno Attribute---------------
+sample_count:
+
+====================================================================================================
+CDM:
+--------------------------------  --------
+ALL                               0.423333
+None                              0.998333
+data_source: PPT2PDF              1
+data_source: academic_literature  0.118333
+data_source: exam_paper           0.332778
+fuzzy_scan                        0
+language: english                 0.558333
+language: simplified_chinese      0.333333
+layout: double_column             0.332778
+layout: other_layout              1
+layout: single_column             0.118333
+subset: equation_hard             0.118333
+subset: layout_hard               1
+subset: v1.5                      0.332778
+watermark                         0
+--------------------------------  --------
+====================================================================================================
+Edit_dist:
+--------------------------------  ----------
+ALL                               0.649127
+None                              0.00791557
+data_source: PPT2PDF              0.320442
+data_source: academic_literature  0.917279
+data_source: exam_paper           0.669305
+fuzzy_scan                        1
+language: english                 0.462597
+language: simplified_chinese      0.773481
+layout: double_column             0.669305
+layout: other_layout              0.320442
+layout: single_column             0.917279
+subset: equation_hard             0.917279
+subset: layout_hard               0.320442
+subset: v1.5                      0.669305
+watermark                         1
+--------------------------------  ----------
+====================================================================================================
+[TEDS] workers=8 samples=111 timeout=120.0
+TEDS:   0%|                                                                                                         | 0/111 [00:00<?, ?it/s]TEDS:   3%|##6                                                                                              | 3/111 [00:00<00:06, 15.92it/s]TEDS:  15%|##############7                                                                                 | 17/111 [00:00<00:01, 68.41it/s]TEDS:  23%|######################4                                                                         | 26/111 [00:00<00:01, 68.85it/s]TEDS:  31%|#############################4                                                                  | 34/111 [00:00<00:01, 63.75it/s]TEDS:  39%|#####################################1                                                          | 43/111 [00:00<00:01, 66.86it/s]TEDS:  51%|#################################################2                                              | 57/111 [00:00<00:00, 82.55it/s]TEDS:  59%|#########################################################                                       | 66/111 [00:01<00:00, 50.06it/s]TEDS:  68%|################################################################8                               | 75/111 [00:01<00:00, 57.31it/s]TEDS:  76%|########################################################################6                       | 84/111 [00:01<00:00, 62.68it/s]TEDS:  88%|####################################################################################7           | 98/111 [00:01<00:00, 79.78it/s]TEDS:  97%|############################################################################################4  | 108/111 [00:02<00:00, 33.26it/s]TEDS: 100%|###############################################################################################| 111/111 [00:02<00:00, 42.93it/s]
+【table】
+TEDS:
+---  --------
+all  0.219939
+---  --------
+====================================================================================================
+TEDS_structure_only:
+---  --------
+all  0.255064
+---  --------
+====================================================================================================
+Edit_dist:
+---------------  --------
+ALL_page_avg     0.646679
+edit_whole       0.748175
+edit_sample_avg  0.737247
+---------------  --------
+====================================================================================================
+----Anno Attribute---------------
+sample_count:
+
+====================================================================================================
+Edit_dist:
+--------------------------------  --------
+ALL                               0.646679
+None                              0
+colorful_backgroud                0.926204
+data_source: PPT2PDF              0.821701
+data_source: academic_literature  0.791006
+data_source: book                 0.545109
+data_source: colorful_textbook    0.416472
+data_source: exam_paper           0.798381
+data_source: magazine             1
+data_source: newspaper            0.315206
+data_source: research_report      0.607311
+fuzzy_scan                        0.926204
+language: en_ch_mixed             0.694913
+language: english                 0.640332
+language: simplified_chinese      0.640438
+layout: 1andmore_column           0.920529
+layout: double_column             0.85382
+layout: other_layout              0.426753
+layout: single_column             0.657766
+subset: table_hard                0.62451
+subset: v1.5                      0.65333
+watermark                         0.810985
+--------------------------------  --------
+====================================================================================================
+TEDS:
+--------------------------------  ---------
+ALL                               0.304978
+None                              1
+colorful_backgroud                0.0376764
+data_source: PPT2PDF              0.605864
+data_source: academic_literature  0.220319
+data_source: book                 0.360938
+data_source: colorful_textbook    0.348285
+data_source: exam_paper           0.108524
+data_source: magazine             0
+data_source: newspaper            0.615224
+data_source: research_report      0.355404
+fuzzy_scan                        0.0376764
+language: en_ch_mixed             0.182184
+language: english                 0.31874
+language: simplified_chinese      0.323062
+layout: 1andmore_column           0.0605546
+layout: double_column             0.0778878
+layout: other_layout              0.472959
+layout: single_column             0.312729
+subset: table_hard                0.38178
+subset: v1.5                      0.281938
+watermark                         0.188253
+--------------------------------  ---------
+====================================================================================================
+TEDS_structure_only:
+--------------------------------  ---------
+ALL                               0.339745
+None                              1
+colorful_backgroud                0.06
+data_source: PPT2PDF              0.640449
+data_source: academic_literature  0.24409
+data_source: book                 0.39375
+data_source: colorful_textbook    0.385758
+data_source: exam_paper           0.122338
+data_source: magazine             0
+data_source: newspaper            0.663445
+data_source: research_report      0.413469
+fuzzy_scan                        0.06
+language: en_ch_mixed             0.207509
+language: english                 0.350981
+language: simplified_chinese      0.362504
+layout: 1andmore_column           0.0606061
+layout: double_column             0.0834433
+layout: other_layout              0.508223
+layout: single_column             0.356056
+subset: table_hard                0.440668
+subset: v1.5                      0.309468
+watermark                         0.207819
+--------------------------------  ---------
+====================================================================================================
+【reading_order】
+Edit_dist:
+---------------  ------
+ALL_page_avg     0.5201
+edit_whole       0.6567
+edit_sample_avg  0.5201
+---------------  ------
+====================================================================================================
+----Anno Attribute---------------
+sample_count:
+
+====================================================================================================
+Edit_dist:
+--------------------------------  --------
+ALL                               0.5201
+None                              0.187123
+colorful_backgroud                0.182501
+data_source: PPT2PDF              0.134409
+data_source: academic_literature  0.623948
+data_source: book                 0.265873
+data_source: colorful_textbook    0.397727
+data_source: exam_paper           0.706221
+data_source: magazine             0.1
+data_source: newspaper            0.561633
+data_source: note                 0
+data_source: research_report      0.650183
+fuzzy_scan                        0.755342
+language: en_ch_mixed             0.489898
+language: english                 0.316363
+language: simplified_chinese      0.631823
+layout: 1andmore_column           0.52381
+layout: double_column             0.594417
+layout: other_layout              0.57964
+layout: single_column             0.476347
+layout: three_column              0
+subset: equation_hard             0.727273
+subset: layout_hard               0
+subset: table_hard                0.60793
+subset: v1.5                      0.533082
+text_embedded_in_image            0
+transparent_pages                 0
+watermark                         0.76623
+with_watermark                    0
+--------------------------------  --------
+====================================================================================================
+========== RUNTIME_ENVIRONMENT m3-spike-v1_quick_match ==========
+save_name: m3-spike-v1_quick_match
+[system]
+platform: Linux-5.15.167.4-microsoft-standard-WSL2-x86_64-with-glibc2.35
+python_version: 3.10.16 (main, Dec 11 2024, 16:24:50) [GCC 11.2.0]
+python_executable: /opt/miniconda310/envs/omnidocbench_v16_smoke_20260408_py310/bin/python
+python_prefix: /opt/miniconda310/envs/omnidocbench_v16_smoke_20260408_py310
+conda_env: omnidocbench_v16_smoke_20260408_py310
+conda_prefix: /opt/miniconda310/envs/omnidocbench_v16_smoke_20260408_py310
+libc: glibc 2.35
+uname: Linux bfdf6e795cab 5.15.167.4-microsoft-standard-WSL2 #1 SMP Tue Nov 5 00:21:55 UTC 2024 x86_64 x86_64
+os_release: {"BUG_REPORT_URL": "https://bugs.launchpad.net/ubuntu/", "HOME_URL": "https://www.ubuntu.com/", "ID": "ubuntu", "ID_LIKE": "debian", "NAME": "Ubuntu", "PRETTY_NAME": "Ubuntu 22.04.5 LTS", "PRIVACY_POLICY_URL": "https://www.ubuntu.com/legal/terms-and-policies/privacy-policy", "SUPPORT_URL": "https://help.ubuntu.com/", "UBUNTU_CODENAME": "jammy", "VERSION": "22.04.5 LTS (Jammy Jellyfish)", "VERSION_CODENAME": "jammy", "VERSION_ID": "22.04"}
+[system_packages]
+package_manager: dpkg-query
+fontconfig: fontconfig=2.13.1-4.2ubuntu5
+ghostscript: ghostscript=9.55.0~dfsg1-0ubuntu5.11
+imagemagick: unavailable (dpkg-query: no packages found matching imagemagick)
+latexml: latexml=
+python3: python3=3.10.6-1~22.04.1
+python3-pip: python3-pip=22.0.2+dfsg-1ubuntu0.7
+python3-setuptools: python3-setuptools=59.6.0-1.2ubuntu0.22.04.2
+python3-wheel: python3-wheel=0.37.1-2ubuntu0.22.04.1
+texlive-base: unavailable (dpkg-query: no packages found matching texlive-base)
+texlive-binaries: texlive-binaries=
+texlive-fonts-recommended: unavailable (dpkg-query: no packages found matching texlive-fonts-recommended)
+texlive-lang-chinese: unavailable (dpkg-query: no packages found matching texlive-lang-chinese)
+texlive-lang-cjk: unavailable (dpkg-query: no packages found matching texlive-lang-cjk)
+texlive-latex-base: unavailable (dpkg-query: no packages found matching texlive-latex-base)
+texlive-latex-extra: unavailable (dpkg-query: no packages found matching texlive-latex-extra)
+texlive-plain-generic: unavailable (dpkg-query: no packages found matching texlive-plain-generic)
+[python_packages]
+Levenshtein: 0.25.1
+Pillow: 10.4.0
+PyYAML: 6.0.2
+apted: 1.0.3
+beautifulsoup4: 4.11.1
+evaluate: 0.4.3
+func-timeout: 4.3.5
+loguru: 0.7.2
+lxml: 4.9.1
+matplotlib: 3.7.5
+nltk: 3.9.1
+numpy: 1.24.4
+pandas: 2.0.3
+pip: 25.0
+pylatexenc: 2.10
+scipy: 1.10.1
+setuptools: 75.8.0
+tabulate: 0.9.0
+tqdm: 4.67.1
+wheel: 0.45.1
+[external_tools]
+convert: path=/usr/local/bin/convert returncode=0 output=WARNING: The convert command is deprecated in IMv7, use "magick" instead of "convert" or "magick convert" | Version: ImageMagick 7.1.1-47 Q16-HDRI x86_64 c8f4e8cb7:20250329 https://imagemagick.org | Copyright: (C) 1999 ImageMagick Studio LLC | License: https://imagemagick.org/script/license.php | Features: Cipher DPC HDRI OpenMP(4.5)
+ghostscript: path=/usr/bin/gs returncode=0 output=9.55.0
+identify: path=/usr/local/bin/identify returncode=0 output=Version: ImageMagick 7.1.1-47 Q16-HDRI x86_64 c8f4e8cb7:20250329 https://imagemagick.org | Copyright: (C) 1999 ImageMagick Studio LLC | License: https://imagemagick.org/script/license.php | Features: Cipher DPC HDRI OpenMP(4.5) | Delegates (built-in): fontconfig freetype jbig jng jpeg lzma pangocairo png tiff x zlib
+kpsewhich: path=/usr/local/texlive/2025/bin/x86_64-linux/kpsewhich returncode=0 output=kpathsea version 6.4.1 | Copyright 2023 Karl Berry & Olaf Weber. | License LGPLv2.1+: GNU Lesser GPL version 2.1 or later <https://gnu.org/licenses/lgpl.html> | This is free software: you are free to change and redistribute it. | There is NO WARRANTY, to the extent permitted by law.
+latexmlc: path=latexmlc returncode=None output=unavailable (FileNotFoundError: [Errno 2] No such file or directory: 'latexmlc')
+magick: path=/usr/local/bin/magick returncode=0 output=Version: ImageMagick 7.1.1-47 Q16-HDRI x86_64 c8f4e8cb7:20250329 https://imagemagick.org | Copyright: (C) 1999 ImageMagick Studio LLC | License: https://imagemagick.org/script/license.php | Features: Cipher DPC HDRI OpenMP(4.5) | Delegates (built-in): fontconfig freetype jbig jng jpeg lzma pangocairo png tiff x zlib
+pdflatex: path=/usr/local/texlive/2025/bin/x86_64-linux/pdflatex returncode=0 output=pdfTeX 3.141592653-2.6-1.40.28 (TeX Live 2025) | kpathsea version 6.4.1 | Copyright 2025 Han The Thanh (pdfTeX) et al. | There is NO warranty.  Redistribution of this software is | covered by the terms of both the pdfTeX copyright and
+tlmgr: path=/usr/local/texlive/2025/bin/x86_64-linux/tlmgr returncode=0 output=tlmgr revision 76773 (2025-11-06 20:43:29 +0100) | tlmgr using installation: /usr/local/texlive/2025 | TeX Live (https://tug.org/texlive) version 2025
+[texlive]
+cjk_font_family: gkai
+cjk_sty: status=ok path=/usr/local/texlive/2025/texmf-dist/tex/latex/cjk/texinput/CJK.sty version=4.8.5 (16-Oct-2021) date=2021/10/16 header=% This is the file CJK.sty of the CJK package
+cjk_font_fd: status=ok path=/usr/local/texlive/2025/texmf-dist/tex/latex/cjk/texinput/UTF8/c70gkai.fd version=4.8.5 (16-Oct-2021) date=2021/10/16 header=% This is the file c70gkai.fd of the CJK package
+
+========== END_RUNTIME_ENVIRONMENT m3-spike-v1_quick_match ==========
+========== STAGE_EXECUTION m3-spike-v1_quick_match ==========
+save_name: m3-spike-v1_quick_match
+[page_match]
+workers: 8
+page_count: 171
+quick_match_truncated_timeout_sec: 300
+match_timeout_sec: 420
+fallbacks:
+  - page_timeout: count=0
+  - quick_match_timeout: count=0
+[display_formula.CDM]
+workers: 8
+timeout_sec: None
+sample_count: 22
+timeout_case_count: 0
+error_case_count: 0
+exception_case_count: 0
+[table.TEDS]
+workers: 8
+timeout_sec: 120.0
+sample_count: 111
+timeout_case_count: 0
+error_case_count: 0
+exception_case_count: 0
+
+========== END_STAGE_EXECUTION m3-spike-v1_quick_match ==========
+========== FINAL_EVAL_RUN_REPORT m3-spike-v1_quick_match ==========
+{
+  "notebook_metric_summary": {
+    "metrics": {
+      "display_formula_CDM": {
+        "notebook_value": 42.333333333333336,
+        "page_denominator": 5,
+        "raw": 0.42333333333333334
+      },
+      "reading_order_Edit_dist": {
+        "notebook_value": 0.5200997381832659,
+        "page_denominator": 168,
+        "raw": 0.5200997381832659
+      },
+      "table_TEDS": {
+        "notebook_value": 30.497832284451714,
+        "page_denominator": 52,
+        "raw": 0.30497832284451715
+      },
+      "table_TEDS_structure_only": {
+        "notebook_value": 33.974473667775925,
+        "page_denominator": 52,
+        "raw": 0.3397447366777593
+      },
+      "text_block_Edit_dist": {
+        "notebook_value": 0.5412742936330163,
+        "page_denominator": 155,
+        "raw": 0.5412742936330163
+      }
+    },
+    "overall_notebook": 39.5679120848278,
+    "source": "tools/generate_result_tables.ipynb#cell-2"
+  },
+  "page_denominators": {
+    "display_formula": {
+      "CDM": {
+        "ALL": 5
+      },
+      "Edit_dist": {
+        "ALL": 5
+      }
+    },
+    "reading_order": {
+      "Edit_dist": {
+        "ALL": 168
+      }
+    },
+    "table": {
+      "Edit_dist": {
+        "ALL": 52
+      },
+      "TEDS": {
+        "ALL": 52
+      },
+      "TEDS_structure_only": {
+        "ALL": 52
+      }
+    },
+    "text_block": {
+      "Edit_dist": {
+        "ALL": 155
+      }
+    }
+  },
+  "runtime_environment": {
+    "external_tools": {
+      "convert": {
+        "output": "WARNING: The convert command is deprecated in IMv7, use \"magick\" instead of \"convert\" or \"magick convert\" | Version: ImageMagick 7.1.1-47 Q16-HDRI x86_64 c8f4e8cb7:20250329 https://imagemagick.org | Copyright: (C) 1999 ImageMagick Studio LLC | License: https://imagemagick.org/script/license.php | Features: Cipher DPC HDRI OpenMP(4.5)",
+        "path": "/usr/local/bin/convert",
+        "returncode": 0
+      },
+      "ghostscript": {
+        "output": "9.55.0",
+        "path": "/usr/bin/gs",
+        "returncode": 0
+      },
+      "identify": {
+        "output": "Version: ImageMagick 7.1.1-47 Q16-HDRI x86_64 c8f4e8cb7:20250329 https://imagemagick.org | Copyright: (C) 1999 ImageMagick Studio LLC | License: https://imagemagick.org/script/license.php | Features: Cipher DPC HDRI OpenMP(4.5) | Delegates (built-in): fontconfig freetype jbig jng jpeg lzma pangocairo png tiff x zlib",
+        "path": "/usr/local/bin/identify",
+        "returncode": 0
+      },
+      "kpsewhich": {
+        "output": "kpathsea version 6.4.1 | Copyright 2023 Karl Berry & Olaf Weber. | License LGPLv2.1+: GNU Lesser GPL version 2.1 or later <https://gnu.org/licenses/lgpl.html> | This is free software: you are free to change and redistribute it. | There is NO WARRANTY, to the extent permitted by law.",
+        "path": "/usr/local/texlive/2025/bin/x86_64-linux/kpsewhich",
+        "returncode": 0
+      },
+      "latexmlc": {
+        "output": "unavailable (FileNotFoundError: [Errno 2] No such file or directory: 'latexmlc')",
+        "path": "latexmlc",
+        "returncode": null
+      },
+      "magick": {
+        "output": "Version: ImageMagick 7.1.1-47 Q16-HDRI x86_64 c8f4e8cb7:20250329 https://imagemagick.org | Copyright: (C) 1999 ImageMagick Studio LLC | License: https://imagemagick.org/script/license.php | Features: Cipher DPC HDRI OpenMP(4.5) | Delegates (built-in): fontconfig freetype jbig jng jpeg lzma pangocairo png tiff x zlib",
+        "path": "/usr/local/bin/magick",
+        "returncode": 0
+      },
+      "pdflatex": {
+        "output": "pdfTeX 3.141592653-2.6-1.40.28 (TeX Live 2025) | kpathsea version 6.4.1 | Copyright 2025 Han The Thanh (pdfTeX) et al. | There is NO warranty.  Redistribution of this software is | covered by the terms of both the pdfTeX copyright and",
+        "path": "/usr/local/texlive/2025/bin/x86_64-linux/pdflatex",
+        "returncode": 0
+      },
+      "tlmgr": {
+        "output": "tlmgr revision 76773 (2025-11-06 20:43:29 +0100) | tlmgr using installation: /usr/local/texlive/2025 | TeX Live (https://tug.org/texlive) version 2025",
+        "path": "/usr/local/texlive/2025/bin/x86_64-linux/tlmgr",
+        "returncode": 0
+      }
+    },
+    "python_packages": {
+      "Levenshtein": "0.25.1",
+      "Pillow": "10.4.0",
+      "PyYAML": "6.0.2",
+      "apted": "1.0.3",
+      "beautifulsoup4": "4.11.1",
+      "evaluate": "0.4.3",
+      "func-timeout": "4.3.5",
+      "loguru": "0.7.2",
+      "lxml": "4.9.1",
+      "matplotlib": "3.7.5",
+      "nltk": "3.9.1",
+      "numpy": "1.24.4",
+      "pandas": "2.0.3",
+      "pip": "25.0",
+      "pylatexenc": "2.10",
+      "scipy": "1.10.1",
+      "setuptools": "75.8.0",
+      "tabulate": "0.9.0",
+      "tqdm": "4.67.1",
+      "wheel": "0.45.1"
+    },
+    "system": {
+      "conda_env": "omnidocbench_v16_smoke_20260408_py310",
+      "conda_prefix": "/opt/miniconda310/envs/omnidocbench_v16_smoke_20260408_py310",
+      "libc": "glibc 2.35",
+      "os_release": {
+        "BUG_REPORT_URL": "https://bugs.launchpad.net/ubuntu/",
+        "HOME_URL": "https://www.ubuntu.com/",
+        "ID": "ubuntu",
+        "ID_LIKE": "debian",
+        "NAME": "Ubuntu",
+        "PRETTY_NAME": "Ubuntu 22.04.5 LTS",
+        "PRIVACY_POLICY_URL": "https://www.ubuntu.com/legal/terms-and-policies/privacy-policy",
+        "SUPPORT_URL": "https://help.ubuntu.com/",
+        "UBUNTU_CODENAME": "jammy",
+        "VERSION": "22.04.5 LTS (Jammy Jellyfish)",
+        "VERSION_CODENAME": "jammy",
+        "VERSION_ID": "22.04"
+      },
+      "platform": "Linux-5.15.167.4-microsoft-standard-WSL2-x86_64-with-glibc2.35",
+      "python_executable": "/opt/miniconda310/envs/omnidocbench_v16_smoke_20260408_py310/bin/python",
+      "python_prefix": "/opt/miniconda310/envs/omnidocbench_v16_smoke_20260408_py310",
+      "python_version": "3.10.16 (main, Dec 11 2024, 16:24:50) [GCC 11.2.0]",
+      "uname": "Linux bfdf6e795cab 5.15.167.4-microsoft-standard-WSL2 #1 SMP Tue Nov 5 00:21:55 UTC 2024 x86_64 x86_64"
+    },
+    "system_packages": {
+      "package_manager": "dpkg-query",
+      "tracked_packages": {
+        "fontconfig": "fontconfig=2.13.1-4.2ubuntu5",
+        "ghostscript": "ghostscript=9.55.0~dfsg1-0ubuntu5.11",
+        "imagemagick": "unavailable (dpkg-query: no packages found matching imagemagick)",
+        "latexml": "latexml=",
+        "python3": "python3=3.10.6-1~22.04.1",
+        "python3-pip": "python3-pip=22.0.2+dfsg-1ubuntu0.7",
+        "python3-setuptools": "python3-setuptools=59.6.0-1.2ubuntu0.22.04.2",
+        "python3-wheel": "python3-wheel=0.37.1-2ubuntu0.22.04.1",
+        "texlive-base": "unavailable (dpkg-query: no packages found matching texlive-base)",
+        "texlive-binaries": "texlive-binaries=",
+        "texlive-fonts-recommended": "unavailable (dpkg-query: no packages found matching texlive-fonts-recommended)",
+        "texlive-lang-chinese": "unavailable (dpkg-query: no packages found matching texlive-lang-chinese)",
+        "texlive-lang-cjk": "unavailable (dpkg-query: no packages found matching texlive-lang-cjk)",
+        "texlive-latex-base": "unavailable (dpkg-query: no packages found matching texlive-latex-base)",
+        "texlive-latex-extra": "unavailable (dpkg-query: no packages found matching texlive-latex-extra)",
+        "texlive-plain-generic": "unavailable (dpkg-query: no packages found matching texlive-plain-generic)"
+      }
+    },
+    "texlive": {
+      "cjk_font_family": "gkai",
+      "cjk_font_fd": {
+        "date": "2021/10/16",
+        "header": "% This is the file c70gkai.fd of the CJK package",
+        "path": "/usr/local/texlive/2025/texmf-dist/tex/latex/cjk/texinput/UTF8/c70gkai.fd",
+        "status": "ok",
+        "version": "4.8.5 (16-Oct-2021)"
+      },
+      "cjk_sty": {
+        "date": "2021/10/16",
+        "header": "% This is the file CJK.sty of the CJK package",
+        "path": "/usr/local/texlive/2025/texmf-dist/tex/latex/cjk/texinput/CJK.sty",
+        "status": "ok",
+        "version": "4.8.5 (16-Oct-2021)"
+      }
+    }
+  },
+  "save_name": "m3-spike-v1_quick_match",
+  "stage_execution": {
+    "metrics": {
+      "display_formula": {
+        "CDM": {
+          "error_case_count": 0,
+          "error_cases": [],
+          "exception_case_count": 0,
+          "exception_cases": [],
+          "sample_count": 22,
+          "timeout_case_count": 0,
+          "timeout_cases": [],
+          "timeout_sec": null,
+          "workers": 8
+        }
+      },
+      "table": {
+        "TEDS": {
+          "error_case_count": 0,
+          "error_cases": [],
+          "exception_case_count": 0,
+          "exception_cases": [],
+          "sample_count": 111,
+          "timeout_case_count": 0,
+          "timeout_cases": [],
+          "timeout_sec": 120.0,
+          "workers": 8
+        }
+      }
+    },
+    "page_match": {
+      "fallbacks": {
+        "page_timeout": {
+          "cases": [],
+          "count": 0
+        },
+        "quick_match_timeout": {
+          "cases": [],
+          "count": 0
+        }
+      },
+      "match_timeout_sec": 420,
+      "page_count": 171,
+      "quick_match_truncated_timeout_sec": 300,
+      "workers": 8
+    }
+  }
+}
+========== END_FINAL_EVAL_RUN_REPORT m3-spike-v1_quick_match ==========
+[final-eval-run-report] saved to ./result/m3-spike-v1_quick_match_run_summary.json
+[runtime-environment-json] saved to ./result/m3-spike-v1_quick_match_runtime_environment.json
+[runtime-environment-log] saved to ./result/m3-spike-v1_quick_match_runtime_environment.log
+[stage-execution-json] saved to ./result/m3-spike-v1_quick_match_stage_execution.json
+[stage-execution-log] saved to ./result/m3-spike-v1_quick_match_stage_execution.log
