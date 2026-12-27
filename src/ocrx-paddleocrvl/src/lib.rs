@@ -11,5 +11,7 @@
 pub mod adapter;
 pub mod html;
 
+pub use adapter::{IMAGE_BUDGET, chat_template_prompt};
+
 pub const ADAPTER_ID: &str = "paddleocr-vl";
 pub const MAX_OUTPUT_TOKENS: u32 = 16_384;

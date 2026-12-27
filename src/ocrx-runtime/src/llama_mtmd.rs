@@ -22,6 +22,7 @@ use llama_cpp_2::mtmd::{
 };
 use llama_cpp_2::sampling::LlamaSampler;
 use llama_cpp_2::token::LlamaToken;
+use ocrx_inference_api::{ImageBudget, ImagePlacement};
 
 /// FROZEN legacy OCR prompt (temporary bridge, deleted with the legacy
 /// `Runtime` wrapper at T087): the new backend path consumes caller prompts
@@ -194,6 +195,9 @@ impl LlamaMtmdRuntime {
     /// the thread and returns `Err` — the same failure surface as the
     /// previous in-thread load.
     ///
+    /// Fixed-budget form (both projector limits pinned to `image_tokens`);
+    /// [`Self::load_with_budget`] takes the general budget.
+    ///
     /// # Errors
     ///
     /// Returns an error when llama.cpp, the model, or the projector cannot
@@ -206,11 +210,37 @@ impl LlamaMtmdRuntime {
         context_size: u32,
         window_depth: usize,
     ) -> Result<Self, String> {
+        Self::load_with_budget(
+            model_path,
+            mmproj_path,
+            use_gpu,
+            ImageBudget::Fixed(image_tokens),
+            context_size,
+            window_depth,
+        )
+    }
+
+    /// [`Self::load`] with an [`ImageBudget`]: the projector limits are the
+    /// budget's two bounds, and every window slot's context is sized for the
+    /// budget's upper bound.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when llama.cpp, the model, or the projector cannot
+    /// be initialized, or when the worker dies before the handshake.
+    pub fn load_with_budget(
+        model_path: impl AsRef<Path>,
+        mmproj_path: impl AsRef<Path>,
+        use_gpu: bool,
+        image_budget: ImageBudget,
+        context_size: u32,
+        window_depth: usize,
+    ) -> Result<Self, String> {
         let payload = WorkerLoad {
             model_path: model_path.as_ref().to_path_buf(),
             mmproj_path: mmproj_path.as_ref().to_path_buf(),
             use_gpu,
-            image_tokens,
+            image_budget,
             context_size,
             window_depth,
         };
@@ -387,11 +417,22 @@ struct WorkerLoad {
     model_path: std::path::PathBuf,
     mmproj_path: std::path::PathBuf,
     use_gpu: bool,
-    image_tokens: u32,
+    image_budget: ImageBudget,
     context_size: u32,
     /// Phase-4 W1: VRAM-tiered window depth (16 on >=12 GiB GPUs, else 8).
     /// Reserves the window context capacity at load time.
     window_depth: usize,
+}
+
+/// The text handed to `mtmd.tokenize` for one worker task. A prompt that
+/// carries its own image position (`InPrompt`) passes through verbatim — mtmd
+/// splits the text at the marker and encodes the image there; every other
+/// prompt gets the runtime-native marker in front, as it always did.
+fn mtmd_input_text(placement: ImagePlacement, prompt: &str) -> String {
+    match placement {
+        ImagePlacement::InPrompt => prompt.to_owned(),
+        ImagePlacement::BeforePrompt => format!("{}{prompt}", mtmd_default_marker()),
+    }
 }
 
 /// The inference thread: sole owner of the llama.cpp stack. The decode
@@ -404,11 +445,14 @@ fn run_inference_worker(
     messages: Sender<WorkerMessage>,
 ) {
     let started = Instant::now();
-    let image_tokens_i32 = match i32::try_from(load.image_tokens) {
-        Ok(value) => value,
-        Err(_) => {
+    let image_limits = match (
+        i32::try_from(load.image_budget.min_tokens()),
+        i32::try_from(load.image_budget.max_tokens()),
+    ) {
+        (Ok(min_tokens), Ok(max_tokens)) => (min_tokens, max_tokens),
+        _ => {
             let _ = messages.send(WorkerMessage::Loaded(Err(
-                "image token limit exceeds runtime range".to_owned(),
+                "image token budget exceeds runtime range".to_owned(),
             )));
             return;
         }
@@ -441,8 +485,8 @@ fn run_inference_worker(
         &model,
         &MtmdContextParams {
             use_gpu: load.use_gpu,
-            image_min_tokens: image_tokens_i32,
-            image_max_tokens: image_tokens_i32,
+            image_min_tokens: image_limits.0,
+            image_max_tokens: image_limits.1,
             ..Default::default()
         },
     ) {
@@ -461,7 +505,7 @@ fn run_inference_worker(
         } else {
             Backend::Cpu
         },
-        image_token_limit: load.image_tokens,
+        image_token_limit: load.image_budget.max_tokens(),
     };
     if messages.send(WorkerMessage::Loaded(Ok(info))).is_err() {
         return; // handle died during load: scope drop releases the stack
@@ -513,7 +557,7 @@ fn run_inference_worker(
                     &mut mtmd,
                     &backend,
                     &mut window_context,
-                    load.image_tokens,
+                    load.image_budget.max_tokens(),
                     load.use_gpu,
                     load.window_depth,
                     &requests,
@@ -660,8 +704,8 @@ fn run_inference_worker(
     }
 }
 
-/// Context budget for one windowed slot: image tokens (upper bound) +
-/// prompt headroom + the page's output budget (plan P4.2 §①).
+/// Context budget for one windowed slot: the image token budget's upper
+/// bound + prompt headroom + the page's output budget (plan P4.2 §①).
 fn page_context_budget(image_tokens: u32, request: &WorkerTask) -> u32 {
     image_tokens
         .saturating_add(64)
@@ -827,7 +871,7 @@ fn generate_window_pages<'a>(
             };
         let chunks = match mtmd.tokenize(
             MtmdInputText {
-                text: format!("{}{}", mtmd_default_marker(), request.prompt),
+                text: mtmd_input_text(request.image_placement, &request.prompt),
                 add_special: true,
                 parse_special: true,
             },
@@ -1193,7 +1237,7 @@ fn generate_one_page(
     let chunks = mtmd
         .tokenize(
             MtmdInputText {
-                text: format!("{}{}", mtmd_default_marker(), request.prompt),
+                text: mtmd_input_text(request.image_placement, &request.prompt),
                 add_special: true,
                 parse_special: true,
             },
@@ -1385,6 +1429,7 @@ fn legacy_task(slot: u32, request: &InferenceRequest) -> WorkerTask {
             Some(suffix) => format!("{LEGACY_PROMPT}\n{suffix}"),
             None => LEGACY_PROMPT.to_owned(),
         },
+        image_placement: ImagePlacement::BeforePrompt,
         width: request.width,
         height: request.height,
         image_rgb8: request.image_rgb8.clone(),
@@ -1480,7 +1525,9 @@ mod tests {
         }
     }
 
-    use super::{RepetitionLoopDetector, argmax_total_cmp};
+    use super::{RepetitionLoopDetector, argmax_total_cmp, mtmd_input_text};
+    use llama_cpp_2::mtmd::mtmd_default_marker;
+    use ocrx_inference_api::{IMAGE_MARKER, ImagePlacement};
 
     /// Feeds `tokens` one by one and reports whether the detector fired.
     fn fires(tokens: &[i32]) -> bool {
@@ -1652,6 +1699,7 @@ mod tests {
         WorkerTask {
             slot,
             prompt: "test prompt".to_owned(),
+            image_placement: ImagePlacement::BeforePrompt,
             width: 1,
             height: 1,
             image_rgb8: vec![1; 3],
@@ -1659,6 +1707,24 @@ mod tests {
             image_tokens_override: None,
             retry_sampling: None,
         }
+    }
+
+    #[test]
+    fn mtmd_input_text_follows_the_declared_placement() {
+        // BeforePrompt keeps the historical composition byte for byte; an
+        // in-prompt task reaches mtmd verbatim so the image lands at the
+        // marker the model's chat template puts after "User: ".
+        let marker = mtmd_default_marker();
+        assert_eq!(
+            mtmd_input_text(ImagePlacement::BeforePrompt, "User: OCR:\nAssistant:\n"),
+            format!("{marker}User: OCR:\nAssistant:\n")
+        );
+        let template = format!("<|begin_of_sentence|>User: {marker}OCR:\nAssistant:\n");
+        assert_eq!(
+            mtmd_input_text(ImagePlacement::InPrompt, &template),
+            template
+        );
+        assert_eq!(IMAGE_MARKER, marker);
     }
 
     /// Builds a handle over explicit channels, standing in for the worker

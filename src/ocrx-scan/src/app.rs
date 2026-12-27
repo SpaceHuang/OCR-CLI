@@ -953,7 +953,10 @@ impl ScanApplication {
                     })?,
                     requested_profile: options.requested_profile.clone(),
                     requested_device: options.requested_device.clone(),
-                    max_image_tokens: options.max_image_tokens,
+                    // The scan-level budget stays a fixed number here; a
+                    // range the adapter declares is for the region-native
+                    // pipeline to select.
+                    image_budget: ocrx_inference_api::ImageBudget::Fixed(options.max_image_tokens),
                     context_size: options.context_size,
                     install: options.install,
                 };

@@ -21,6 +21,7 @@ mod llama {
     use crate::llama_mtmd::LlamaMtmdRuntime;
     use crate::step_profile::StepProfile;
     use crate::{Runtime, WorkerTask};
+    use llama_cpp_2::mtmd::mtmd_default_marker;
 
     /// Maps the legacy string finish reasons of the worker protocol onto the
     /// structured native finish reason.
@@ -47,9 +48,10 @@ mod llama {
     }
 
     /// Validates and converts one protocol-encoded task into the worker
-    /// task (Ovis protocol: exactly one image, before-prompt placement,
-    /// frozen greedy/no-thinking generation). The worker consumes the
-    /// caller's prompt verbatim.
+    /// task (one image per task, greedy/no-thinking generation). The worker
+    /// consumes the caller's prompt verbatim: a `BeforePrompt` task gets the
+    /// runtime-native marker in front of it, an `InPrompt` task carries the
+    /// marker where its image belongs.
     fn encoded_to_worker_task(task: EncodedTask, slot: u32) -> Result<WorkerTask, InferenceError> {
         if task.images.len() != 1 {
             return Err(InferenceError::InvalidTask(format!(
@@ -57,10 +59,16 @@ mod llama {
                 task.images.len()
             )));
         }
-        if task.image_placement != ImagePlacement::BeforePrompt {
-            return Err(InferenceError::InvalidTask(
-                "llama backend only supports image-before-prompt placement".into(),
-            ));
+        match task.image_placement {
+            ImagePlacement::BeforePrompt => {}
+            ImagePlacement::InPrompt => {
+                let markers = task.prompt.matches(mtmd_default_marker()).count();
+                if markers != 1 {
+                    return Err(InferenceError::InvalidTask(format!(
+                        "InPrompt placement needs exactly one image marker in the prompt, found {markers}"
+                    )));
+                }
+            }
         }
         if task.generation.temperature_milli != 0 || task.generation.thinking {
             return Err(InferenceError::InvalidTask(
@@ -76,6 +84,7 @@ mod llama {
         Ok(WorkerTask {
             slot,
             prompt: task.prompt,
+            image_placement: task.image_placement,
             width: image.width,
             height: image.height,
             image_rgb8: image.rgb8.clone(),
@@ -228,11 +237,11 @@ mod llama {
     impl RuntimeFactory for LlamaRuntimeFactory {
         fn create(&self, request: &RuntimeLoadRequest) -> Result<BackendHandle, InferenceError> {
             let use_gpu = request.device.as_str() != "cpu";
-            let runtime = LlamaMtmdRuntime::load(
+            let runtime = LlamaMtmdRuntime::load_with_budget(
                 &request.model_path,
                 &request.mmproj_path,
                 use_gpu,
-                request.max_image_tokens,
+                request.image_budget,
                 request.context_size,
                 request.batch_depth,
             )
@@ -344,6 +353,25 @@ mod llama {
             let mut placed = task("p");
             placed.image_placement = ImagePlacement::BeforePrompt;
             assert!(encoded_to_worker_task(placed, 0).is_ok());
+            // In-prompt placement needs exactly one runtime-native marker.
+            assert_eq!(ocrx_inference_api::IMAGE_MARKER, mtmd_default_marker());
+            let marker = mtmd_default_marker();
+            let mut in_prompt = task(&format!("User: {marker}OCR:\nAssistant:\n"));
+            in_prompt.image_placement = ImagePlacement::InPrompt;
+            let placed = encoded_to_worker_task(in_prompt, 0).unwrap();
+            assert_eq!(placed.image_placement, ImagePlacement::InPrompt);
+            let mut missing = task("User: OCR:\nAssistant:\n");
+            missing.image_placement = ImagePlacement::InPrompt;
+            assert!(matches!(
+                encoded_to_worker_task(missing, 0),
+                Err(InferenceError::InvalidTask(_))
+            ));
+            let mut doubled = task(&format!("{marker}{marker}"));
+            doubled.image_placement = ImagePlacement::InPrompt;
+            assert!(matches!(
+                encoded_to_worker_task(doubled, 0),
+                Err(InferenceError::InvalidTask(_))
+            ));
             // Non-frozen generation (thinking/temperature) is rejected.
             let mut hot = task("p");
             hot.generation = ocrx_inference_api::GenerationParams {

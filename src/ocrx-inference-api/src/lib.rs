@@ -26,8 +26,8 @@ pub use asset::{
     NonInteractive,
 };
 pub use backend::{
-    BackendHandle, BackendOutput, EncodedTask, ImagePlacement, NativeFinishReason, ProtocolAdapter,
-    RuntimeBackend, RuntimeFactory, RuntimeLoadRequest,
+    BackendHandle, BackendOutput, EncodedTask, IMAGE_MARKER, ImageBudget, ImagePlacement,
+    NativeFinishReason, ProtocolAdapter, RuntimeBackend, RuntimeFactory, RuntimeLoadRequest,
 };
 pub use error::InferenceError;
 pub use id::{AdapterId, AssetRole, BackendId, ModelId, ProfileId, RuntimeId};

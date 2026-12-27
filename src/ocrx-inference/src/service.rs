@@ -187,7 +187,7 @@ impl InferenceService for InferenceServiceImpl {
                     mmproj_path: path_of("mmproj")?,
                     device: backend.clone(),
                     context_size: request.context_size,
-                    max_image_tokens: request.max_image_tokens,
+                    image_budget: request.image_budget,
                     batch_depth: depth,
                 })
         };
@@ -407,8 +407,8 @@ mod tests {
     use super::*;
     use crate::probe::FakeSystemProbe;
     use ocrx_inference_api::{
-        DecodeEcho, EncodedTask, GenerationParams, ImageInput, InstallPolicy, ModelManifest,
-        NativeFinishReason, NonInteractive, RuntimeBackend, TokenUsage,
+        DecodeEcho, EncodedTask, GenerationParams, ImageBudget, ImageInput, InstallPolicy,
+        ModelManifest, NativeFinishReason, NonInteractive, RuntimeBackend, TokenUsage,
     };
     use ocrx_runtime::FakeRuntimeBackend;
     use std::sync::{Arc, Mutex};
@@ -500,7 +500,7 @@ mod tests {
             model: ModelId::new("ovisocr2").unwrap(),
             requested_profile: "compact".to_owned(),
             requested_device: "cpu".to_owned(),
-            max_image_tokens: 1024,
+            image_budget: ImageBudget::Fixed(1024),
             context_size: 20_480,
             install: InstallPolicy {
                 offline: true,
@@ -604,7 +604,7 @@ mod tests {
                     model: ModelId::new("ovisocr3").unwrap(),
                     requested_profile: "quality".to_owned(),
                     requested_device: "cpu".to_owned(),
-                    max_image_tokens: 1024,
+                    image_budget: ImageBudget::Fixed(1024),
                     context_size: 20_480,
                     install: InstallPolicy {
                         offline: true,
@@ -693,7 +693,7 @@ mod tests {
                     model: ModelId::new(model).unwrap(),
                     requested_profile: profile.to_owned(),
                     requested_device: "cpu".to_owned(),
-                    max_image_tokens: 1024,
+                    image_budget: ImageBudget::Fixed(1024),
                     context_size: 20_480,
                     install: InstallPolicy {
                         offline: true,

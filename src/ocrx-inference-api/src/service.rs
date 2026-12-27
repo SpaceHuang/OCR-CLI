@@ -10,6 +10,7 @@
 use ocrx_primitives::{CancellationToken, GenerationProgress};
 
 use crate::asset::{InstallInteraction, InstallPolicy};
+use crate::backend::ImageBudget;
 use crate::error::InferenceError;
 use crate::id::{BackendId, ModelId};
 use crate::identity::{InferenceIdentity, RuntimeTelemetry, StaticInferenceIdentity, StepProfile};
@@ -24,8 +25,9 @@ pub struct PrepareRequest {
     pub requested_profile: String,
     /// `auto` or a concrete backend id.
     pub requested_device: String,
-    /// Scan-level image token budget (frozen default 1024).
-    pub max_image_tokens: u32,
+    /// Image token budget handed to the runtime (frozen default: the
+    /// scan-level fixed 1024).
+    pub image_budget: ImageBudget,
     /// Single-stream context size (frozen default 20480).
     pub context_size: u32,
     pub install: InstallPolicy,

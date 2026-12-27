@@ -2,6 +2,7 @@
 
 use ocrx_core::CancellationToken;
 pub use ocrx_core::GenerationProgress;
+use ocrx_inference_api::ImagePlacement;
 
 /// Runtime telemetry used by the W4.4 GPU/performance report.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -237,6 +238,9 @@ pub(crate) struct WorkerTask {
     /// Window slot index (0-based); never a page number.
     pub slot: u32,
     pub prompt: String,
+    /// Where the image goes relative to `prompt`: the runtime-native marker
+    /// in front, or the marker the prompt already carries.
+    pub image_placement: ImagePlacement,
     pub width: u32,
     pub height: u32,
     pub image_rgb8: Vec<u8>,
