@@ -91,6 +91,106 @@ pub struct LayoutRuntime {
     pub conf: f64,
     pub class_table: u32,
     pub route: String,
+    /// Region-native pipeline post-processing parameters (plan D-2: the
+    /// filter thresholds and class policy travel with the layout model).
+    /// Absent on manifests that predate the region-native pipeline; the
+    /// default is the official PaddleOCR-VL configuration.
+    #[serde(default)]
+    pub postprocess: LayoutPostProcess,
+}
+
+/// The layout post-processing parameters of one layout model as the
+/// region-native page pipeline consumes them: the detection threshold of
+/// that pipeline (the whole-page routing path keeps reading
+/// [`LayoutRuntime::conf`]), the filter thresholds, and the per-class
+/// policy (class ids into the model's 25-label vocabulary). Every value is
+/// data here so a manifest swap carries its own tuning.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(default)]
+pub struct LayoutPostProcess {
+    /// Detection score threshold (rows at or below it are dropped).
+    pub threshold: f64,
+    /// NMS IoU threshold for same-class duplicates.
+    pub nms_iou_same: f64,
+    /// NMS IoU threshold for cross-class duplicates.
+    pub nms_iou_diff: f64,
+    /// A page-size box of [`Self::page_image_class_id`] is dropped when it
+    /// covers more than this fraction of a portrait page.
+    pub page_image_portrait: f64,
+    /// … of a landscape page.
+    pub page_image_landscape: f64,
+    pub page_image_class_id: usize,
+    /// Classes merged away when another kept box covers at least
+    /// [`Self::large_covered`] of their area.
+    pub large_class_ids: Vec<usize>,
+    pub large_covered: f64,
+    /// The class the overlap filter drops outright (`reference`).
+    pub filter_drop_class_id: usize,
+    /// Boxes whose axis-aligned width or height is below this many pixels
+    /// are dropped.
+    pub filter_min_side: f64,
+    /// The class the inline rule applies to (`inline_formula`).
+    pub filter_inline_class_id: usize,
+    /// A box of that class overlapping another box by more than this
+    /// fraction of the smaller area is dropped.
+    pub filter_inline_overlap: f64,
+    /// Overlap (fraction of the smaller area) above which the smaller of
+    /// two boxes is dropped — unless the pair is exempt.
+    pub filter_overlap: f64,
+    /// Classes whose pairs are exempt from the generic overlap rule.
+    pub filter_exempt_class_ids: Vec<usize>,
+    /// The class that keeps such a pair exempt even with a third class
+    /// present (`table`).
+    pub filter_exempt_with: usize,
+    /// Classes never decoded, never emitted.
+    pub ignored_class_ids: Vec<usize>,
+    /// Classes never decoded, no placeholder either.
+    pub undecoded_class_ids: Vec<usize>,
+    /// Classes decoded with the table task.
+    pub table_class_ids: Vec<usize>,
+    /// Classes decoded with the formula task.
+    pub formula_class_ids: Vec<usize>,
+    /// The document title: a level-1 heading.
+    pub doc_title_class_id: usize,
+    /// The paragraph title: a level-2 heading.
+    pub paragraph_title_class_id: usize,
+    /// The formula number: loses its dollars when delimiters normalize.
+    pub formula_number_class_id: usize,
+    /// The class whose line breaks are kept, each followed by a space.
+    pub content_class_id: usize,
+    /// The classes whose soft line breaks collapse.
+    pub collapsed_class_ids: Vec<usize>,
+}
+
+impl Default for LayoutPostProcess {
+    fn default() -> Self {
+        Self {
+            threshold: 0.3,
+            nms_iou_same: 0.6,
+            nms_iou_diff: 0.98,
+            page_image_portrait: 0.93,
+            page_image_landscape: 0.82,
+            page_image_class_id: 14,
+            large_class_ids: vec![3, 5, 6, 15, 17],
+            large_covered: 0.9,
+            filter_drop_class_id: 18,
+            filter_min_side: 6.0,
+            filter_inline_class_id: 15,
+            filter_inline_overlap: 0.5,
+            filter_overlap: 0.7,
+            filter_exempt_class_ids: vec![3, 14, 20, 21],
+            filter_exempt_with: 21,
+            ignored_class_ids: vec![16, 10, 12, 13, 8, 9, 2],
+            undecoded_class_ids: vec![14, 13, 9, 3, 20],
+            table_class_ids: vec![21],
+            formula_class_ids: vec![5, 15],
+            doc_title_class_id: 6,
+            paragraph_title_class_id: 17,
+            formula_number_class_id: 11,
+            content_class_id: 4,
+            collapsed_class_ids: vec![23, 24],
+        }
+    }
 }
 
 /// Runtime manifest (AssetDescriptor-style assets + provenance/license).
@@ -563,6 +663,7 @@ mod tests {
                 conf: 0.25,
                 class_table: 21,
                 route: "A".to_owned(),
+                postprocess: LayoutPostProcess::default(),
             },
             license_id: "apache-2.0".to_owned(),
             provenance: AssetProvenance {
@@ -696,6 +797,10 @@ mod tests {
         assert_eq!(manifest.runtime.target_size, 800);
         assert!((manifest.runtime.conf - 0.5).abs() < 1e-6);
         assert_eq!(manifest.runtime.class_table, 21);
+        // D-2: the region-native post-processing parameters travel with the
+        // manifest as data and spell out the official configuration.
+        assert_eq!(manifest.runtime.postprocess, LayoutPostProcess::default());
+        assert!((manifest.runtime.postprocess.threshold - 0.3).abs() < 1e-9);
         assert_eq!(manifest.assets.len(), 1);
         let onnx = manifest
             .asset(&AssetRole::new("layout-onnx").unwrap())
@@ -720,5 +825,22 @@ mod tests {
             onnx_layout_manifest(ONNX_LAYOUT_MODEL_ID, Some("deadbeef")),
             Err(InferenceError::UnsupportedProfile(_))
         ));
+    }
+
+    #[test]
+    fn a_runtime_without_postprocess_gets_the_official_defaults() {
+        // Manifests that predate the region-native pipeline stay loadable.
+        let runtime: LayoutRuntime = serde_json::from_str(
+            r#"{"target_size":800,"pixel_scale":255,"conf":0.5,"class_table":21,"route":"B"}"#,
+        )
+        .unwrap();
+        assert_eq!(runtime.postprocess, LayoutPostProcess::default());
+        // A partial section fills the rest from the defaults.
+        let runtime: LayoutRuntime = serde_json::from_str(
+            r#"{"target_size":800,"pixel_scale":255,"conf":0.5,"class_table":21,"route":"B","postprocess":{"threshold":0.25}}"#,
+        )
+        .unwrap();
+        assert!((runtime.postprocess.threshold - 0.25).abs() < 1e-9);
+        assert!((runtime.postprocess.nms_iou_same - 0.6).abs() < 1e-9);
     }
 }

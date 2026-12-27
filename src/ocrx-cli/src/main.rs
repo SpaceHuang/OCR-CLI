@@ -1156,6 +1156,8 @@ struct LayoutDetectorSetup {
     model_path: PathBuf,
     /// Detection confidence threshold (manifest runtime `conf`).
     conf: f64,
+    /// The manifest's region-native post-processing section (plan D-2).
+    postprocess: ocrx_models::layout::LayoutPostProcess,
 }
 
 /// Resolves the layout detector on the hard-failure face: manifest → cache
@@ -1197,6 +1199,7 @@ fn layout_detector_setup(cache_root: &Path, offline: bool) -> Result<LayoutDetec
         },
         model_path: path,
         conf: manifest.runtime.conf,
+        postprocess: manifest.runtime.postprocess.clone(),
     })
 }
 
@@ -1210,6 +1213,7 @@ fn region_native_setup(
     layout_detector_setup(cache_root, offline).map(|detector| ocrx_scan::app::RegionNativeSetup {
         identity: detector.identity,
         model_path: detector.model_path,
+        postprocess: detector.postprocess,
     })
 }
 

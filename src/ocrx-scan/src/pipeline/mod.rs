@@ -6,6 +6,8 @@
 //!   adapter's capability profile, and the runtime image budget per page
 //!   mode.
 //! * [`labels`]: what happens to each layout class (policy as data).
+//! * [`manifest`]: the layout manifest's post-processing section (D-2) as
+//!   the filter configuration and the label policy.
 //! * [`plan`]: the kept regions of a page become decode tasks — task tag,
 //!   crop (D-11), output cap — and page-local batches (D-4).
 //! * [`assemble`] with [`truncation`]: decoded regions become the page's
@@ -16,11 +18,13 @@
 
 pub mod assemble;
 pub mod labels;
+pub mod manifest;
 pub mod plan;
 pub mod truncation;
 
 pub use assemble::assemble_page;
 pub use labels::LabelPolicy;
+pub use manifest::{label_policy, postprocess_config};
 pub use plan::{PagePlan, RegionTask, batches, plan_page};
 
 /// Pipeline behavior version (D-8): bump whenever a region-native page's

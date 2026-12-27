@@ -180,12 +180,16 @@ pub struct TableRoutingSetup {
 
 /// The resolved region-native setup carried from the CLI into the scan
 /// (`DocumentOptions.region_native`): the layout detector that finds the
-/// regions, with its identity for the page-pipeline record (D-8).
+/// regions, with its identity for the page-pipeline record (D-8) and the
+/// manifest's post-processing section (D-2).
 #[derive(Debug, Clone)]
 pub struct RegionNativeSetup {
     pub identity: crate::compatibility::RereadOptions,
     /// The verified cached `layout.onnx` path.
     pub model_path: std::path::PathBuf,
+    /// The layout manifest's post-processing section: filter thresholds
+    /// and class policy.
+    pub postprocess: ocrx_models::layout::LayoutPostProcess,
 }
 
 impl Default for DocumentOptions {
@@ -2562,6 +2566,7 @@ mod tests {
                             regions_path: std::path::PathBuf::new(),
                         },
                         model_path: std::path::PathBuf::from("layout.onnx"),
+                        postprocess: ocrx_models::layout::LayoutPostProcess::default(),
                     }),
                     ..options()
                 },
