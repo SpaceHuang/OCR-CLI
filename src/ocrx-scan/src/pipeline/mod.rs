@@ -1,10 +1,27 @@
 //! Region-native page pipeline (plan `docs/develop/paddleocr-vl-region-native-pipeline-plan-2026-12-26.md`,
 //! §3): layout detection → one task per region → assembly.
 //!
-//! P1-1 lays the identity seam only: the behavior version entering the
-//! compatibility record (D-8) and the identity builder the scan feeds from
-//! the adapter's capability profile. Planning, decoding and assembly land
-//! with P1-3/P1-4.
+//! * The module root holds the identity seam (D-8): the behavior version
+//!   entering the compatibility record, the identity builder fed from the
+//!   adapter's capability profile, and the runtime image budget per page
+//!   mode.
+//! * [`labels`]: what happens to each layout class (policy as data).
+//! * [`plan`]: the kept regions of a page become decode tasks — task tag,
+//!   crop (D-11), output cap — and page-local batches (D-4).
+//! * [`assemble`] with [`truncation`]: decoded regions become the page's
+//!   markdown (official repetition truncation and delimiter normalization,
+//!   the measured per-label shape).
+//!
+//! Decoding and the per-page branch in the window loop land with P1-4.
+
+pub mod assemble;
+pub mod labels;
+pub mod plan;
+pub mod truncation;
+
+pub use assemble::assemble_page;
+pub use labels::LabelPolicy;
+pub use plan::{PagePlan, RegionTask, batches, plan_page};
 
 /// Pipeline behavior version (D-8): bump whenever a region-native page's
 /// output can change for the same inputs — a prompt, crop rule, assembly

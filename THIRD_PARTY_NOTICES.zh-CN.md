@@ -58,6 +58,7 @@ PaddleOCR-VL 集成的区域原生页面流水线以 Rust 复现了 PaddleX（�
 - 移植代码：
   - [`src/ocrx-otsl/src/official.rs`](src/ocrx-otsl/src/official.rs)：`convert_otsl_to_html` 及其辅助函数 `otsl_pad_to_sqr_v2`、`otsl_extract_tokens_and_text`、`otsl_parse_texts`、`export_to_html`，由 Python 译为 Rust。与上游的差异列在该文件顶部；在全部 104 张验证表上输出与上游一致。
   - [`src/ocrx-layout/src/postprocess.rs`](src/ocrx-layout/src/postprocess.rs)：版面后处理链（按分数排序的 NMS，同类与跨类两个 IoU 阈值；页级 image 剔除；大类合并；重叠过滤）与阅读序解码（去环、连通分量、带投票的拓扑排序），来自 [`paddlex/inference/models/layout_analysis/processors.py`](https://github.com/PaddlePaddle/PaddleX/blob/2528f22/paddlex/inference/models/layout_analysis/processors.py)（`DetPostProcess`）、[`paddlex/inference/pipelines/paddleocr_vl/utils.py`](https://github.com/PaddlePaddle/PaddleX/blob/2528f22/paddlex/inference/pipelines/paddleocr_vl/utils.py)（`filter_overlap_boxes`）与 [`paddlex/inference/pipelines/layout_parsing/utils.py`](https://github.com/PaddlePaddle/PaddleX/blob/2528f22/paddlex/inference/pipelines/layout_parsing/utils.py)（`compute_reading_order`），经确定验收数字的模拟脚本转写。差异：多边形按凸四边形处理（用 Sutherland–Hodgman 裁剪代替 shapely），过滤几何在保留到 0.1 像素的坐标上计算，运算用 `f64`。Rust 移植在 240 个基准页面上逐阶段复现转写结果，阅读序在 60 页上一致。
+  - [`src/ocrx-scan/src/pipeline/truncation.rs`](src/ocrx-scan/src/pipeline/truncation.rs)：`truncate_repetitive_content` 及其辅助函数 `find_shortest_repeating_substring`、`find_repeating_suffix`，由同一份 `paddleocr_vl/utils.py` 译为 Rust；[`src/ocrx-scan/src/pipeline/assemble.rs`](src/ocrx-scan/src/pipeline/assemble.rs) 含该流水线的定界符归一化（`normalize_delimiters`）。行为不变，长度与上游一样按字符计。
 
 OCR-CLI 源代码同样按 Apache License 2.0 分发，因此移植代码保留上游许可并附带本声明。
 
