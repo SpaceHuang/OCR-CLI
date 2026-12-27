@@ -171,6 +171,7 @@ mod harness {
             },
             image_tokens_override: None,
             retry_sampling: None,
+            repetition_guard: ocrx_inference_api::RepetitionGuard::EarlyStop,
         })
     }
 

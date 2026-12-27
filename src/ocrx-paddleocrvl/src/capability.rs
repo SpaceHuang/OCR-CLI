@@ -9,7 +9,7 @@
 //! default change of P3-2.
 
 use ocrx_inference_api::{
-    CapabilityProfile, PageMode, RegionKind, RegionTaskSpec, TableWireFormat,
+    CapabilityProfile, PageMode, RegionKind, RegionTaskSpec, RepetitionGuard, TableWireFormat,
 };
 
 use crate::adapter::{IMAGE_BUDGET, chat_template_prompt};
@@ -34,6 +34,15 @@ pub const FORMULA_MAX_OUTPUT_TOKENS: u32 = 4096;
 /// initial depth 4; G6 freezes 1 or 4).
 pub const REGION_BATCH_DEPTH: u32 = 4;
 
+/// The region decode runs without the runtime's frozen repetition early
+/// stop. Region crops legitimately repeat tokens the detector reads as a
+/// loop — a display formula's `\qquad`, a table cell that recurs row after
+/// row — and the first G2 run cut four such regions short (one display
+/// formula cost 5.5 of the subset's 7 formula points). A real loop now ends
+/// at the task's output cap and loses its repetitive tail to the official
+/// truncation in assembly, as in the upstream pipeline.
+pub const REGION_REPETITION_GUARD: RepetitionGuard = RepetitionGuard::Truncate;
+
 fn spec(kind: RegionKind, tag: &str, max_output_tokens: u32) -> RegionTaskSpec {
     RegionTaskSpec {
         kind,
@@ -57,6 +66,7 @@ pub fn capability() -> CapabilityProfile {
         table_wire_format: TableWireFormat::Otsl,
         image_budget: Some(IMAGE_BUDGET),
         region_batch_depth: REGION_BATCH_DEPTH,
+        region_repetition_guard: REGION_REPETITION_GUARD,
     }
 }
 
@@ -82,6 +92,11 @@ mod tests {
         assert_eq!(profile.table_wire_format, TableWireFormat::Otsl);
         assert_eq!(profile.image_budget, Some(IMAGE_BUDGET));
         assert_eq!(profile.region_batch_depth, 4);
+        assert_eq!(
+            profile.region_repetition_guard,
+            RepetitionGuard::Truncate,
+            "the frozen early stop cuts legitimate region output short"
+        );
         assert_eq!(profile.region_tasks.len(), 4);
         for (kind, tag, cap) in [
             (RegionKind::Text, TEXT_TAG, TEXT_MAX_OUTPUT_TOKENS),

@@ -22,7 +22,7 @@ use llama_cpp_2::mtmd::{
 };
 use llama_cpp_2::sampling::LlamaSampler;
 use llama_cpp_2::token::LlamaToken;
-use ocrx_inference_api::{ImageBudget, ImagePlacement};
+use ocrx_inference_api::{ImageBudget, ImagePlacement, RepetitionGuard};
 
 /// FROZEN legacy OCR prompt (temporary bridge, deleted with the legacy
 /// `Runtime` wrapper at T087): the new backend path consumes caller prompts
@@ -63,6 +63,9 @@ pub(crate) struct RepetitionLoopDetector {
     window: [i32; RING_WINDOW],
     head: usize,
     len: usize,
+    /// `false` under [`RepetitionGuard::Truncate`]: the ring is kept but
+    /// never reports a loop.
+    enabled: bool,
 }
 
 impl RepetitionLoopDetector {
@@ -71,6 +74,16 @@ impl RepetitionLoopDetector {
             window: [0; RING_WINDOW],
             head: 0,
             len: 0,
+            enabled: true,
+        }
+    }
+
+    /// The detector a decode runs under its repetition guard: the frozen
+    /// detector under `EarlyStop`, a silent ring under `Truncate`.
+    pub(crate) const fn for_guard(guard: RepetitionGuard) -> Self {
+        Self {
+            enabled: matches!(guard, RepetitionGuard::EarlyStop),
+            ..Self::new()
         }
     }
 
@@ -80,6 +93,9 @@ impl RepetitionLoopDetector {
         self.window[self.head] = token;
         self.head = (self.head + 1) % RING_WINDOW;
         self.len = (self.len + 1).min(RING_WINDOW);
+        if !self.enabled {
+            return false;
+        }
         for period in 1..=MAX_PERIOD {
             let repeats = required_repeats(period);
             let needed = period * repeats;
@@ -826,7 +842,7 @@ fn generate_window_pages<'a>(
                 generated: 0,
                 first_token_ms: 0,
                 last_emitted_second: None,
-                detector: RepetitionLoopDetector::new(),
+                detector: RepetitionLoopDetector::for_guard(request.repetition_guard),
                 finished: true,
                 response: Some(Err("invalid inference request".to_owned())),
             });
@@ -842,7 +858,7 @@ fn generate_window_pages<'a>(
                 generated: 0,
                 first_token_ms: 0,
                 last_emitted_second: None,
-                detector: RepetitionLoopDetector::new(),
+                detector: RepetitionLoopDetector::for_guard(request.repetition_guard),
                 finished: true,
                 response: Some(Err("cancelled".to_owned())),
             });
@@ -862,7 +878,7 @@ fn generate_window_pages<'a>(
                         generated: 0,
                         first_token_ms: 0,
                         last_emitted_second: None,
-                        detector: RepetitionLoopDetector::new(),
+                        detector: RepetitionLoopDetector::for_guard(request.repetition_guard),
                         finished: true,
                         response: Some(Err(error.to_string())),
                     });
@@ -891,7 +907,7 @@ fn generate_window_pages<'a>(
                     generated: 0,
                     first_token_ms: 0,
                     last_emitted_second: None,
-                    detector: RepetitionLoopDetector::new(),
+                    detector: RepetitionLoopDetector::for_guard(request.repetition_guard),
                     finished: true,
                     response: Some(Err(error.to_string())),
                 });
@@ -909,7 +925,7 @@ fn generate_window_pages<'a>(
                 generated: 0,
                 first_token_ms: 0,
                 last_emitted_second: None,
-                detector: RepetitionLoopDetector::new(),
+                detector: RepetitionLoopDetector::for_guard(request.repetition_guard),
                 finished: true,
                 response: Some(Err("cancelled".to_owned())),
             });
@@ -931,7 +947,7 @@ fn generate_window_pages<'a>(
                     generated: 0,
                     first_token_ms: 0,
                     last_emitted_second: None,
-                    detector: RepetitionLoopDetector::new(),
+                    detector: RepetitionLoopDetector::for_guard(request.repetition_guard),
                     finished: true,
                     response: Some(Err(error.to_string())),
                 });
@@ -953,7 +969,7 @@ fn generate_window_pages<'a>(
                 generated: 0,
                 first_token_ms: 0,
                 last_emitted_second: None,
-                detector: RepetitionLoopDetector::new(),
+                detector: RepetitionLoopDetector::for_guard(request.repetition_guard),
                 finished: true,
                 response: Some(Err("empty logits".to_owned())),
             });
@@ -981,7 +997,7 @@ fn generate_window_pages<'a>(
             generated: 0,
             first_token_ms,
             last_emitted_second: None,
-            detector: RepetitionLoopDetector::new(),
+            detector: RepetitionLoopDetector::for_guard(request.repetition_guard),
             finished: false,
             response: None,
         };
@@ -990,6 +1006,7 @@ fn generate_window_pages<'a>(
             seed_slot.response = Some(Ok(InferenceResponse {
                 raw_output: String::new(),
                 finish_reason: "eos".to_owned(),
+                generated_tokens: 0,
             }));
         } else {
             // 0.1.161: token_to_piece infallibly returns the piece bytes.
@@ -1027,6 +1044,7 @@ fn generate_window_pages<'a>(
                     slot.response = Some(Ok(InferenceResponse {
                         raw_output: decode_token_bytes(&slot.output),
                         finish_reason: "cancelled".to_owned(),
+                        generated_tokens: 0,
                     }));
                 }
             }
@@ -1051,6 +1069,7 @@ fn generate_window_pages<'a>(
                 slot.response = Some(Ok(InferenceResponse {
                     raw_output: output,
                     finish_reason: "max_tokens".to_owned(),
+                    generated_tokens: 0,
                 }));
                 continue;
             }
@@ -1122,6 +1141,7 @@ fn generate_window_pages<'a>(
                 slot.response = Some(Ok(InferenceResponse {
                     raw_output: output,
                     finish_reason: "eos".to_owned(),
+                    generated_tokens: 0,
                 }));
                 continue;
             }
@@ -1152,6 +1172,7 @@ fn generate_window_pages<'a>(
                 slot.response = Some(Ok(InferenceResponse {
                     raw_output: output,
                     finish_reason: "repetition_loop".to_owned(),
+                    generated_tokens: 0,
                 }));
             }
         }
@@ -1173,12 +1194,19 @@ fn generate_window_pages<'a>(
         } else {
             telemetry.first_token_ms.min(slot.first_token_ms)
         };
-        results.push(slot.response.unwrap_or_else(|| {
+        let mut response = slot.response.unwrap_or_else(|| {
             Ok(InferenceResponse {
                 raw_output: decode_token_bytes(&slot.output),
                 finish_reason: "max_tokens".to_owned(),
+                generated_tokens: 0,
             })
-        }));
+        });
+        // The slot's own counter is the authoritative token count (the
+        // literals above carry a placeholder).
+        if let Ok(response) = &mut response {
+            response.generated_tokens = slot.generated;
+        }
+        results.push(response);
     }
     // Aggregate telemetry (plan §7.3④): window wall time attributed once.
     telemetry.generated_tokens = telemetry.generated_tokens.saturating_add(window_tokens);
@@ -1274,7 +1302,7 @@ fn generate_one_page(
     let mut last_emitted_second = None;
     let mut generated_tokens = 0_u64;
     let mut first_token_ms = 0_u64;
-    let mut repetition_detector = RepetitionLoopDetector::new();
+    let mut repetition_detector = RepetitionLoopDetector::for_guard(request.repetition_guard);
     for (generated, _) in (0..request.max_output_tokens).enumerate() {
         if first_token_ms == 0 {
             first_token_ms = started.elapsed().as_millis() as u64;
@@ -1289,6 +1317,7 @@ fn generate_one_page(
             return Ok(InferenceResponse {
                 raw_output: decode_token_bytes(&output),
                 finish_reason: "cancelled".to_owned(),
+                generated_tokens,
             });
         }
         let elapsed_seconds = started.elapsed().as_secs();
@@ -1342,6 +1371,7 @@ fn generate_one_page(
             return Ok(InferenceResponse {
                 raw_output: decode_token_bytes(&output),
                 finish_reason: "eos".to_owned(),
+                generated_tokens,
             });
         }
         let decode_step = (|| -> Result<(), String> {
@@ -1381,6 +1411,7 @@ fn generate_one_page(
             return Ok(InferenceResponse {
                 raw_output: decode_token_bytes(&output),
                 finish_reason: "repetition_loop".to_owned(),
+                generated_tokens,
             });
         }
     }
@@ -1393,6 +1424,7 @@ fn generate_one_page(
     Ok(InferenceResponse {
         raw_output: decode_token_bytes(&output),
         finish_reason: "max_tokens".to_owned(),
+        generated_tokens,
     })
 }
 
@@ -1436,6 +1468,7 @@ fn legacy_task(slot: u32, request: &InferenceRequest) -> WorkerTask {
         max_output_tokens: request.max_output_tokens,
         image_tokens_override: request.image_tokens_override,
         retry_sampling: request.retry_sampling,
+        repetition_guard: RepetitionGuard::EarlyStop,
     }
 }
 
@@ -1527,7 +1560,7 @@ mod tests {
 
     use super::{RepetitionLoopDetector, argmax_total_cmp, mtmd_input_text};
     use llama_cpp_2::mtmd::mtmd_default_marker;
-    use ocrx_inference_api::{IMAGE_MARKER, ImagePlacement};
+    use ocrx_inference_api::{IMAGE_MARKER, ImagePlacement, RepetitionGuard};
 
     /// Feeds `tokens` one by one and reports whether the detector fired.
     fn fires(tokens: &[i32]) -> bool {
@@ -1539,6 +1572,22 @@ mod tests {
     fn p1_loop_triggers_at_sixteen_repeats_not_fifteen() {
         assert!(!fires(&[7; 15]));
         assert!(fires(&[7; 16]));
+    }
+
+    #[test]
+    fn the_guard_decides_whether_the_detector_reports() {
+        // EarlyStop: the frozen behavior, unchanged.
+        let mut early_stop = RepetitionLoopDetector::for_guard(RepetitionGuard::EarlyStop);
+        for _ in 0..15 {
+            assert!(!early_stop.push(7));
+        }
+        assert!(early_stop.push(7));
+        // Truncate: the same tokens — more than any rule needs — never
+        // report a loop, whatever came before.
+        let mut truncate = RepetitionLoopDetector::for_guard(RepetitionGuard::Truncate);
+        for _ in 0..4_096 {
+            assert!(!truncate.push(7));
+        }
     }
 
     // --- A2b: argmax_total_cmp equivalence property (greedy sampling). -----
@@ -1706,6 +1755,7 @@ mod tests {
             max_output_tokens,
             image_tokens_override: None,
             retry_sampling: None,
+            repetition_guard: ocrx_inference_api::RepetitionGuard::EarlyStop,
         }
     }
 
@@ -1837,6 +1887,7 @@ mod tests {
                 let _ = messages.send(WorkerMessage::Generated(Ok(InferenceResponse {
                     raw_output: "page 1".to_owned(),
                     finish_reason: "eos".to_owned(),
+                    generated_tokens: 0,
                 })));
                 let _ = messages.send(WorkerMessage::Telemetry(RuntimeTelemetry {
                     load_time_ms: 10,
@@ -1951,6 +2002,7 @@ mod tests {
                             Ok(InferenceResponse {
                                 raw_output: format!("slot {}", entry.slot),
                                 finish_reason: "eos".to_owned(),
+                                generated_tokens: 0,
                             })
                         })
                         .collect(),
@@ -2155,6 +2207,7 @@ mod tests {
                                     Ok(InferenceResponse {
                                         raw_output: String::new(),
                                         finish_reason: "eos".to_owned(),
+                                        generated_tokens: 0,
                                     })
                                 })
                                 .collect::<Vec<_>>(),

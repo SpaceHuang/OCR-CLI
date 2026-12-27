@@ -12,6 +12,7 @@
 
 use crate::backend::{IMAGE_MARKER, ImageBudget, ImagePlacement};
 use crate::error::InferenceError;
+use crate::task::RepetitionGuard;
 
 /// How one page is turned into text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -126,6 +127,13 @@ pub struct CapabilityProfile {
     /// Tasks per `submit_window` batch on the region-native path (plan D-4:
     /// batches never cross a page boundary).
     pub region_batch_depth: u32,
+    /// The repetition-loop policy of the region-native decode. The default
+    /// keeps the runtime's frozen early stop; an adapter whose own output
+    /// cleanup bounds repetition declares [`RepetitionGuard::Truncate`], so
+    /// a legitimately repetitive region (a formula's spacing commands, a
+    /// table cell that recurs row after row) decodes to its EOS or its cap
+    /// instead of being cut short.
+    pub region_repetition_guard: RepetitionGuard,
 }
 
 impl Default for CapabilityProfile {
@@ -136,6 +144,7 @@ impl Default for CapabilityProfile {
             table_wire_format: TableWireFormat::Otsl,
             image_budget: None,
             region_batch_depth: 1,
+            region_repetition_guard: RepetitionGuard::default(),
         }
     }
 }
@@ -228,6 +237,7 @@ mod tests {
         assert!(!profile.supports_region_native());
         assert_eq!(profile.image_budget, None);
         assert_eq!(profile.region_batch_depth, 1);
+        assert_eq!(profile.region_repetition_guard, RepetitionGuard::EarlyStop);
         assert_eq!(profile.image_placement(), None);
         assert_eq!(
             profile.resolve_page_mode(PagePipelineSelector::Auto, &adapter()),
@@ -254,8 +264,10 @@ mod tests {
             table_wire_format: TableWireFormat::Otsl,
             image_budget: Some(ImageBudget::range(144, 1280).unwrap()),
             region_batch_depth: 4,
+            region_repetition_guard: RepetitionGuard::Truncate,
         };
         assert!(profile.supports_region_native());
+        assert_eq!(profile.region_repetition_guard, RepetitionGuard::Truncate);
         assert_eq!(profile.image_placement(), Some(ImagePlacement::InPrompt));
         assert_eq!(
             profile.region_task(RegionKind::Table).map(|spec| spec.kind),

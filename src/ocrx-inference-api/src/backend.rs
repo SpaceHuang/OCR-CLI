@@ -12,7 +12,9 @@ use ocrx_primitives::{CancellationToken, GenerationProgress};
 use crate::error::InferenceError;
 use crate::id::BackendId;
 use crate::identity::{AdapterIdentity, RuntimeIdentity};
-use crate::task::{DecodeEcho, GenerationParams, ImageInput, RetrySampling, TokenUsage};
+use crate::task::{
+    DecodeEcho, GenerationParams, ImageInput, RepetitionGuard, RetrySampling, TokenUsage,
+};
 
 /// Where the encoded images sit relative to the prompt.
 ///
@@ -134,6 +136,8 @@ pub struct EncodedTask {
     /// binds the decode grid / sampler chain from these.
     pub image_tokens_override: Option<u32>,
     pub retry_sampling: Option<RetrySampling>,
+    /// The repetition-loop policy of this decode, from the request.
+    pub repetition_guard: RepetitionGuard,
 }
 
 /// Raw backend output before protocol cleanup.
@@ -333,6 +337,7 @@ mod tests {
                 generation: request.generation,
                 image_tokens_override: request.image_tokens_override,
                 retry_sampling: request.retry_sampling,
+                repetition_guard: request.repetition_guard,
             })
         }
 
@@ -449,6 +454,7 @@ mod tests {
                     generation: params(),
                     image_tokens_override: None,
                     retry_sampling: None,
+                    repetition_guard: RepetitionGuard::EarlyStop,
                 },
                 &CancellationToken::new(),
                 &mut |_| {},
@@ -501,6 +507,7 @@ mod tests {
                 generation: params(),
                 image_tokens_override: None,
                 retry_sampling: None,
+                repetition_guard: RepetitionGuard::EarlyStop,
             },
             EncodedTask {
                 prompt: "b".into(),
@@ -509,6 +516,7 @@ mod tests {
                 generation: params(),
                 image_tokens_override: None,
                 retry_sampling: None,
+                repetition_guard: RepetitionGuard::EarlyStop,
             },
         ];
         let mut slots = Vec::new();

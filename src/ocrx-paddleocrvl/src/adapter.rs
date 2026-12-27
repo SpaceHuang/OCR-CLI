@@ -127,6 +127,7 @@ impl ProtocolAdapter for PaddleVLProtocolAdapter {
             generation: request.generation,
             image_tokens_override: request.image_tokens_override,
             retry_sampling: request.retry_sampling,
+            repetition_guard: request.repetition_guard,
         })
     }
 
