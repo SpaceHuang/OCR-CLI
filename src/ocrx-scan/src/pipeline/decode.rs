@@ -6,8 +6,8 @@
 //! audit (`page-NNNN.region-audit.json`), the G2 locating tool's input.
 
 use ocrx_inference_api::{
-    FinishReason, GenerationParams, ImageInput, InferenceError, InferenceSession, RetrySampling,
-    TaskRequest, TaskResponse,
+    FinishReason, GenerationParams, ImageInput, InferenceError, InferenceSession, RepetitionGuard,
+    RetrySampling, TaskRequest, TaskResponse,
 };
 use ocrx_primitives::{CancellationToken, GenerationProgress};
 use serde::Serialize;
@@ -38,9 +38,7 @@ pub struct DecodedRegion {
     /// The frozen sampling retry fired: the first decode hit a repetition
     /// loop, came back empty, or (a table) would not convert.
     pub retried: bool,
-    /// Tokens generated for the region: the last progress count (the
-    /// runtime reports counts on its progress channel; the window path's
-    /// `usage` stays at zero) or the usage count, whichever is larger.
+    /// Tokens generated for the region (the runtime's own per-slot count).
     pub output_tokens: u64,
     pub think_blocks_stripped: u32,
     /// Characters of the region's text.
@@ -94,8 +92,8 @@ pub fn crop_pixels(image: &RenderedPage, crop: [u32; 4]) -> Option<Vec<u8>> {
 }
 
 /// Builds one region's request: the crop under the task's prompt, the
-/// task's output cap, greedy — plus the frozen sampling chain when
-/// `sampling` is set (the retry).
+/// task's output cap, greedy, under the profile's repetition guard — plus
+/// the frozen sampling chain when `sampling` is set (the retry).
 ///
 /// # Errors
 ///
@@ -107,6 +105,7 @@ fn build_request(
     page: u32,
     sampling: Option<RetrySampling>,
     retry: bool,
+    guard: RepetitionGuard,
 ) -> Result<TaskRequest, InferenceError> {
     let [left, top, right, bottom] = task.crop;
     let rgb8 = crop_pixels(image, task.crop).ok_or_else(|| {
@@ -129,7 +128,8 @@ fn build_request(
             temperature_milli: 0,
             thinking: false,
         },
-    )?;
+    )?
+    .with_repetition_guard(guard);
     if let Some(sampling) = sampling {
         request = request.with_retry_sampling(sampling);
     }
@@ -151,15 +151,24 @@ pub struct RegionDecoder<'a> {
     /// Tasks per `submit_window` (plan D-4); `1` submits each task on its
     /// own, numerically identical to single-stream decoding.
     depth: u32,
+    /// The profile's repetition guard for every request of the page (the
+    /// retry included).
+    guard: RepetitionGuard,
 }
 
 impl<'a> RegionDecoder<'a> {
     #[must_use]
-    pub fn new(session: &'a mut dyn InferenceSession, page: u32, depth: u32) -> Self {
+    pub fn new(
+        session: &'a mut dyn InferenceSession,
+        page: u32,
+        depth: u32,
+        guard: RepetitionGuard,
+    ) -> Self {
         Self {
             session,
             page,
             depth: depth.max(1),
+            guard,
         }
     }
 
@@ -181,10 +190,6 @@ impl<'a> RegionDecoder<'a> {
         let mut errors: Vec<Option<String>> = vec![None; tasks.len()];
         let mut retried = vec![false; tasks.len()];
         let mut window_fallbacks = 0_usize;
-        // Output tokens per task, from the progress events (the runtime
-        // reports token counts on its progress channel; the window path's
-        // `usage` stays at zero).
-        let mut tokens = vec![0_u64; tasks.len()];
 
         for range in batch_ranges(tasks.len(), self.depth) {
             if cancellation.is_cancelled() {
@@ -192,7 +197,7 @@ impl<'a> RegionDecoder<'a> {
             }
             let mut built = Vec::new();
             for index in range.clone() {
-                match build_request(&tasks[index], image, self.page, None, false) {
+                match build_request(&tasks[index], image, self.page, None, false, self.guard) {
                     Ok(request) => built.push((index, request)),
                     Err(error) => errors[index] = Some(error.to_string()),
                 }
@@ -207,7 +212,6 @@ impl<'a> RegionDecoder<'a> {
                         request,
                         &mut responses,
                         &mut errors,
-                        &mut tokens,
                         cancellation,
                         progress,
                     );
@@ -216,14 +220,9 @@ impl<'a> RegionDecoder<'a> {
             }
             let indexes: Vec<usize> = built.iter().map(|(index, _)| *index).collect();
             let requests = built.into_iter().map(|(_, request)| request).collect();
-            let results = self
-                .session
-                .submit_window(requests, cancellation, &mut |slot, event| {
-                    if let Some(index) = indexes.get(slot) {
-                        tokens[*index] = tokens[*index].max(u64::from(event.generated_tokens));
-                    }
-                    progress(event);
-                });
+            let results =
+                self.session
+                    .submit_window(requests, cancellation, &mut |_slot, event| progress(event));
             let mut depth1 = false;
             for (slot, result) in results.into_iter().enumerate() {
                 let index = indexes[slot];
@@ -242,13 +241,12 @@ impl<'a> RegionDecoder<'a> {
                     if cancellation.is_cancelled() {
                         break;
                     }
-                    match build_request(&tasks[index], image, self.page, None, false) {
+                    match build_request(&tasks[index], image, self.page, None, false, self.guard) {
                         Ok(request) => self.submit_one(
                             index,
                             request,
                             &mut responses,
                             &mut errors,
-                            &mut tokens,
                             cancellation,
                             progress,
                         ),
@@ -269,14 +267,15 @@ impl<'a> RegionDecoder<'a> {
                 continue;
             }
             retried[index] = true;
-            let retry_tokens = &mut tokens[index];
-            let retry = build_request(task, image, self.page, Some(frozen_retry_sampling()), true)
-                .and_then(|request| {
-                    self.session.submit(request, cancellation, &mut |event| {
-                        *retry_tokens = (*retry_tokens).max(u64::from(event.generated_tokens));
-                        progress(event);
-                    })
-                });
+            let retry = build_request(
+                task,
+                image,
+                self.page,
+                Some(frozen_retry_sampling()),
+                true,
+                self.guard,
+            )
+            .and_then(|request| self.session.submit(request, cancellation, progress));
             let chosen = match retry {
                 Ok(second) if block_markdown(task, &second.text, policy).is_some() => second,
                 _ => first,
@@ -309,7 +308,7 @@ impl<'a> RegionDecoder<'a> {
                         text,
                         finish: Some(response.finish_reason),
                         retried: was_retried,
-                        output_tokens: response.usage.output_tokens.max(tokens[index]),
+                        output_tokens: response.usage.output_tokens,
                         think_blocks_stripped: response.think_blocks_stripped,
                         error: None,
                     });
@@ -347,23 +346,16 @@ impl<'a> RegionDecoder<'a> {
         decode
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn submit_one(
         &mut self,
         index: usize,
         request: TaskRequest,
         responses: &mut [Option<TaskResponse>],
         errors: &mut [Option<String>],
-        tokens: &mut [u64],
         cancellation: &CancellationToken,
         progress: &mut dyn FnMut(GenerationProgress),
     ) {
-        let seen = &mut tokens[index];
-        let outcome = self.session.submit(request, cancellation, &mut |event| {
-            *seen = (*seen).max(u64::from(event.generated_tokens));
-            progress(event);
-        });
-        match outcome {
+        match self.session.submit(request, cancellation, progress) {
             Ok(response) => responses[index] = Some(response),
             Err(error) => errors[index] = Some(error.to_string()),
         }
@@ -649,20 +641,16 @@ mod tests {
             &mut self,
             request: TaskRequest,
             cancellation: &CancellationToken,
-            progress: &mut dyn FnMut(GenerationProgress),
+            _progress: &mut dyn FnMut(GenerationProgress),
         ) -> Result<TaskResponse, InferenceError> {
-            let outcome = self.submit_impl(request, cancellation);
-            if let Ok(response) = &outcome {
-                progress(progress_of(&response.text));
-            }
-            outcome
+            self.submit_impl(request, cancellation)
         }
 
         fn submit_window(
             &mut self,
             requests: Vec<TaskRequest>,
             cancellation: &CancellationToken,
-            progress: &mut dyn FnMut(usize, GenerationProgress),
+            _progress: &mut dyn FnMut(usize, GenerationProgress),
         ) -> Vec<Result<TaskResponse, InferenceError>> {
             self.window_sizes.borrow_mut().push(requests.len());
             if self.fail_windows.get() > 0 {
@@ -678,25 +666,8 @@ mod tests {
             }
             requests
                 .into_iter()
-                .enumerate()
-                .map(|(slot, request)| {
-                    let outcome = self.submit_impl(request, cancellation);
-                    if let Ok(response) = &outcome {
-                        progress(slot, progress_of(&response.text));
-                    }
-                    outcome
-                })
+                .map(|request| self.submit_impl(request, cancellation))
                 .collect()
-        }
-    }
-
-    /// The progress event the real runtime emits per slot: the generated
-    /// token count so far. Deliberately above the fake's `usage` count so
-    /// the audit proves it reads the progress channel.
-    fn progress_of(text: &str) -> GenerationProgress {
-        GenerationProgress {
-            generated_tokens: u32::try_from(text.chars().count() + 100).unwrap_or(u32::MAX),
-            elapsed_seconds: 1,
         }
     }
 
@@ -793,7 +764,7 @@ mod tests {
         cancellation: &CancellationToken,
     ) -> PageDecode {
         let mut progress_events = 0_usize;
-        RegionDecoder::new(session, 3, depth).decode(
+        RegionDecoder::new(session, 3, depth, RepetitionGuard::default()).decode(
             plan,
             &page(),
             &LabelPolicy::default(),
@@ -874,13 +845,13 @@ mod tests {
         assert!(decoded.warnings.is_empty(), "{:?}", decoded.warnings);
         assert_eq!(decoded.regions[0].chars, "first para\nsecond line".len());
         assert!(decoded.regions.iter().all(|region| region.error.is_none()));
-        // Output tokens come from the progress channel (chars + 100 in the
-        // fake), above the usage count the serial path also reports.
+        // The audit carries the runtime's per-slot token count (the fake's
+        // usage count is its text length), on the window and the serial path.
         assert!(
             decoded
                 .regions
                 .iter()
-                .all(|region| region.output_tokens == region.chars as u64 + 100),
+                .all(|region| region.output_tokens == region.chars as u64),
             "{:?}",
             decoded.regions
         );
@@ -1051,6 +1022,35 @@ mod tests {
     }
 
     #[test]
+    fn every_request_carries_the_profiles_repetition_guard() {
+        // The frozen early stop by default — on both passes.
+        let mut answers = default_answers();
+        answers[0].1 = "";
+        answers.push(("page-3-r0-retry", "recovered", FinishReason::Eos));
+        let mut session = ScriptedSession::new(&answers);
+        decode_with(&mut session, 4, &plan(), &CancellationToken::new());
+        assert_eq!(session.ids().len(), 7, "six regions and one retry");
+        for request in session.requests.borrow().iter() {
+            assert_eq!(request.repetition_guard, RepetitionGuard::EarlyStop);
+        }
+        // A profile that truncates instead: the guard rides the batched pass
+        // and the retry alike.
+        let mut session = ScriptedSession::new(&answers);
+        let decoded = RegionDecoder::new(&mut session, 3, 4, RepetitionGuard::Truncate).decode(
+            &plan(),
+            &page(),
+            &LabelPolicy::default(),
+            &CancellationToken::new(),
+            &mut |_| {},
+        );
+        assert_eq!(decoded.blocks[0].as_deref(), Some("recovered"));
+        assert_eq!(session.ids().len(), 7);
+        for request in session.requests.borrow().iter() {
+            assert_eq!(request.repetition_guard, RepetitionGuard::Truncate);
+        }
+    }
+
+    #[test]
     fn a_retry_that_yields_nothing_keeps_the_first_output() {
         let mut answers = default_answers();
         // A loop with text: the retry loops too — the first text stays.
@@ -1098,7 +1098,7 @@ mod tests {
         .unwrap();
         assert_eq!(audit["schema_version"], 1);
         assert_eq!(audit["page"], 3);
-        assert_eq!(audit["pipeline"], "region-native-v1");
+        assert_eq!(audit["pipeline"], "region-native-v2");
         assert_eq!(audit["width"], 40);
         assert_eq!(audit["height"], 30);
         assert_eq!(audit["batch_depth"], 4);
@@ -1124,7 +1124,7 @@ mod tests {
         assert_eq!(regions[0]["retried"], false);
         assert_eq!(
             regions[0]["output_tokens"],
-            "first para\nsecond line".len() + 100
+            "first para\nsecond line".chars().count()
         );
         assert_eq!(regions[0]["has_block"], true);
         assert_eq!(regions[1]["kind"], "table");

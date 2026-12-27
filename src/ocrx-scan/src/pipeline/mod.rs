@@ -44,7 +44,12 @@ pub use structure::{DetectorFactory, DetectorSource, LayoutSource, LayoutSourceF
 /// rule, decode retry, or post-processing change. Written into
 /// [`ocrx_output::PagePipelineIdentity::version`] only when the effective
 /// page mode is region-native.
-pub const PAGE_PIPELINE_VERSION: &str = "region-native-v1";
+///
+/// * `region-native-v1` — the first real-binary run (G2, commit `85aa741`).
+/// * `region-native-v2` — the profile's repetition guard rides every region
+///   request: PaddleOCR-VL region crops decode without the frozen early
+///   stop, which had cut four legitimately repetitive regions short.
+pub const PAGE_PIPELINE_VERSION: &str = "region-native-v2";
 
 use ocrx_inference_api::{CapabilityProfile, ImageBudget};
 use ocrx_output::PagePipelineIdentity;
@@ -142,7 +147,7 @@ mod tests {
             &layout(),
         )
         .unwrap();
-        assert_eq!(identity.version, "region-native-v1");
+        assert_eq!(identity.version, PAGE_PIPELINE_VERSION);
         assert_eq!(identity.image_min_tokens, 144);
         assert_eq!(identity.image_max_tokens, 1280);
         assert_eq!(identity.image_placement, "in_prompt");

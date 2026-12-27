@@ -814,6 +814,7 @@ pub fn run_pages_region_native(
     let root = output_root;
     std::fs::create_dir_all(root)?;
     let depth = profile.region_batch_depth.max(1);
+    let guard = profile.region_repetition_guard;
     let image_budget = config
         .compatibility
         .ocr
@@ -888,7 +889,7 @@ pub fn run_pages_region_native(
             tally.fold(summary);
             continue;
         }
-        let decoded = crate::pipeline::RegionDecoder::new(session, page, depth).decode(
+        let decoded = crate::pipeline::RegionDecoder::new(session, page, depth, guard).decode(
             &plan,
             &image,
             policy,

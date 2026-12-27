@@ -216,7 +216,7 @@ impl PageRenderer for FakeRenderer {
 
 fn pipeline_identity() -> PagePipelineIdentity {
     PagePipelineIdentity {
-        version: "region-native-v1".to_owned(),
+        version: "region-native-v2".to_owned(),
         image_min_tokens: 144,
         image_max_tokens: 1280,
         image_placement: "in_prompt".to_owned(),
@@ -448,7 +448,7 @@ fn region_pages_assemble_commit_and_carry_their_audit() {
         &std::fs::read_to_string(root.join("page-0001.region-audit.json")).unwrap(),
     )
     .unwrap();
-    assert_eq!(audit["pipeline"], "region-native-v1");
+    assert_eq!(audit["pipeline"], "region-native-v2");
     assert_eq!(audit["page"], 1);
     assert_eq!(audit["width"], PAGE);
     assert_eq!(audit["batch_depth"], 2);

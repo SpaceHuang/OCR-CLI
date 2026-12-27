@@ -2796,7 +2796,7 @@ mod tests {
             &std::fs::read_to_string(output.join("page-0002.region-audit.json")).unwrap(),
         )
         .unwrap();
-        assert_eq!(audit["pipeline"], "region-native-v1");
+        assert_eq!(audit["pipeline"], "region-native-v2");
         assert_eq!(audit["regions"].as_array().unwrap().len(), 1);
         assert_eq!(audit["regions"][0]["label"], "text");
         assert_eq!(audit["regions"][0]["has_block"], true);
@@ -2811,7 +2811,7 @@ mod tests {
             .expect("an OCR page")
             .page_pipeline
             .expect("the region-native identity");
-        assert_eq!(pipeline.version, "region-native-v1");
+        assert_eq!(pipeline.version, "region-native-v2");
         assert_eq!(pipeline.layout_model_id, "PP-DocLayoutV4_onnx");
         assert_eq!(
             (pipeline.image_min_tokens, pipeline.image_max_tokens),
