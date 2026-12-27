@@ -13,6 +13,7 @@
 
 pub mod asset;
 pub mod backend;
+pub mod capability;
 pub mod error;
 pub mod id;
 pub mod identity;
@@ -28,6 +29,9 @@ pub use asset::{
 pub use backend::{
     BackendHandle, BackendOutput, EncodedTask, IMAGE_MARKER, ImageBudget, ImagePlacement,
     NativeFinishReason, ProtocolAdapter, RuntimeBackend, RuntimeFactory, RuntimeLoadRequest,
+};
+pub use capability::{
+    CapabilityProfile, PageMode, PagePipelineSelector, RegionKind, RegionTaskSpec, TableWireFormat,
 };
 pub use error::InferenceError;
 pub use id::{AdapterId, AssetRole, BackendId, ModelId, ProfileId, RuntimeId};

@@ -49,6 +49,17 @@ pub enum ImageBudget {
     Range { min_tokens: u32, max_tokens: u32 },
 }
 
+impl ImagePlacement {
+    /// Stable spelling for identity records (`before_prompt`/`in_prompt`).
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::BeforePrompt => "before_prompt",
+            Self::InPrompt => "in_prompt",
+        }
+    }
+}
+
 impl ImageBudget {
     /// Builds a validated `[min, max]` range.
     ///
@@ -145,12 +156,13 @@ pub struct BackendOutput {
 pub trait ProtocolAdapter {
     fn identity(&self) -> &AdapterIdentity;
 
-    /// The image token budget the model's own projector metadata declares,
-    /// when the adapter knows one. `None` — every adapter before the
-    /// region-native pipeline — keeps the scan-level fixed budget; the scan
-    /// decides when a declared range applies.
-    fn image_budget(&self) -> Option<ImageBudget> {
-        None
+    /// The adapter's declared capabilities (region-native pipeline plan
+    /// §3.3): page mode, region tasks, table wire format, image budget,
+    /// region batch depth. The default is the whole-page profile — every
+    /// adapter before the region-native pipeline needs no override, and the
+    /// scan branches on the data, never on the adapter id.
+    fn capability(&self) -> crate::capability::CapabilityProfile {
+        crate::capability::CapabilityProfile::default()
     }
 
     /// Encodes a validated task request.
@@ -384,8 +396,15 @@ mod tests {
         for forbidden in ["page", "pdf", "PageDocument", "bbox"] {
             assert!(!debug.contains(forbidden));
         }
-        // Adapters that declare nothing keep the scan-level fixed budget.
-        assert_eq!(adapter.image_budget(), None);
+        // Adapters that declare nothing keep the whole-page default profile
+        // (and with it the scan-level fixed budget).
+        assert_eq!(
+            adapter.capability(),
+            crate::capability::CapabilityProfile::default()
+        );
+        assert_eq!(adapter.capability().image_budget, None);
+        assert_eq!(ImagePlacement::BeforePrompt.as_str(), "before_prompt");
+        assert_eq!(ImagePlacement::InPrompt.as_str(), "in_prompt");
     }
 
     #[test]

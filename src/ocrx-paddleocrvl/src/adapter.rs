@@ -21,9 +21,9 @@
 //! business and never appears here.
 
 use ocrx_inference_api::{
-    AdapterId, AdapterIdentity, BackendOutput, EncodedTask, FinishReason, IMAGE_MARKER,
-    ImageBudget, ImagePlacement, InferenceError, NativeFinishReason, ProtocolAdapter, TaskRequest,
-    TaskResponse,
+    AdapterId, AdapterIdentity, BackendOutput, CapabilityProfile, EncodedTask, FinishReason,
+    IMAGE_MARKER, ImageBudget, ImagePlacement, InferenceError, NativeFinishReason, ProtocolAdapter,
+    TaskRequest, TaskResponse,
 };
 
 /// Adapter identity (frozen display pair; mirrors the ovisocr2/3 family).
@@ -130,9 +130,11 @@ impl ProtocolAdapter for PaddleVLProtocolAdapter {
         })
     }
 
-    /// The projector's own 144–1280 token range ([`IMAGE_BUDGET`]).
-    fn image_budget(&self) -> Option<ImageBudget> {
-        Some(IMAGE_BUDGET)
+    /// The capability profile the model declares (region tasks, table wire
+    /// format, the projector's own 144–1280 token range
+    /// ([`IMAGE_BUDGET`])).
+    fn capability(&self) -> CapabilityProfile {
+        crate::capability::capability()
     }
 
     /// Decodes one backend output: normalize newlines → dual-text response
@@ -258,13 +260,13 @@ mod tests {
     }
 
     #[test]
-    fn image_budget_is_the_range_the_projector_metadata_declares() {
+    fn capability_carries_the_range_the_projector_metadata_declares() {
         // mmproj: image_min_pixels 112,896 / image_max_pixels 1,003,520 over
         // the 28 x 28 patch area.
         assert_eq!(112_896 / 784, 144);
         assert_eq!(1_003_520 / 784, 1280);
         assert_eq!(
-            adapter().image_budget(),
+            adapter().capability().image_budget,
             Some(ImageBudget::Range {
                 min_tokens: 144,
                 max_tokens: 1280

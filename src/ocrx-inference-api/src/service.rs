@@ -11,8 +11,9 @@ use ocrx_primitives::{CancellationToken, GenerationProgress};
 
 use crate::asset::{InstallInteraction, InstallPolicy};
 use crate::backend::ImageBudget;
+use crate::capability::CapabilityProfile;
 use crate::error::InferenceError;
-use crate::id::{BackendId, ModelId};
+use crate::id::{AdapterId, BackendId, ModelId};
 use crate::identity::{InferenceIdentity, RuntimeTelemetry, StaticInferenceIdentity, StepProfile};
 use crate::task::{TaskRequest, TaskResponse};
 
@@ -60,6 +61,17 @@ pub trait InferenceService {
     /// platform, callable before prepare, never touching assets or loading.
     /// Same source as the static registry.
     fn decode_generation(&self) -> u32;
+
+    /// Static capability query (region-native pipeline plan §3.3): the
+    /// profile the registered protocol adapter declares — the single source
+    /// the page-pipeline switch resolves against, callable before prepare,
+    /// never touching assets or loading.
+    ///
+    /// # Errors
+    ///
+    /// [`InferenceError::InvalidManifest`] for an adapter the platform does
+    /// not register.
+    fn capability(&self, adapter: &AdapterId) -> Result<CapabilityProfile, InferenceError>;
 
     /// Read-only static identity query (RBLK-4, the pre-comparison data
     /// source): resolves the catalog (`auto` → concrete profile via the

@@ -348,6 +348,10 @@ struct ScanOptions {
     /// the paddleocr-vl adapter (ovis models route tables through their own
     /// bbox/reread machinery, and never pay the layout cost).
     table_routing: TableRoutingSelector,
+    /// Region-native pipeline plan D-1: `--page-pipeline auto|whole-page|
+    /// region-native` (default `auto` = the adapter's declared default page
+    /// mode, whole-page for every registered adapter until P3-2).
+    page_pipeline: ocrx_inference_api::PagePipelineSelector,
     rescue_model: Option<String>,
     /// Cross-model rescue (design 2026-12-15): failed pages re-scanned by
     /// this model after the primary scan, merged page-level.
@@ -448,6 +452,7 @@ fn parse_scan_args(args: &[&str]) -> Result<ScanOptions, String> {
         model_explicit: false,
         table_reread: false,
         table_routing: TableRoutingSelector::Auto,
+        page_pipeline: ocrx_inference_api::PagePipelineSelector::Auto,
         rescue_model: None,
         structure_reread: StructureRereadMode::DefaultBestEffort,
         layout_model: None,
@@ -590,6 +595,19 @@ fn parse_scan_args(args: &[&str]) -> Result<ScanOptions, String> {
                     _ => TableRoutingSelector::Auto,
                 };
             }
+            // Region-native pipeline plan D-1: the page pipeline switch.
+            "--page-pipeline" => {
+                index += 1;
+                let value = enum_value(
+                    args,
+                    index,
+                    "--page-pipeline",
+                    &["auto", "whole-page", "region-native"],
+                )?
+                .to_owned();
+                options.page_pipeline = ocrx_inference_api::PagePipelineSelector::parse(&value)
+                    .expect("enum_value validated the spelling");
+            }
             // M4.2/D-64 + M4.3/D-71: the F6 SLANet arm mode (absent =
             // best-effort ON — the P2b default flip).
             "--table-structure-reread" => {
@@ -622,6 +640,9 @@ fn parse_scan_args(args: &[&str]) -> Result<ScanOptions, String> {
     if options.resume && options.overwrite {
         return Err("--resume and --overwrite are mutually exclusive".to_owned());
     }
+    // The page-pipeline guard runs first: a conflicting whole-page arm is a
+    // usage error before that arm validates its own layout inputs.
+    validate_page_pipeline(&options)?;
     validate_reread(&options)?;
     if options.inputs.len() > 1 && options.output_dir.is_none() {
         // X1.3: multiple documents fan out under an explicit output root;
@@ -956,6 +977,34 @@ fn enum_value<'a>(
         .ok_or_else(|| format!("invalid value for {option}: {value}"))
 }
 
+/// Region-native pipeline plan D-1: the whole-page rescue arms do not run on
+/// the region-native pipeline (regions come from layout detection and tables
+/// from the table task), so asking for both explicitly is a usage error. The
+/// default (`auto`) settings simply yield to the region-native pipeline.
+fn validate_page_pipeline(options: &ScanOptions) -> Result<(), String> {
+    if options.page_pipeline != ocrx_inference_api::PagePipelineSelector::RegionNative {
+        return Ok(());
+    }
+    if options.table_routing == TableRoutingSelector::On {
+        return Err(
+            "--page-pipeline region-native and --table-routing on are mutually exclusive"
+                .to_owned(),
+        );
+    }
+    if options.table_reread {
+        return Err(
+            "--page-pipeline region-native and --table-reread on are mutually exclusive".to_owned(),
+        );
+    }
+    if options.structure_reread == StructureRereadMode::On {
+        return Err(
+            "--page-pipeline region-native and --table-structure-reread on are mutually exclusive"
+                .to_owned(),
+        );
+    }
+    Ok(())
+}
+
 /// R2.5 reread-switch validation: `on` needs the frozen layout model id and
 /// the sidecar regions file; the model/regions flags are meaningless (and
 /// misleading for the identity) without the switch.
@@ -1077,77 +1126,70 @@ fn table_routing_setup(
     if !armed {
         return Ok(None);
     }
-    let manifest = match ocrx_models::layout::onnx_layout_manifest(
-        ocrx_models::layout::ONNX_LAYOUT_MODEL_ID,
-        None,
-    ) {
-        Ok(manifest) => manifest,
+    match layout_detector_setup(cache_root, options.offline) {
+        Ok(detector) => Ok(Some(ocrx_scan::app::TableRoutingSetup {
+            identity: detector.identity,
+            model_path: detector.model_path,
+            conf: detector.conf,
+        })),
         Err(error) => {
             // paddleocr-vl: the layout arm is a hard dependency of its
-            // region-native pipeline. ovisocr3: it only feeds the
-            // rescue enhancement — degrade to off with a warning so
-            // the primary model's own error semantics stay intact
-            // (exit 3 for missing model assets still dominates).
+            // region-native pipeline. ovisocr3: it only feeds the rescue
+            // enhancement — degrade to off with a warning so the primary
+            // model's own error semantics stay intact (exit 3 for missing
+            // model assets still dominates).
             if adapter == "ovisocr3" {
-                eprintln!(
-                    "warn: table-routing degraded to off for ovisocr3 (layout model not resolvable: {error})"
-                );
+                eprintln!("warn: table-routing degraded to off for ovisocr3 ({error})");
                 return Ok(None);
             }
-            return Err(format!(
-                "layout model {} is not resolvable: {error}",
-                ocrx_models::layout::ONNX_LAYOUT_MODEL_ID
-            ));
+            Err(error)
         }
-    };
-    let path = match manifest.asset_cache_path(
-        cache_root,
-        &ocrx_inference_api::AssetRole::new("layout-onnx").expect("frozen role"),
-    ) {
-        Ok(path) => path,
-        Err(error) => {
-            if adapter == "ovisocr3" {
-                eprintln!(
-                    "warn: table-routing degraded to off for ovisocr3 (layout cache path: {error})"
-                );
-                return Ok(None);
-            }
-            return Err(format!("layout cache path: {error}"));
-        }
-    };
-    if options.offline && !path.exists() {
-        if adapter == "ovisocr3" {
-            eprintln!(
-                "warn: table-routing degraded to off for ovisocr3 (offline mode, layout asset missing: {})",
-                path.display()
-            );
-            return Ok(None);
-        }
+    }
+}
+
+/// The resolved layout detector behind both layout-consuming arms: the
+/// first-party PP-DocLayoutV4_onnx manifest, its verified (or downloaded)
+/// cached asset, and the identity triple the compatibility record carries.
+struct LayoutDetectorSetup {
+    identity: ocrx_scan::compatibility::RereadOptions,
+    /// The verified cached `layout.onnx` path.
+    model_path: PathBuf,
+    /// Detection confidence threshold (manifest runtime `conf`).
+    conf: f64,
+}
+
+/// Resolves the layout detector on the hard-failure face: manifest → cache
+/// path → offline check → asset acquisition → identity. Callers decide
+/// whether a failure is fatal or degrades their arm.
+fn layout_detector_setup(cache_root: &Path, offline: bool) -> Result<LayoutDetectorSetup, String> {
+    let manifest =
+        ocrx_models::layout::onnx_layout_manifest(ocrx_models::layout::ONNX_LAYOUT_MODEL_ID, None)
+            .map_err(|error| {
+                format!(
+                    "layout model {} is not resolvable: {error}",
+                    ocrx_models::layout::ONNX_LAYOUT_MODEL_ID
+                )
+            })?;
+    let path = manifest
+        .asset_cache_path(
+            cache_root,
+            &ocrx_inference_api::AssetRole::new("layout-onnx").expect("frozen role"),
+        )
+        .map_err(|error| format!("layout cache path: {error}"))?;
+    if offline && !path.exists() {
         return Err(format!(
-            "--table-routing is armed but the layout asset is missing and offline mode forbids download: {}",
+            "the layout asset is missing and offline mode forbids download: {}",
             path.display()
         ));
     }
     let transport = ocrx_models::transport::CurlTransport;
-    let acquired = ocrx_models::layout::ensure_layout_assets(cache_root, &manifest, &transport);
-    if let Err(error) = acquired {
-        if adapter == "ovisocr3" {
-            eprintln!(
-                "warn: table-routing degraded to off for ovisocr3 (layout asset acquisition failed: {error})"
-            );
-            return Ok(None);
-        }
-        return Err(format!("layout asset acquisition failed: {error}"));
-    }
+    ocrx_models::layout::ensure_layout_assets(cache_root, &manifest, &transport)
+        .map_err(|error| format!("layout asset acquisition failed: {error}"))?;
     let mut canonical = String::new();
     for asset in &manifest.assets {
-        canonical.push_str(&format!(
-            "{}:{}
-",
-            asset.role, asset.sha256
-        ));
+        canonical.push_str(&format!("{}:{}\n", asset.role, asset.sha256));
     }
-    Ok(Some(ocrx_scan::app::TableRoutingSetup {
+    Ok(LayoutDetectorSetup {
         identity: ocrx_scan::compatibility::RereadOptions {
             layout_model_id: manifest.model.as_str().to_owned(),
             layout_assets_sha256: ocrx_output::sha256(canonical.as_bytes()),
@@ -1155,7 +1197,20 @@ fn table_routing_setup(
         },
         model_path: path,
         conf: manifest.runtime.conf,
-    }))
+    })
+}
+
+/// Region-native pipeline plan: the layout detector that finds the regions.
+/// Unlike the routing arm this never degrades — without a detector the
+/// region-native pipeline cannot run (exit 2 at the caller).
+fn region_native_setup(
+    cache_root: &Path,
+    offline: bool,
+) -> Result<ocrx_scan::app::RegionNativeSetup, String> {
+    layout_detector_setup(cache_root, offline).map(|detector| ocrx_scan::app::RegionNativeSetup {
+        identity: detector.identity,
+        model_path: detector.model_path,
+    })
 }
 
 /// R2.5/BLK-5 result identity sync: result.json reflects the effective
@@ -3098,12 +3153,52 @@ fn run_scan_via_application(options: ScanOptions) -> ! {
             }
         }
     }
-    let table_routing_setup = match table_routing_setup(&options, &resolved_adapter, &cache_root) {
-        Ok(setup) => setup,
-        Err(error) => {
-            eprintln!("error: {error}");
-            std::process::exit(2);
+    // Region-native pipeline plan D-1: the page pipeline resolves against the
+    // adapter's declared capability (the scan resolves it again from the
+    // same source — this gate only turns an unsupported request into the
+    // usage face before any asset or runtime work). On the region-native
+    // pipeline the whole-page layout arms stay disarmed: regions come from
+    // the pipeline's own layout detection.
+    let resolved_adapter_id =
+        ocrx_inference_api::AdapterId::new(&resolved_adapter).unwrap_or_else(|error| {
+            eprintln!(
+                "error code=4 kind=incompatible_binding model '{}' binds an invalid adapter id: {error}",
+                options.model
+            );
+            std::process::exit(4);
+        });
+    let page_mode =
+        match ocrx_inference::capability_of(&resolved_adapter_id).and_then(|capability| {
+            capability.resolve_page_mode(options.page_pipeline, &resolved_adapter_id)
+        }) {
+            Ok(page_mode) => page_mode,
+            Err(error) => {
+                eprintln!("error: {error}");
+                std::process::exit(2);
+            }
+        };
+    let region_native = page_mode == ocrx_inference_api::PageMode::RegionNative;
+    let table_routing_setup = if region_native {
+        None
+    } else {
+        match table_routing_setup(&options, &resolved_adapter, &cache_root) {
+            Ok(setup) => setup,
+            Err(error) => {
+                eprintln!("error: {error}");
+                std::process::exit(2);
+            }
         }
+    };
+    let region_native_setup = if region_native {
+        match region_native_setup(&cache_root, options.offline) {
+            Ok(setup) => Some(setup),
+            Err(error) => {
+                eprintln!("error: {error}");
+                std::process::exit(2);
+            }
+        }
+    } else {
+        None
     };
     let app_options = ocrx_scan::DocumentOptions {
         pdf_mode: options.pdf_mode.clone(),
@@ -3130,10 +3225,17 @@ fn run_scan_via_application(options: ScanOptions) -> ! {
             // builtins keep the trusted bootstrap behavior.
             license_accepted: !scan_is_custom,
         },
-        reread: reread.clone(),
-        structure_reread: structure_reread.clone(),
+        reread: if region_native { None } else { reread.clone() },
+        structure_reread: if region_native {
+            None
+        } else {
+            structure_reread.clone()
+        },
         structure_strict: options.structure_reread == StructureRereadMode::On,
         table_routing: table_routing_setup,
+        // D-1: the scan resolves the selector against the same capability.
+        page_pipeline: options.page_pipeline,
+        region_native: region_native_setup,
     };
     // One owner for the whole invocation (X1): the first input spawns it,
     // later documents SwitchDocument inside the port.
@@ -4121,6 +4223,9 @@ fn print_help(topic: Option<&str>) {
             println!("  --model ovisocr2|ovisocr3");
             println!("  --model-profile auto|compact|balanced|quality|reference");
             println!("  --pdf-mode auto|text|ocr");
+            println!(
+                "  --page-pipeline auto|whole-page|region-native   per-model page pipeline (default auto)"
+            );
             println!("  --quality-tier l1|l2 (default l2)");
             println!("  --device auto|cpu|metal|cuda|vulkan");
             println!("  --report text|json");
@@ -4326,6 +4431,71 @@ mod tests {
         assert_eq!(off.structure_reread, StructureRereadMode::Off);
         assert!(parse_scan_args(&["a.pdf", "--table-structure-reread", "maybe"]).is_err());
         let _ = std::fs::remove_file(&tmp);
+    }
+
+    #[test]
+    fn page_pipeline_switch_parses_and_guards_the_whole_page_arms() {
+        // Region-native pipeline plan D-1: default `auto`; every spelling
+        // parses; the whole-page rescue arms are rejected alongside an
+        // explicit region-native request (their defaults simply yield).
+        use ocrx_inference_api::PagePipelineSelector as Selector;
+        let base = parse_scan_args(&["a.pdf"]).unwrap();
+        assert_eq!(base.page_pipeline, Selector::Auto);
+        let whole = parse_scan_args(&["a.pdf", "--page-pipeline", "whole-page"]).unwrap();
+        assert_eq!(whole.page_pipeline, Selector::WholePage);
+        let native = parse_scan_args(&["a.pdf", "--page-pipeline", "region-native"]).unwrap();
+        assert_eq!(native.page_pipeline, Selector::RegionNative);
+        assert!(parse_scan_args(&["a.pdf", "--page-pipeline", "regions"]).is_err());
+        // The routing arm stays `auto` (the CLI disarms it for region-native).
+        assert_eq!(native.table_routing, super::TableRoutingSelector::Auto);
+        for (args, marker) in [
+            (
+                vec![
+                    "a.pdf",
+                    "--page-pipeline",
+                    "region-native",
+                    "--table-routing",
+                    "on",
+                ],
+                "--table-routing on are mutually exclusive",
+            ),
+            (
+                vec![
+                    "a.pdf",
+                    "--page-pipeline",
+                    "region-native",
+                    "--table-reread",
+                    "on",
+                ],
+                "--table-reread on are mutually exclusive",
+            ),
+            (
+                vec![
+                    "a.pdf",
+                    "--page-pipeline",
+                    "region-native",
+                    "--table-structure-reread",
+                    "on",
+                ],
+                "--table-structure-reread on are mutually exclusive",
+            ),
+        ] {
+            let error = parse_scan_args(&args).unwrap_err();
+            assert!(error.contains(marker), "{error}");
+            assert!(error.contains("--page-pipeline region-native"), "{error}");
+        }
+        // The same flags stay valid on the whole-page pipelines.
+        assert!(
+            parse_scan_args(&[
+                "a.pdf",
+                "--page-pipeline",
+                "whole-page",
+                "--table-routing",
+                "on"
+            ])
+            .is_ok()
+        );
+        assert!(parse_scan_args(&["a.pdf", "--table-structure-reread", "off"]).is_ok());
     }
 
     #[test]
@@ -4971,6 +5141,7 @@ mod tests {
                 model_explicit: false,
                 table_reread: false,
                 table_routing: super::TableRoutingSelector::Auto,
+                page_pipeline: ocrx_inference_api::PagePipelineSelector::Auto,
                 structure_reread: StructureRereadMode::DefaultBestEffort,
                 layout_model: None,
                 layout_regions: None,
@@ -5489,6 +5660,7 @@ mod tests {
                 table_routing_model_id: String::new(),
                 table_routing_assets_sha256: String::new(),
                 table_routing_pipeline: String::new(),
+                page_pipeline: None,
             },
         );
         // Artifacts must be intact for reuse: the md the checkpoint hashes.
@@ -7068,6 +7240,7 @@ model=ok-ft
             column_split_retry: true,
             table_reread: false,
             table_routing: super::TableRoutingSelector::Auto,
+            page_pipeline: ocrx_inference_api::PagePipelineSelector::Auto,
             rescue_model: None,
             structure_reread: StructureRereadMode::DefaultBestEffort,
             layout_model: None,
@@ -7813,6 +7986,7 @@ model=ok-ft
                 model_explicit: false,
                 table_reread: false,
                 table_routing: super::TableRoutingSelector::Auto,
+                page_pipeline: ocrx_inference_api::PagePipelineSelector::Auto,
                 structure_reread: StructureRereadMode::DefaultBestEffort,
                 layout_model: None,
                 layout_regions: None,

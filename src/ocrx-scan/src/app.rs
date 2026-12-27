@@ -153,6 +153,16 @@ pub struct DocumentOptions {
     /// verified the cached asset, and carried the detector path. `None` =
     /// disarmed (the byte-identical no-routing path).
     pub table_routing: Option<TableRoutingSetup>,
+    /// Region-native pipeline plan D-1: `--page-pipeline auto|whole-page|
+    /// region-native` (default `auto` = the adapter's declared default page
+    /// mode). Resolved against the adapter's capability profile at document
+    /// start; `region-native` on an adapter without region tasks is a usage
+    /// error.
+    pub page_pipeline: ocrx_inference_api::PagePipelineSelector,
+    /// The resolved region-native setup (`Some` = the CLI resolved the ONNX
+    /// layout manifest for the effective region-native pipeline and carried
+    /// the detector path). `None` on the whole-page path.
+    pub region_native: Option<RegionNativeSetup>,
 }
 
 /// The resolved table-routing setup carried from the CLI into the scan
@@ -166,6 +176,16 @@ pub struct TableRoutingSetup {
     pub model_path: std::path::PathBuf,
     /// Detection confidence threshold (manifest runtime `conf`).
     pub conf: f64,
+}
+
+/// The resolved region-native setup carried from the CLI into the scan
+/// (`DocumentOptions.region_native`): the layout detector that finds the
+/// regions, with its identity for the page-pipeline record (D-8).
+#[derive(Debug, Clone)]
+pub struct RegionNativeSetup {
+    pub identity: crate::compatibility::RereadOptions,
+    /// The verified cached `layout.onnx` path.
+    pub model_path: std::path::PathBuf,
 }
 
 impl Default for DocumentOptions {
@@ -190,6 +210,8 @@ impl Default for DocumentOptions {
             structure_reread: None,
             structure_strict: false,
             table_routing: None,
+            page_pipeline: ocrx_inference_api::PagePipelineSelector::Auto,
+            region_native: None,
         }
     }
 }
@@ -626,6 +648,72 @@ impl ScanApplication {
         })?;
         let adapter = AdapterId::new(&options.adapter).expect("CLI-resolved adapter id is valid");
         let pack = crate::ocr::prompt::pack_for_adapter(&adapter);
+        // Region-native pipeline plan D-1/D-8: the page pipeline resolves
+        // against the adapter's declared capability before any page work —
+        // it decides the runtime's image budget at prepare, the identity of
+        // every page product, and (from P1-4) the per-page branch.
+        let capability = match service.capability(&adapter) {
+            Ok(capability) => capability,
+            Err(error) => {
+                return Ok(failure(
+                    3,
+                    "page_pipeline",
+                    "adapter capability could not be resolved",
+                    Some(error.to_string()),
+                ));
+            }
+        };
+        let page_mode = match capability.resolve_page_mode(options.page_pipeline, &adapter) {
+            Ok(page_mode) => page_mode,
+            Err(error) => {
+                return Ok(failure(
+                    2,
+                    "usage",
+                    "the requested page pipeline is not available for this model",
+                    Some(error.to_string()),
+                ));
+            }
+        };
+        let region_native = page_mode == ocrx_inference_api::PageMode::RegionNative;
+        let page_pipeline: Option<ocrx_output::PagePipelineIdentity> = if region_native {
+            let Some(setup) = options.region_native.as_ref() else {
+                return Ok(failure(
+                    3,
+                    "page_pipeline",
+                    "region-native page pipeline requested without a resolved layout model",
+                    Some(
+                        "internal wiring bug: the CLI must resolve the layout model first"
+                            .to_owned(),
+                    ),
+                ));
+            };
+            match crate::pipeline::page_pipeline_identity(&capability, &setup.identity) {
+                Ok(identity) => Some(identity),
+                Err(error) => {
+                    return Ok(failure(
+                        3,
+                        "page_pipeline",
+                        "the adapter's capability profile cannot run the region-native pipeline",
+                        Some(error.to_string()),
+                    ));
+                }
+            }
+        } else {
+            None
+        };
+        // Region-native pipeline: P1-1 wires the switch, the capability
+        // resolution and the identity only; the per-page branch lands with
+        // P1-4. Until then the pipeline fails loudly before any page work
+        // instead of silently decoding whole pages under a region-native
+        // identity.
+        if region_native {
+            return Ok(failure(
+                3,
+                "page_pipeline",
+                "region-native page pipeline is not implemented yet",
+                Some("the per-page region-native branch lands with P1-4".to_owned()),
+            ));
+        }
         let side = ScanOcrSide {
             prompt_id: pack.id.to_owned(),
             prompt_version: pack.version.to_owned(),
@@ -684,6 +772,7 @@ impl ScanApplication {
             } else {
                 String::new()
             },
+            page_pipeline: page_pipeline.clone(),
         };
         let statik: Option<StaticInferenceIdentity> = if shared_prepared.is_none() {
             service
@@ -953,10 +1042,13 @@ impl ScanApplication {
                     })?,
                     requested_profile: options.requested_profile.clone(),
                     requested_device: options.requested_device.clone(),
-                    // The scan-level budget stays a fixed number here; a
-                    // range the adapter declares is for the region-native
-                    // pipeline to select.
-                    image_budget: ocrx_inference_api::ImageBudget::Fixed(options.max_image_tokens),
+                    // Whole-page: the scan-level fixed budget (unchanged).
+                    // Region-native: the budget the adapter declares.
+                    image_budget: crate::pipeline::runtime_image_budget(
+                        &capability,
+                        region_native,
+                        options.max_image_tokens,
+                    ),
                     context_size: options.context_size,
                     install: options.install,
                 };
@@ -1124,7 +1216,8 @@ impl ScanApplication {
                     options.structure_reread.as_ref(),
                     structure_identity.as_ref(),
                 )
-                .with_regions_identity(&regions_identity),
+                .with_regions_identity(&regions_identity)
+                .with_page_pipeline(page_pipeline.as_ref()),
             );
             let config = WindowConfig {
                 structure_identity_slot: Some(structure_identity_slot.clone()),
@@ -1775,6 +1868,7 @@ fn _planned_used() -> bool {
 mod tests {
     use super::*;
     use crate::test_support::identity;
+    use ocrx_inference_api::CapabilityProfile;
     use std::cell::RefCell;
     use std::rc::Rc;
 
@@ -1859,6 +1953,9 @@ mod tests {
         /// BLK-2 knob: static identity override (differs from the session's
         /// identity to force a final-compare mismatch).
         static_override: Option<StaticInferenceIdentity>,
+        /// Region-native pipeline knob: the capability profile `capability()`
+        /// reports (`None` = the whole-page default profile).
+        capability: Option<ocrx_inference_api::CapabilityProfile>,
     }
 
     impl InferenceService for FakeService {
@@ -1878,6 +1975,13 @@ mod tests {
 
         fn decode_generation(&self) -> u32 {
             2
+        }
+
+        fn capability(
+            &self,
+            _adapter: &AdapterId,
+        ) -> Result<CapabilityProfile, ocrx_inference_api::InferenceError> {
+            Ok(self.capability.clone().unwrap_or_default())
         }
 
         fn static_identity(
@@ -1913,6 +2017,7 @@ mod tests {
             prepares: Rc::clone(&prepares),
             session,
             static_override: None,
+            capability: None,
         };
         let mut renderer = FakeRenderer;
         let mut app = ScanApplication::new();
@@ -1971,6 +2076,7 @@ mod tests {
             prepares: Rc::clone(&prepares),
             session,
             static_override: None,
+            capability: None,
         };
         let mut renderer = FakeRenderer;
         let mut app = ScanApplication::new();
@@ -2041,6 +2147,7 @@ mod tests {
             prepares: Rc::clone(&prepares),
             session,
             static_override: None,
+            capability: None,
         };
         let mut renderer = FakeRenderer;
         let mut app = ScanApplication::new();
@@ -2179,6 +2286,13 @@ mod tests {
             2
         }
 
+        fn capability(
+            &self,
+            _adapter: &AdapterId,
+        ) -> Result<CapabilityProfile, ocrx_inference_api::InferenceError> {
+            Ok(CapabilityProfile::default())
+        }
+
         fn static_identity(
             &self,
             _model: &ocrx_inference_api::ModelId,
@@ -2243,6 +2357,233 @@ mod tests {
         let _ = std::fs::remove_dir_all(root);
     }
 
+    /// A capability profile that can run region-native (one in-prompt text
+    /// task, the projector range, batch depth 4).
+    fn region_capable_profile() -> CapabilityProfile {
+        CapabilityProfile {
+            region_tasks: vec![ocrx_inference_api::RegionTaskSpec {
+                kind: ocrx_inference_api::RegionKind::Text,
+                prompt: "<|begin_of_sentence|>User: <__media__>OCR:\nAssistant:\n".to_owned(),
+                max_output_tokens: 64,
+            }],
+            image_budget: Some(ocrx_inference_api::ImageBudget::Range {
+                min_tokens: 144,
+                max_tokens: 1280,
+            }),
+            region_batch_depth: 4,
+            ..CapabilityProfile::default()
+        }
+    }
+
+    #[test]
+    fn default_page_pipeline_writes_whole_page_products_without_the_pipeline_field() {
+        // D-8/G4: `auto` on an adapter that declares region tasks but
+        // defaults to whole-page decodes exactly as before — the page
+        // checkpoint carries no page_pipeline field and the runtime loads
+        // with the scan-level fixed budget.
+        let root = std::env::temp_dir().join(format!("ocrx-app-rn-off-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let input = root.join("doc.pdf");
+        std::fs::write(&input, b"pdf-bytes").unwrap();
+        let output = root.join("out");
+        let mut pdf = FakePdf::new();
+        let session = crate::window_tests::FakeSession::with_depth(1);
+        session.core.push(
+            2,
+            crate::window_tests::Program {
+                text: "ocr body for page 2".into(),
+                finish: ocrx_inference_api::FinishReason::Eos,
+            },
+        );
+        let mut service = FakeService {
+            prepares: Rc::new(RefCell::new(0_usize)),
+            session,
+            static_override: None,
+            capability: Some(region_capable_profile()),
+        };
+        let mut renderer = FakeRenderer;
+        let outcome = ScanApplication::new()
+            .run(
+                std::slice::from_ref(&input),
+                &|_| output.clone(),
+                &DocumentOptions {
+                    page_pipeline: ocrx_inference_api::PagePipelineSelector::Auto,
+                    ..options()
+                },
+                &mut pdf,
+                &mut renderer,
+                &mut service,
+                &CommitRecorder::disabled(),
+                &CancellationToken::new(),
+                &mut |_| {},
+            )
+            .unwrap();
+        let document = &outcome.documents[0];
+        assert!(document.failure.is_none(), "{:?}", document.failure);
+        assert_eq!(document.summary.completed_pages, 3);
+        let checkpoint = std::fs::read_to_string(output.join("page-0002.checkpoint")).unwrap();
+        assert!(
+            !checkpoint.contains("page_pipeline"),
+            "whole-page products must omit the field: {checkpoint}"
+        );
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn region_native_on_an_adapter_without_region_tasks_is_a_usage_failure() {
+        let root = std::env::temp_dir().join(format!("ocrx-app-rn-usage-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let input = root.join("doc.pdf");
+        std::fs::write(&input, b"pdf-bytes").unwrap();
+        let output = root.join("out");
+        let mut pdf = FakePdf::new();
+        let session = crate::window_tests::FakeSession::with_depth(1);
+        let mut service = FakeService {
+            prepares: Rc::new(RefCell::new(0_usize)),
+            session,
+            static_override: None,
+            capability: None,
+        };
+        let mut renderer = FakeRenderer;
+        let outcome = ScanApplication::new()
+            .run(
+                std::slice::from_ref(&input),
+                &|_| output.clone(),
+                &DocumentOptions {
+                    page_pipeline: ocrx_inference_api::PagePipelineSelector::RegionNative,
+                    ..options()
+                },
+                &mut pdf,
+                &mut renderer,
+                &mut service,
+                &CommitRecorder::disabled(),
+                &CancellationToken::new(),
+                &mut |_| {},
+            )
+            .unwrap();
+        let failure = outcome.documents[0]
+            .failure
+            .as_ref()
+            .expect("usage failure surfaces");
+        assert_eq!(failure.code, 2);
+        assert_eq!(failure.kind, "usage");
+        assert!(
+            failure
+                .cause
+                .as_deref()
+                .unwrap_or_default()
+                .contains("region-native"),
+            "{failure:?}"
+        );
+        // Nothing was decoded and no page product was written.
+        assert!(!output.join("page-0001.md").is_file());
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn region_native_without_a_resolved_layout_model_is_a_startup_failure() {
+        let root = std::env::temp_dir().join(format!("ocrx-app-rn-wiring-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let input = root.join("doc.pdf");
+        std::fs::write(&input, b"pdf-bytes").unwrap();
+        let output = root.join("out");
+        let mut pdf = FakePdf::new();
+        let session = crate::window_tests::FakeSession::with_depth(1);
+        let mut service = FakeService {
+            prepares: Rc::new(RefCell::new(0_usize)),
+            session,
+            static_override: None,
+            capability: Some(region_capable_profile()),
+        };
+        let mut renderer = FakeRenderer;
+        let outcome = ScanApplication::new()
+            .run(
+                std::slice::from_ref(&input),
+                &|_| output.clone(),
+                &DocumentOptions {
+                    page_pipeline: ocrx_inference_api::PagePipelineSelector::RegionNative,
+                    region_native: None,
+                    ..options()
+                },
+                &mut pdf,
+                &mut renderer,
+                &mut service,
+                &CommitRecorder::disabled(),
+                &CancellationToken::new(),
+                &mut |_| {},
+            )
+            .unwrap();
+        let failure = outcome.documents[0]
+            .failure
+            .as_ref()
+            .expect("startup failure surfaces");
+        assert_eq!(failure.code, 3);
+        assert_eq!(failure.kind, "page_pipeline");
+        assert!(
+            failure.message.contains("without a resolved layout model"),
+            "{failure:?}"
+        );
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn region_native_with_a_resolved_layout_model_fails_loudly_until_p1_4() {
+        // P1-1 seam: switch, capability and identity resolve; the per-page
+        // branch is P1-4. The pipeline must refuse before any page work —
+        // never decode whole pages under a region-native identity.
+        let root = std::env::temp_dir().join(format!("ocrx-app-rn-pending-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let input = root.join("doc.pdf");
+        std::fs::write(&input, b"pdf-bytes").unwrap();
+        let output = root.join("out");
+        let mut pdf = FakePdf::new();
+        let session = crate::window_tests::FakeSession::with_depth(1);
+        let mut service = FakeService {
+            prepares: Rc::new(RefCell::new(0_usize)),
+            session,
+            static_override: None,
+            capability: Some(region_capable_profile()),
+        };
+        let mut renderer = FakeRenderer;
+        let outcome = ScanApplication::new()
+            .run(
+                std::slice::from_ref(&input),
+                &|_| output.clone(),
+                &DocumentOptions {
+                    page_pipeline: ocrx_inference_api::PagePipelineSelector::RegionNative,
+                    region_native: Some(RegionNativeSetup {
+                        identity: crate::compatibility::RereadOptions {
+                            layout_model_id: "PP-DocLayoutV4_onnx".to_owned(),
+                            layout_assets_sha256: "abc".to_owned(),
+                            regions_path: std::path::PathBuf::new(),
+                        },
+                        model_path: std::path::PathBuf::from("layout.onnx"),
+                    }),
+                    ..options()
+                },
+                &mut pdf,
+                &mut renderer,
+                &mut service,
+                &CommitRecorder::disabled(),
+                &CancellationToken::new(),
+                &mut |_| {},
+            )
+            .unwrap();
+        let failure = outcome.documents[0]
+            .failure
+            .as_ref()
+            .expect("the seam refuses before page work");
+        assert_eq!(failure.code, 3);
+        assert_eq!(failure.kind, "page_pipeline");
+        assert!(failure.message.contains("not implemented"), "{failure:?}");
+        assert!(!output.join("page-0001.md").is_file());
+        let _ = std::fs::remove_dir_all(root);
+    }
+
     #[test]
     fn per_document_telemetry_delta_isolates_contributions() {
         // Two OCR documents share one session; each document's delta covers
@@ -2276,6 +2617,7 @@ mod tests {
             prepares: Rc::clone(&prepares),
             session,
             static_override: None,
+            capability: None,
         };
         let mut renderer = FakeRenderer;
         let mut app = ScanApplication::new();
@@ -2360,6 +2702,7 @@ mod tests {
             prepares: Rc::clone(&prepares),
             session,
             static_override: None,
+            capability: None,
         };
         let mut renderer = FakeRenderer;
         let mut app = ScanApplication::new();
@@ -2438,6 +2781,7 @@ mod tests {
             prepares: Rc::clone(&prepares),
             session,
             static_override: None,
+            capability: None,
         };
         let mut renderer = FakeRenderer;
         let mut app = ScanApplication::new();
@@ -2547,6 +2891,7 @@ mod tests {
             prepares: Rc::clone(&prepares),
             session,
             static_override: None,
+            capability: None,
         };
         // static_identity must report the batch_depth-8 identity (matching
         // the seeded checkpoint) so pre-compare passes; the session's
@@ -2625,6 +2970,7 @@ mod tests {
             prepares: Rc::clone(&prepares),
             session,
             static_override: None,
+            capability: None,
         };
         let mut renderer = FakeRenderer;
         let mut app = ScanApplication::new();
@@ -2711,6 +3057,7 @@ mod tests {
             prepares: Rc::clone(&prepares),
             session,
             static_override: None,
+            capability: None,
         };
         let mut renderer = FakeRenderer;
         let mut app = ScanApplication::new();
@@ -2809,6 +3156,7 @@ mod tests {
             prepares: Rc::clone(&prepares),
             session,
             static_override: None,
+            capability: None,
         };
         let mut renderer = FakeRenderer;
         let mut app = ScanApplication::new();
@@ -2891,6 +3239,7 @@ mod tests {
             prepares: Rc::clone(&prepares),
             session,
             static_override: None,
+            capability: None,
         };
         let mut renderer = FakeRenderer;
         let mut app = ScanApplication::new();
@@ -2958,6 +3307,7 @@ mod tests {
             prepares: Rc::clone(&prepares),
             session,
             static_override: None,
+            capability: None,
         };
         let mut renderer = FakeRenderer;
         let mut app = ScanApplication::new();

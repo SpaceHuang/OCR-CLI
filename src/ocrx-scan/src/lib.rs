@@ -12,6 +12,7 @@ pub mod compatibility;
 pub mod ladder;
 pub mod native;
 pub mod ocr;
+pub mod pipeline;
 pub mod plan;
 pub mod render;
 

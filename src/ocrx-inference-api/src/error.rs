@@ -23,6 +23,9 @@ pub enum InferenceError {
     HashMismatch(String),
     /// The model↔adapter↔runtime binding disagrees with the static registry.
     IncompatibleBinding(String),
+    /// The adapter cannot serve the requested capability (a page pipeline it
+    /// declares no region tasks for).
+    UnsupportedCapability(String),
     /// Downloading is required but the request is offline.
     Offline,
     /// A non-interactive download was attempted without license acceptance.
@@ -62,6 +65,7 @@ impl InferenceError {
             Self::MissingAsset(_) => "missing_asset",
             Self::HashMismatch(_) => "hash_mismatch",
             Self::IncompatibleBinding(_) => "incompatible_binding",
+            Self::UnsupportedCapability(_) => "unsupported_capability",
             Self::Offline => "offline",
             Self::LicenseRequired => "license_required",
             Self::InsufficientDisk(_) => "insufficient_disk",
@@ -87,6 +91,7 @@ impl InferenceError {
             | Self::MissingAsset(detail)
             | Self::HashMismatch(detail)
             | Self::IncompatibleBinding(detail)
+            | Self::UnsupportedCapability(detail)
             | Self::InsufficientDisk(detail)
             | Self::Transport(detail)
             | Self::DeviceUnavailable(detail)
@@ -125,6 +130,7 @@ mod tests {
             InferenceError::MissingAsset("model".into()),
             InferenceError::HashMismatch("model".into()),
             InferenceError::IncompatibleBinding("wrapper".into()),
+            InferenceError::UnsupportedCapability("region-native".into()),
             InferenceError::Offline,
             InferenceError::LicenseRequired,
             InferenceError::InsufficientDisk("1GiB".into()),

@@ -1,0 +1,151 @@
+//! Region-native page pipeline (plan `docs/develop/paddleocr-vl-region-native-pipeline-plan-2026-12-26.md`,
+//! §3): layout detection → one task per region → assembly.
+//!
+//! P1-1 lays the identity seam only: the behavior version entering the
+//! compatibility record (D-8) and the identity builder the scan feeds from
+//! the adapter's capability profile. Planning, decoding and assembly land
+//! with P1-3/P1-4.
+
+/// Pipeline behavior version (D-8): bump whenever a region-native page's
+/// output can change for the same inputs — a prompt, crop rule, assembly
+/// rule, decode retry, or post-processing change. Written into
+/// [`ocrx_output::PagePipelineIdentity::version`] only when the effective
+/// page mode is region-native.
+pub const PAGE_PIPELINE_VERSION: &str = "region-native-v1";
+
+use ocrx_inference_api::{CapabilityProfile, ImageBudget};
+use ocrx_output::PagePipelineIdentity;
+
+use crate::compatibility::RereadOptions;
+
+/// Builds the page-pipeline identity (D-8) for a region-native run from the
+/// adapter's capability profile and the resolved layout model identity
+/// (`layout_model_id` + `layout_assets_sha256`; the regions path of
+/// [`RereadOptions`] plays no part — region-native detects per page).
+///
+/// # Errors
+///
+/// [`ocrx_inference_api::InferenceError::UnsupportedCapability`] when the
+/// profile cannot run region-native: no region tasks, an image budget it
+/// does not declare, or region prompts mixing image placements.
+pub fn page_pipeline_identity(
+    profile: &CapabilityProfile,
+    layout: &RereadOptions,
+) -> Result<PagePipelineIdentity, ocrx_inference_api::InferenceError> {
+    let image_budget = profile.image_budget.ok_or_else(|| {
+        ocrx_inference_api::InferenceError::UnsupportedCapability(
+            "region-native pipeline needs an adapter-declared image budget".to_owned(),
+        )
+    })?;
+    let placement = profile.image_placement().ok_or_else(|| {
+        ocrx_inference_api::InferenceError::UnsupportedCapability(
+            "region-native pipeline needs region tasks with one image placement".to_owned(),
+        )
+    })?;
+    Ok(PagePipelineIdentity {
+        version: PAGE_PIPELINE_VERSION.to_owned(),
+        image_min_tokens: image_budget.min_tokens(),
+        image_max_tokens: image_budget.max_tokens(),
+        image_placement: placement.as_str().to_owned(),
+        batch_depth: profile.region_batch_depth,
+        layout_model_id: layout.layout_model_id.clone(),
+        layout_assets_sha256: layout.layout_assets_sha256.clone(),
+    })
+}
+
+/// The image token budget the runtime loads with: the adapter's declared
+/// budget on the region-native path, the scan-level fixed budget otherwise
+/// (whole-page products stay byte-identical — P0-4/G1: on the pinned runtime
+/// both load the same projector limits for PaddleOCR-VL).
+#[must_use]
+pub fn runtime_image_budget(
+    profile: &CapabilityProfile,
+    region_native: bool,
+    scan_max_image_tokens: u32,
+) -> ImageBudget {
+    if region_native {
+        profile
+            .image_budget
+            .unwrap_or(ImageBudget::Fixed(scan_max_image_tokens))
+    } else {
+        ImageBudget::Fixed(scan_max_image_tokens)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ocrx_inference_api::{PageMode, RegionKind, RegionTaskSpec};
+
+    fn profile(budget: Option<ImageBudget>) -> CapabilityProfile {
+        CapabilityProfile {
+            page_mode: PageMode::RegionNative,
+            region_tasks: vec![RegionTaskSpec {
+                kind: RegionKind::Text,
+                prompt: "<|begin_of_sentence|>User: <__media__>OCR:\nAssistant:\n".to_owned(),
+                max_output_tokens: 64,
+            }],
+            image_budget: budget,
+            region_batch_depth: 4,
+            ..CapabilityProfile::default()
+        }
+    }
+
+    fn layout() -> RereadOptions {
+        RereadOptions {
+            layout_model_id: "PP-DocLayoutV4_onnx".to_owned(),
+            layout_assets_sha256: "abc".to_owned(),
+            regions_path: std::path::PathBuf::new(),
+        }
+    }
+
+    #[test]
+    fn identity_carries_every_region_decode_input() {
+        let identity = page_pipeline_identity(
+            &profile(Some(ImageBudget::Range {
+                min_tokens: 144,
+                max_tokens: 1280,
+            })),
+            &layout(),
+        )
+        .unwrap();
+        assert_eq!(identity.version, "region-native-v1");
+        assert_eq!(identity.image_min_tokens, 144);
+        assert_eq!(identity.image_max_tokens, 1280);
+        assert_eq!(identity.image_placement, "in_prompt");
+        assert_eq!(identity.batch_depth, 4);
+        assert_eq!(identity.layout_model_id, "PP-DocLayoutV4_onnx");
+        assert_eq!(identity.layout_assets_sha256, "abc");
+    }
+
+    #[test]
+    fn an_incomplete_profile_yields_no_identity() {
+        assert!(matches!(
+            page_pipeline_identity(&profile(None), &layout()),
+            Err(ocrx_inference_api::InferenceError::UnsupportedCapability(_))
+        ));
+        assert!(matches!(
+            page_pipeline_identity(&CapabilityProfile::default(), &layout()),
+            Err(ocrx_inference_api::InferenceError::UnsupportedCapability(_))
+        ));
+    }
+
+    #[test]
+    fn the_runtime_budget_follows_the_page_mode() {
+        let range = ImageBudget::Range {
+            min_tokens: 144,
+            max_tokens: 1280,
+        };
+        let declared = profile(Some(range));
+        assert_eq!(runtime_image_budget(&declared, true, 1024), range);
+        assert_eq!(
+            runtime_image_budget(&declared, false, 1024),
+            ImageBudget::Fixed(1024)
+        );
+        // No declared budget: the scan-level number on either path.
+        assert_eq!(
+            runtime_image_budget(&profile(None), true, 2048),
+            ImageBudget::Fixed(2048)
+        );
+    }
+}

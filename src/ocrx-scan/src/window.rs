@@ -892,6 +892,7 @@ fn resume_side(compatibility: &ScanCompatibility) -> ScanOcrSide {
             table_routing_model_id: ocr.table_routing_model_id.clone(),
             table_routing_assets_sha256: ocr.table_routing_assets_sha256.clone(),
             table_routing_pipeline: ocr.table_routing_pipeline.clone(),
+            page_pipeline: ocr.page_pipeline.clone(),
         },
         None => ScanOcrSide {
             prompt_id: String::new(),
@@ -915,6 +916,7 @@ fn resume_side(compatibility: &ScanCompatibility) -> ScanOcrSide {
             table_routing_model_id: String::new(),
             table_routing_assets_sha256: String::new(),
             table_routing_pipeline: String::new(),
+            page_pipeline: None,
         },
     }
 }
