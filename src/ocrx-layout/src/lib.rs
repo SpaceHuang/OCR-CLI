@@ -9,8 +9,9 @@
 //! `LayoutDetector::detect` does that for the whole-page routing path;
 //! `LayoutDetector::detect_full` additionally returns the unfiltered rows
 //! with the relation and reading-order logits, which the region-native page
-//! pipeline's post-processing consumes. Business concerns (which regions
-//! route to which VLM task, markdown assembly) belong to `ocrx-scan`.
+//! pipeline's post-processing ([`postprocess`]) consumes. Business concerns
+//! (which regions route to which VLM task, markdown assembly) belong to
+//! `ocrx-scan`.
 //!
 //! Coordinate contract (spike-verified 2026-12-09 against OmniDocBench GT,
 //! IoU ≈ 1.0 on table regions): the graph is queried with
@@ -19,6 +20,12 @@
 //! graph-internal rescale semantics stay out of the picture entirely.
 
 pub mod detector;
+pub mod postprocess;
+
+pub use postprocess::{
+    Candidate, PostProcessConfig, PostProcessError, Quad, Region, compute_reading_order,
+    compute_reading_order_f64, crop_rect, post_process,
+};
 
 /// The 25-label vocabulary of PP-DocLayoutV4 (the model's `inference.yml`
 /// `label_list`, order = class id order). The first [`ROUTING_LABEL_COUNT`]
