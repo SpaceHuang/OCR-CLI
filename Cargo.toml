@@ -13,6 +13,7 @@ members = [
     "src/ocrx-ovisocr2",
     "src/ocrx-ovisocr3",
     "src/ocrx-paddleocrvl",
+    "src/ocrx-otsl",
     "src/ocrx-layout",
     "src/ocrx-table-structure",
     "src/ocrx-scan",

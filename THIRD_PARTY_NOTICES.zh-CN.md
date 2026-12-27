@@ -46,6 +46,20 @@ OCR-CLI 使用 PaddleOCR-VL 作为受支持的 OCR 模型（与 Ovis 家族并�
 
 GGUF 模型与 `mmproj` 文件不属于 OCR-CLI 源代码许可的一部分。用户与分发者必须保留上游模型元数据，并遵守所用确切模型 revision 的条款。除非已对该次发布审阅其来源、许可与再分发状态，否则模型文件不得随 OCR-CLI 发布物再分发。
 
+## PaddleX（移植源码）
+
+PaddleOCR-VL 集成的区域原生页面流水线以 Rust 复现了 PaddleX（该模型所针对的推理框架）的部分代码，而不是依赖它。移植文件保留了上游的版权与许可头。
+
+- 项目：[PaddlePaddle/PaddleX](https://github.com/PaddlePaddle/PaddleX)
+- 源文件：[`paddlex/inference/pipelines/paddleocr_vl/utils.py`](https://github.com/PaddlePaddle/PaddleX/blob/2528f22/paddlex/inference/pipelines/paddleocr_vl/utils.py)
+- 钉定提交：`2528f22`
+- 版权：(c) 2024 PaddlePaddle Authors
+- 许可：Apache License 2.0（`Apache-2.0`）；见该提交下的上游 [`LICENSE`](https://github.com/PaddlePaddle/PaddleX/blob/2528f22/LICENSE)。该提交没有 `NOTICE` 文件，版权声明即源文件头。
+- 移植代码：
+  - [`src/ocrx-otsl/src/official.rs`](src/ocrx-otsl/src/official.rs)：`convert_otsl_to_html` 及其辅助函数 `otsl_pad_to_sqr_v2`、`otsl_extract_tokens_and_text`、`otsl_parse_texts`、`export_to_html`，由 Python 译为 Rust。与上游的差异列在该文件顶部；在全部 104 张验证表上输出与上游一致。
+
+OCR-CLI 源代码同样按 Apache License 2.0 分发，因此移植代码保留上游许可并附带本声明。
+
 ## llama.cpp 与 libmtmd
 
 OCR-CLI 通过 Rust 绑定使用 llama.cpp 进行本地推理，并使用 llama.cpp 的多模态/MTMD 功能处理文档图像和多模态投影器。

@@ -966,6 +966,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "ocrx-otsl"
+version = "0.2.1"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "ocrx-output"
 version = "0.2.1"
 dependencies = [
@@ -997,6 +1004,7 @@ name = "ocrx-paddleocrvl"
 version = "0.2.1"
 dependencies = [
  "ocrx-inference-api",
+ "ocrx-otsl",
 ]
 
 [[package]]

@@ -46,6 +46,20 @@ OCR-CLI uses PaddleOCR-VL as a supported OCR model (added alongside the Ovis fam
 
 The GGUF model and `mmproj` files are not part of the OCR-CLI source-code license. Users and distributors must retain the upstream model metadata and comply with the terms of the exact model revision being used. Model files must not be redistributed with an OCR-CLI release unless their provenance, license, and redistribution status have been reviewed for that release.
 
+## PaddleX (ported source)
+
+The PaddleOCR-VL integration's region-native page pipeline reproduces parts of PaddleX — the inference framework the model is trained for — in Rust instead of depending on it. Ported files keep the upstream copyright and license header.
+
+- Project: [PaddlePaddle/PaddleX](https://github.com/PaddlePaddle/PaddleX)
+- Source file: [`paddlex/inference/pipelines/paddleocr_vl/utils.py`](https://github.com/PaddlePaddle/PaddleX/blob/2528f22/paddlex/inference/pipelines/paddleocr_vl/utils.py)
+- Pinned revision: `2528f22`
+- Copyright: (c) 2024 PaddlePaddle Authors
+- License: Apache License 2.0 (`Apache-2.0`); see the upstream [`LICENSE`](https://github.com/PaddlePaddle/PaddleX/blob/2528f22/LICENSE) at that revision. The revision carries no `NOTICE` file; the copyright notice is the source file header.
+- Ported code:
+  - [`src/ocrx-otsl/src/official.rs`](src/ocrx-otsl/src/official.rs): `convert_otsl_to_html` with its helpers `otsl_pad_to_sqr_v2`, `otsl_extract_tokens_and_text`, `otsl_parse_texts` and `export_to_html`, translated to Rust. The differences from upstream are listed at the top of that file; the output is identical to upstream on all 104 validation tables.
+
+OCR-CLI source code is distributed under the same Apache License 2.0, so the ported code keeps its upstream license and this attribution.
+
 ## llama.cpp and libmtmd
 
 OCR-CLI uses llama.cpp through Rust bindings for local inference and uses the llama.cpp multimodal/MTMD functionality to process document images and the multimodal projector.
