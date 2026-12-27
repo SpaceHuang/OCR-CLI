@@ -38,6 +38,9 @@ pub struct DecodedRegion {
     /// The frozen sampling retry fired: the first decode hit a repetition
     /// loop, came back empty, or (a table) would not convert.
     pub retried: bool,
+    /// Tokens generated for the region: the last progress count (the
+    /// runtime reports counts on its progress channel; the window path's
+    /// `usage` stays at zero) or the usage count, whichever is larger.
     pub output_tokens: u64,
     pub think_blocks_stripped: u32,
     /// Characters of the region's text.
@@ -178,6 +181,10 @@ impl<'a> RegionDecoder<'a> {
         let mut errors: Vec<Option<String>> = vec![None; tasks.len()];
         let mut retried = vec![false; tasks.len()];
         let mut window_fallbacks = 0_usize;
+        // Output tokens per task, from the progress events (the runtime
+        // reports token counts on its progress channel; the window path's
+        // `usage` stays at zero).
+        let mut tokens = vec![0_u64; tasks.len()];
 
         for range in batch_ranges(tasks.len(), self.depth) {
             if cancellation.is_cancelled() {
@@ -200,6 +207,7 @@ impl<'a> RegionDecoder<'a> {
                         request,
                         &mut responses,
                         &mut errors,
+                        &mut tokens,
                         cancellation,
                         progress,
                     );
@@ -208,9 +216,14 @@ impl<'a> RegionDecoder<'a> {
             }
             let indexes: Vec<usize> = built.iter().map(|(index, _)| *index).collect();
             let requests = built.into_iter().map(|(_, request)| request).collect();
-            let results =
-                self.session
-                    .submit_window(requests, cancellation, &mut |_slot, event| progress(event));
+            let results = self
+                .session
+                .submit_window(requests, cancellation, &mut |slot, event| {
+                    if let Some(index) = indexes.get(slot) {
+                        tokens[*index] = tokens[*index].max(u64::from(event.generated_tokens));
+                    }
+                    progress(event);
+                });
             let mut depth1 = false;
             for (slot, result) in results.into_iter().enumerate() {
                 let index = indexes[slot];
@@ -235,6 +248,7 @@ impl<'a> RegionDecoder<'a> {
                             request,
                             &mut responses,
                             &mut errors,
+                            &mut tokens,
                             cancellation,
                             progress,
                         ),
@@ -255,8 +269,14 @@ impl<'a> RegionDecoder<'a> {
                 continue;
             }
             retried[index] = true;
+            let retry_tokens = &mut tokens[index];
             let retry = build_request(task, image, self.page, Some(frozen_retry_sampling()), true)
-                .and_then(|request| self.session.submit(request, cancellation, progress));
+                .and_then(|request| {
+                    self.session.submit(request, cancellation, &mut |event| {
+                        *retry_tokens = (*retry_tokens).max(u64::from(event.generated_tokens));
+                        progress(event);
+                    })
+                });
             let chosen = match retry {
                 Ok(second) if block_markdown(task, &second.text, policy).is_some() => second,
                 _ => first,
@@ -289,7 +309,7 @@ impl<'a> RegionDecoder<'a> {
                         text,
                         finish: Some(response.finish_reason),
                         retried: was_retried,
-                        output_tokens: response.usage.output_tokens,
+                        output_tokens: response.usage.output_tokens.max(tokens[index]),
                         think_blocks_stripped: response.think_blocks_stripped,
                         error: None,
                     });
@@ -327,16 +347,23 @@ impl<'a> RegionDecoder<'a> {
         decode
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn submit_one(
         &mut self,
         index: usize,
         request: TaskRequest,
         responses: &mut [Option<TaskResponse>],
         errors: &mut [Option<String>],
+        tokens: &mut [u64],
         cancellation: &CancellationToken,
         progress: &mut dyn FnMut(GenerationProgress),
     ) {
-        match self.session.submit(request, cancellation, progress) {
+        let seen = &mut tokens[index];
+        let outcome = self.session.submit(request, cancellation, &mut |event| {
+            *seen = (*seen).max(u64::from(event.generated_tokens));
+            progress(event);
+        });
+        match outcome {
             Ok(response) => responses[index] = Some(response),
             Err(error) => errors[index] = Some(error.to_string()),
         }
@@ -622,16 +649,20 @@ mod tests {
             &mut self,
             request: TaskRequest,
             cancellation: &CancellationToken,
-            _progress: &mut dyn FnMut(GenerationProgress),
+            progress: &mut dyn FnMut(GenerationProgress),
         ) -> Result<TaskResponse, InferenceError> {
-            self.submit_impl(request, cancellation)
+            let outcome = self.submit_impl(request, cancellation);
+            if let Ok(response) = &outcome {
+                progress(progress_of(&response.text));
+            }
+            outcome
         }
 
         fn submit_window(
             &mut self,
             requests: Vec<TaskRequest>,
             cancellation: &CancellationToken,
-            _progress: &mut dyn FnMut(usize, GenerationProgress),
+            progress: &mut dyn FnMut(usize, GenerationProgress),
         ) -> Vec<Result<TaskResponse, InferenceError>> {
             self.window_sizes.borrow_mut().push(requests.len());
             if self.fail_windows.get() > 0 {
@@ -647,8 +678,25 @@ mod tests {
             }
             requests
                 .into_iter()
-                .map(|request| self.submit_impl(request, cancellation))
+                .enumerate()
+                .map(|(slot, request)| {
+                    let outcome = self.submit_impl(request, cancellation);
+                    if let Ok(response) = &outcome {
+                        progress(slot, progress_of(&response.text));
+                    }
+                    outcome
+                })
                 .collect()
+        }
+    }
+
+    /// The progress event the real runtime emits per slot: the generated
+    /// token count so far. Deliberately above the fake's `usage` count so
+    /// the audit proves it reads the progress channel.
+    fn progress_of(text: &str) -> GenerationProgress {
+        GenerationProgress {
+            generated_tokens: u32::try_from(text.chars().count() + 100).unwrap_or(u32::MAX),
+            elapsed_seconds: 1,
         }
     }
 
@@ -826,6 +874,16 @@ mod tests {
         assert!(decoded.warnings.is_empty(), "{:?}", decoded.warnings);
         assert_eq!(decoded.regions[0].chars, "first para\nsecond line".len());
         assert!(decoded.regions.iter().all(|region| region.error.is_none()));
+        // Output tokens come from the progress channel (chars + 100 in the
+        // fake), above the usage count the serial path also reports.
+        assert!(
+            decoded
+                .regions
+                .iter()
+                .all(|region| region.output_tokens == region.chars as u64 + 100),
+            "{:?}",
+            decoded.regions
+        );
     }
 
     #[test]
@@ -1064,7 +1122,10 @@ mod tests {
         );
         assert_eq!(regions[0]["finish"], "max_tokens");
         assert_eq!(regions[0]["retried"], false);
-        assert_eq!(regions[0]["output_tokens"], "first para\nsecond line".len());
+        assert_eq!(
+            regions[0]["output_tokens"],
+            "first para\nsecond line".len() + 100
+        );
         assert_eq!(regions[0]["has_block"], true);
         assert_eq!(regions[1]["kind"], "table");
         assert_eq!(regions[2]["kind"], "formula");
