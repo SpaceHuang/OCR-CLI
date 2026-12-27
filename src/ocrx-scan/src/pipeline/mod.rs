@@ -8,24 +8,36 @@
 //! * [`labels`]: what happens to each layout class (policy as data).
 //! * [`manifest`]: the layout manifest's post-processing section (D-2) as
 //!   the filter configuration and the label policy.
+//! * [`structure`]: the structure stage behind a port — detection and the
+//!   official post-processing yield the regions in reading order.
 //! * [`plan`]: the kept regions of a page become decode tasks — task tag,
 //!   crop (D-11), output cap — and page-local batches (D-4).
+//! * [`decode`]: the tasks decode through the session (batched, the frozen
+//!   repetition retry) and become blocks; the per-page region audit.
 //! * [`assemble`] with [`truncation`]: decoded regions become the page's
 //!   markdown (official repetition truncation and delimiter normalization,
 //!   the measured per-label shape).
 //!
-//! Decoding and the per-page branch in the window loop land with P1-4.
+//! The per-page branch itself — the loop that ties the stages together,
+//! with the empty-plan fallback to the whole-page path (D-9) — is
+//! `crate::window::run_pages_region_native`.
 
 pub mod assemble;
+pub mod decode;
 pub mod labels;
 pub mod manifest;
 pub mod plan;
+pub mod structure;
 pub mod truncation;
 
 pub use assemble::assemble_page;
+pub use decode::{
+    DecodedRegion, PageDecode, RegionDecoder, audit_json, raw_json, region_audit_name,
+};
 pub use labels::LabelPolicy;
 pub use manifest::{label_policy, postprocess_config};
 pub use plan::{PagePlan, RegionTask, batches, plan_page};
+pub use structure::{DetectorFactory, DetectorSource, LayoutSource, LayoutSourceFactory};
 
 /// Pipeline behavior version (D-8): bump whenever a region-native page's
 /// output can change for the same inputs — a prompt, crop rule, assembly

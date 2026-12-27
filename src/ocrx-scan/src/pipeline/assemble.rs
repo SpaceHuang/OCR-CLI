@@ -75,7 +75,9 @@ pub fn formula_block(text: &str) -> String {
 }
 
 /// The markdown of one decoded region, or `None` when it carries no
-/// content. `raw` is the model output for the region's task.
+/// content. `raw` is the model output for the region's task. An empty
+/// output yields no block for every kind — a blank formula crop is a
+/// detection false positive, not an empty formula.
 #[must_use]
 pub fn block_markdown(task: &RegionTask, raw: &str, policy: &LabelPolicy) -> Option<String> {
     let min_count = if task.kind == RegionKind::Table {
@@ -85,34 +87,32 @@ pub fn block_markdown(task: &RegionTask, raw: &str, policy: &LabelPolicy) -> Opt
     };
     let text = truncate_repetitive_content(raw, min_count);
     let text = normalize_delimiters(&text, task.class_id == policy.formula_number_class_id);
+    let text = text.trim();
+    if text.is_empty() {
+        return None;
+    }
     match task.kind {
         RegionKind::Table => {
-            let html = ocrx_paddleocrvl::html::otsl_to_html(text.trim())
+            let html = ocrx_paddleocrvl::html::otsl_to_html(text)
                 .replace("```html", "")
                 .replace("```", "");
             let html = html.trim();
             (!html.is_empty()).then(|| html.to_owned())
         }
-        RegionKind::Formula => Some(formula_block(&text)),
-        RegionKind::Text | RegionKind::Title => {
-            let text = text.trim();
-            if text.is_empty() {
-                return None;
+        RegionKind::Formula => Some(formula_block(text)),
+        RegionKind::Text | RegionKind::Title => Some(match task.title_level {
+            Some(level) => {
+                let hashes = "#".repeat(usize::from(level));
+                format!("{hashes} {}", collapse_soft_newlines(text))
             }
-            Some(match task.title_level {
-                Some(level) => {
-                    let hashes = "#".repeat(usize::from(level));
-                    format!("{hashes} {}", collapse_soft_newlines(text))
-                }
-                None if task.class_id == policy.content_class_id => {
-                    text.replace("-\n", " \n").replace('\n', " \n")
-                }
-                None if policy.collapsed_class_ids.contains(&task.class_id) => {
-                    collapse_soft_newlines(text)
-                }
-                None => text.to_owned(),
-            })
-        }
+            None if task.class_id == policy.content_class_id => {
+                text.replace("-\n", " \n").replace('\n', " \n")
+            }
+            None if policy.collapsed_class_ids.contains(&task.class_id) => {
+                collapse_soft_newlines(text)
+            }
+            None => text.to_owned(),
+        }),
     }
 }
 
@@ -283,12 +283,11 @@ mod tests {
         // A table whose conversion is empty is dropped.
         let table = &tasks(&[(21, 0.0)])[0];
         assert_eq!(block_markdown(table, "<nl>", &policy), None);
-        // A blank formula still yields a block (the model answered).
+        // A blank formula is dropped too: an empty crop is a false-positive
+        // box, never an empty formula (the simulation's rule, every kind).
         let formula = &tasks(&[(5, 0.0)])[0];
-        assert_eq!(
-            block_markdown(formula, "", &policy).as_deref(),
-            Some("$$\n\n$$")
-        );
+        assert_eq!(block_markdown(formula, "", &policy), None);
+        assert_eq!(block_markdown(formula, "  \n ", &policy), None);
     }
 
     #[test]

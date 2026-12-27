@@ -31,6 +31,8 @@ pub use state::{ladder_for_adapter, ladder_for_adapter_on_device};
 pub mod window;
 
 #[cfg(test)]
+mod region_native_tests;
+#[cfg(test)]
 mod test_support;
 #[cfg(test)]
 mod window_tests;

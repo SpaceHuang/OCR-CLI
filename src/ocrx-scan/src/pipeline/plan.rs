@@ -129,6 +129,17 @@ pub fn batches(tasks: &[RegionTask], depth: u32) -> Vec<&[RegionTask]> {
     tasks.chunks(depth).collect()
 }
 
+/// The batches of [`batches`] as index ranges into the task list — for a
+/// consumer that keys its per-task state by position.
+#[must_use]
+pub fn batch_ranges(task_count: usize, depth: u32) -> Vec<std::ops::Range<usize>> {
+    let depth = usize::try_from(depth.max(1)).unwrap_or(usize::MAX);
+    (0..task_count)
+        .step_by(depth)
+        .map(|start| start..start.saturating_add(depth).min(task_count))
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -281,5 +292,17 @@ mod tests {
         for batch in batches(&plan.tasks, 4) {
             assert!(batch.windows(2).all(|w| w[0].region < w[1].region));
         }
+        // The index ranges are the same batches.
+        for depth in [0, 1, 2, 4, 100] {
+            let chunks = batches(&plan.tasks, depth);
+            let ranges = batch_ranges(plan.tasks.len(), depth);
+            assert_eq!(chunks.len(), ranges.len(), "depth {depth}");
+            for (chunk, range) in chunks.iter().zip(&ranges) {
+                assert_eq!(*chunk, &plan.tasks[range.clone()], "depth {depth}");
+            }
+        }
+        assert!(batch_ranges(0, 4).is_empty());
+        assert_eq!(batch_ranges(9, 4), [0..4, 4..8, 8..9]);
+        assert_eq!(batch_ranges(3, u32::MAX), vec![0..3]);
     }
 }
