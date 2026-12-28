@@ -709,3 +709,13 @@ pub struct CapabilityProfile {
 - 顺带验证了 P3-2 的端到端链路：一次普通 `ocrx scan`（不带任何新参数）在这台 GPU 机器上对 paddleocr-vl 全部 62 个文档走了区域原生管线，0 页失败。
 
 **证据链**：`pvl-exp/p31/{pdfs,gt-rescued62.json,pred-rescue-old,pred-rescue-new,reports}`、`pvl-exp/scans-p31new`、脚本 `p31_scan.sh`、`p31_inputs.py`、`p31_eval.sh`、`rescued62.txt`（62 个 stem，取自实弹审计的 `rescued_detail[].doc` 去掉尾部 8 位十六进制）。
+
+### C.10 评审阻断修复（v0.12，2026-12-29）
+
+评审报告：`docs/review/region-native-pipeline-code-review-2026-12-29.md`（BLOCK ×2，HEAD `cd5dee6`；该目录在 .gitignore 中，报告为本地文件）。修复提交 `374475b`，复核结论已附在报告尾部。
+
+**BLOCK-1（续扫旁路绕过管线身份）。** 结构可用性翻转旁路的基础比较（`resume.rs::base_ocr_matches_ignoring_structure`）只比了提示词/dpi/预算核心，漏了 `page_pipeline` 与表格路由三元组——旧整页检查点（结构降级、`qualified: false`）在区域原生续扫下被判 `Reuse`，同一文档混两种管线。修复：旁路基础比较现在覆盖严格对照（`scan_side_matches`）的全部输出身份，仅豁免可用性翻转允许变化的字段（结构重读身份本身与其 regions 生成，调用方按方向各自复核）；`page_pipeline` 与 `table_routing_*` 是输出身份，管线切换按输出变更处理。回归四个用例（整页→区域原生 Reprocess、区域原生→整页 Reprocess、仅路由变化 Reprocess、身份全等时复用保留）；真实二进制冒烟双向通过（评审场景合成检查点在新缺省下整页重扫、显式 whole-page 续扫 4 ms 复用）。
+
+**BLOCK-2（显式 arm 被静默关闭）。** GPU `auto` 经 P3-2 解析为区域原生后，显式 `--table-routing on` / `--table-reread on` / `--table-structure-reread on` 会被区域原生路径的 disarm 静默吞掉——解析期互斥闸口看不到这个形状。修复：生效管线解析后新增运行时闸口 `explicit_whole_page_arm_conflict(生效管线, 选项)`，区域原生 + 任一显式 `on` arm 给 usage 错误（exit 2，提示 `--page-pipeline whole-page`）；缺省 `auto` 路由与 best-effort 结构重读不是显式请求，保持自动让位；显式 `whole-page` 下所有 arm 照常可用。参数矩阵测试（3 arm × 两管线 + 3 缺省拼写）全过；真实 CLI 冒烟：GPU 缺省 + `--table-routing on` → `error code=2 kind=usage` exit 2。
+
+**门禁复跑（`374475b`）。** workspace tests 全绿（55 套件）、clippy 清零、`fmt --check` 通过；P3-2 的 V1/V2 复验通过（结果同 C.8 表）。D-8 的验收语义恢复：管线切换在续扫中必然整页重扫。
