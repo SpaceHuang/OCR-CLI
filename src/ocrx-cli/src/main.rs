@@ -685,12 +685,13 @@ fn resolve_implicit_default_pair(
     model_explicit: bool,
     requested_profile: &str,
     memory_gb: u64,
+    backend: &str,
 ) -> Option<Result<(String, String), ocrx_inference_api::InferenceError>> {
     if model_explicit || requested_profile != "auto" {
         return None;
     }
     Some(
-        model_recommend::recommend_default_selection(memory_gb)
+        model_recommend::recommend_default_selection(memory_gb, backend)
             .map(|(model, profile)| (model.to_owned(), profile.to_owned())),
     )
 }
@@ -698,12 +699,24 @@ fn resolve_implicit_default_pair(
 /// The parsed pair, or the frozen floor-error exit (exit 6 — the same face
 /// as the profile-recommendation failure).
 fn resolve_implicit_default_selection_or_exit(options: &ScanOptions) -> (String, String) {
-    let memory_gb = compose::compose(None)
+    let composed = compose::compose(None);
+    let memory_gb = composed.inference.devices().snapshot().memory_gb;
+    // P3-3 (appendix C.11): the implicit MODEL is backend-conditional, the
+    // same rule as P3-2's pipeline condition — the requested device
+    // resolves through the same manager the scan will use.
+    let backend = composed
         .inference
         .devices()
-        .snapshot()
-        .memory_gb;
-    match resolve_implicit_default_pair(options.model_explicit, &options.profile, memory_gb) {
+        .select(&options.device)
+        .unwrap_or_else(|_| {
+            ocrx_inference_api::BackendId::new("cpu").expect("cpu is a valid backend id")
+        });
+    match resolve_implicit_default_pair(
+        options.model_explicit,
+        &options.profile,
+        memory_gb,
+        backend.as_str(),
+    ) {
         Some(Ok(pair)) => pair,
         Some(Err(error)) => {
             eprintln!("profile recommendation failed: {error:?}");
@@ -719,8 +732,9 @@ fn resolve_implicit_default_selection_or_exit(options: &ScanOptions) -> (String,
 /// floor error, surfaced with the exit-6 face).
 fn resolve_bare_install_selection(
     memory_gb: u64,
+    backend: &str,
 ) -> Result<(String, String), ocrx_inference_api::InferenceError> {
-    match resolve_implicit_default_pair(false, "auto", memory_gb) {
+    match resolve_implicit_default_pair(false, "auto", memory_gb, backend) {
         Some(result) => result,
         None => unreachable!("the bare-install face always requests the implicit pair"),
     }
@@ -1873,10 +1887,26 @@ fn main() {
             // minimal probe face from the parse results.
             let (selected, resolved_profile) = match model {
                 Some(ref explicit) => (explicit.clone(), None),
-                None => match resolve_implicit_default_pair(false, "auto", snapshot.memory_gb) {
-                    Some(Ok(pair)) => (pair.0, Some(pair.1)),
-                    Some(Err(_)) | None => (DEFAULT_MODEL.to_owned(), None),
-                },
+                None => {
+                    let backend =
+                        composed
+                            .inference
+                            .devices()
+                            .select("auto")
+                            .unwrap_or_else(|_| {
+                                ocrx_inference_api::BackendId::new("cpu")
+                                    .expect("cpu is a valid backend id")
+                            });
+                    match resolve_implicit_default_pair(
+                        false,
+                        "auto",
+                        snapshot.memory_gb,
+                        backend.as_str(),
+                    ) {
+                        Some(Ok(pair)) => (pair.0, Some(pair.1)),
+                        Some(Err(_)) | None => (DEFAULT_MODEL.to_owned(), None),
+                    }
+                }
             };
             // D-14: the cache root resolves through the single entry.
             let cache_root = ocrx_inference::default_cache_root();
@@ -1993,7 +2023,20 @@ fn main() {
             // CATALOG faces — the frozen catalog default (ovisocr3) plus
             // any explicit selector, machine-independent.
             let (selected, implicit_profile) = if action == "recommend" && !narrowed {
-                match resolve_implicit_default_pair(false, "auto", snapshot.memory_gb) {
+                let backend = composed
+                    .inference
+                    .devices()
+                    .select("auto")
+                    .unwrap_or_else(|_| {
+                        ocrx_inference_api::BackendId::new("cpu")
+                            .expect("cpu is a valid backend id")
+                    });
+                match resolve_implicit_default_pair(
+                    false,
+                    "auto",
+                    snapshot.memory_gb,
+                    backend.as_str(),
+                ) {
                     Some(Ok(pair)) => (pair.0, Some(pair.1)),
                     _ => (DEFAULT_MODEL.to_owned(), None),
                 }
@@ -2176,7 +2219,15 @@ fn main() {
             // frozen exit-6 recommendation face.
             let (model, profile) = if action == "install" && model.is_none() && profile.is_none() {
                 let memory_gb = composed.inference.devices().snapshot().memory_gb;
-                match resolve_bare_install_selection(memory_gb) {
+                let backend = composed
+                    .inference
+                    .devices()
+                    .select("auto")
+                    .unwrap_or_else(|_| {
+                        ocrx_inference_api::BackendId::new("cpu")
+                            .expect("cpu is a valid backend id")
+                    });
+                match resolve_bare_install_selection(memory_gb, backend.as_str()) {
                     Ok(pair) => (Some(pair.0), Some(pair.1)),
                     Err(error) => {
                         eprintln!("profile recommendation failed: {error:?}");
@@ -7439,7 +7490,7 @@ model=ok-ft
         // 5 GiB: the floor error path exits the process — verify through
         // the same helper the fn uses (the exit face is frozen).
         let memory = 5_u64;
-        match super::model_recommend::recommend_default_selection(memory) {
+        match super::model_recommend::recommend_default_selection(memory, "cpu") {
             Err(_) => {}
             other => panic!("5 GiB must error, got {other:?}"),
         }
@@ -7454,9 +7505,9 @@ model=ok-ft
         low.profile = "auto".to_owned();
         // An explicit --model never resolves a cross-model pair; an
         // explicit profile freezes too (the resolver returns None).
-        assert!(super::resolve_implicit_default_pair(true, "auto", 16).is_none());
-        assert!(super::resolve_implicit_default_pair(false, "quality", 16).is_none());
-        assert!(super::resolve_implicit_default_pair(false, "auto", 16).is_some());
+        assert!(super::resolve_implicit_default_pair(true, "auto", 16, "cpu").is_none());
+        assert!(super::resolve_implicit_default_pair(false, "quality", 16, "cpu").is_none());
+        assert!(super::resolve_implicit_default_pair(false, "auto", 16, "cpu").is_some());
     }
 
     #[test]
@@ -8686,17 +8737,23 @@ model=ok-ft
 
     #[test]
     fn bare_model_install_resolves_the_frozen_recommended_pair() {
-        // The same ladder the scan and the recommend face use: >= 8 GiB
-        // ovisocr3/quality, 6-7 GiB ovisocr2/balanced, < 6 GiB the floor
-        // error (exit-6 face).
+        // The same ladder the scan and the recommend face use, per backend:
+        // GPU -> paddleocr-vl quality (P3-3); CPU -> >= 8 GiB ovisocr3/
+        // quality, 6-7 GiB ovisocr2/balanced, < 6 GiB the floor error
+        // (exit-6 face).
         assert_eq!(
-            resolve_bare_install_selection(16).unwrap(),
+            resolve_bare_install_selection(16, "cuda").unwrap(),
+            ("paddleocr-vl".to_owned(), "quality".to_owned())
+        );
+        assert_eq!(
+            resolve_bare_install_selection(16, "cpu").unwrap(),
             ("ovisocr3".to_owned(), "quality".to_owned())
         );
         assert_eq!(
-            resolve_bare_install_selection(7).unwrap(),
+            resolve_bare_install_selection(7, "cpu").unwrap(),
             ("ovisocr2".to_owned(), "balanced".to_owned())
         );
-        assert!(resolve_bare_install_selection(5).is_err());
+        assert!(resolve_bare_install_selection(5, "cpu").is_err());
+        assert!(resolve_bare_install_selection(5, "vulkan").is_err());
     }
 }
