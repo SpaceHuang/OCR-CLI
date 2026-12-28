@@ -981,6 +981,41 @@ fn enum_value<'a>(
 /// the region-native pipeline (regions come from layout detection and tables
 /// from the table task), so asking for both explicitly is a usage error. The
 /// default (`auto`) settings simply yield to the region-native pipeline.
+/// Review BLOCK-2 (2026-12-29): the whole-page arms a user EXPLICITLY
+/// turned on are incompatible with a region-native effective pipeline —
+/// including the GPU `auto` path P3-2 introduced, where the user never
+/// wrote the pipeline switch and the parse-time gate cannot fire. Returns
+/// the usage error when the effective pipeline is region-native; `None`
+/// otherwise. Defaults (`auto` routing, best-effort structure reread) are
+/// not explicit requests and keep their automatic yield.
+fn explicit_whole_page_arm_conflict(region_native: bool, options: &ScanOptions) -> Option<String> {
+    if !region_native {
+        return None;
+    }
+    if options.table_routing == TableRoutingSelector::On {
+        return Some(
+            "--table-routing on is incompatible with the region-native page pipeline; \
+             drop the flag or pass --page-pipeline whole-page"
+                .to_owned(),
+        );
+    }
+    if options.table_reread {
+        return Some(
+            "--table-reread on is incompatible with the region-native page pipeline; \
+             drop the flag or pass --page-pipeline whole-page"
+                .to_owned(),
+        );
+    }
+    if options.structure_reread == StructureRereadMode::On {
+        return Some(
+            "--table-structure-reread on is incompatible with the region-native page pipeline; \
+             drop the flag or pass --page-pipeline whole-page"
+                .to_owned(),
+        );
+    }
+    None
+}
+
 fn validate_page_pipeline(options: &ScanOptions) -> Result<(), String> {
     if options.page_pipeline != ocrx_inference_api::PagePipelineSelector::RegionNative {
         return Ok(());
@@ -3214,6 +3249,16 @@ fn run_scan_via_application(options: ScanOptions) -> ! {
             }
         };
     let region_native = page_mode == ocrx_inference_api::PageMode::RegionNative;
+    // Review BLOCK-2 (2026-12-29): the GPU `auto` path resolves to
+    // region-native without the user ever writing `--page-pipeline`, so the
+    // parse-time mutual-exclusion gate cannot see this shape. Explicitly
+    // requested whole-page arms must fail loudly here instead of being
+    // silently disarmed below; defaults (`auto` routing, best-effort
+    // structure) keep their automatic yield.
+    if let Some(error) = explicit_whole_page_arm_conflict(region_native, &options) {
+        eprintln!("error code=2 kind=usage {error}");
+        std::process::exit(2);
+    }
     let table_routing_setup = if region_native {
         None
     } else {
@@ -4566,6 +4611,80 @@ mod tests {
                 "{device} keeps an explicit whole-page request"
             );
         }
+    }
+
+    #[test]
+    fn explicit_whole_page_arms_conflict_with_an_effective_region_native_pipeline() {
+        // Review BLOCK-2 (2026-12-29): the GPU `auto` path P3-2 introduced
+        // resolves to region-native WITHOUT the user writing the pipeline
+        // switch, so every explicitly-`on` whole-page arm must be caught by
+        // the run-time gate (the parse-time gate only sees explicit
+        // region-native). `--table-reread on` carries its own required
+        // layout inputs (validated at parse time, file included).
+        let regions = std::env::temp_dir().join(format!("ocrx-arm-{}.json", std::process::id()));
+        std::fs::write(&regions, "{}").unwrap();
+        let regions = regions.to_string_lossy().into_owned();
+        let table_reread_args = vec![
+            "--table-reread",
+            "on",
+            "--layout-model",
+            "pp-doclayout-v2",
+            "--layout-regions",
+            &regions,
+        ];
+        let armed = |args: &[&str]| {
+            let mut argv = vec!["a.pdf"];
+            argv.extend_from_slice(args);
+            super::explicit_whole_page_arm_conflict(true, &parse_scan_args(&argv).unwrap())
+        };
+        for (args, marker) in [
+            (vec!["--table-routing", "on"], "--table-routing on"),
+            (table_reread_args.clone(), "--table-reread on"),
+            (
+                vec!["--table-structure-reread", "on"],
+                "--table-structure-reread on",
+            ),
+        ] {
+            let conflict = armed(&args).expect("an explicit on arm conflicts");
+            assert!(conflict.contains(marker), "{conflict}");
+            assert!(
+                conflict.contains("--page-pipeline whole-page"),
+                "{conflict}"
+            );
+        }
+        // Defaults are NOT explicit requests: they keep their automatic
+        // yield under region-native.
+        let defaults = parse_scan_args(&["a.pdf"]).unwrap();
+        assert_eq!(
+            super::explicit_whole_page_arm_conflict(true, &defaults),
+            None
+        );
+        let auto_routing = parse_scan_args(&["a.pdf", "--table-routing", "auto"]).unwrap();
+        assert_eq!(
+            super::explicit_whole_page_arm_conflict(true, &auto_routing),
+            None
+        );
+        let structure_off = parse_scan_args(&["a.pdf", "--table-structure-reread", "off"]).unwrap();
+        assert_eq!(
+            super::explicit_whole_page_arm_conflict(true, &structure_off),
+            None
+        );
+        // On a whole-page effective pipeline (CPU `auto`, explicit
+        // whole-page) the same explicit arms pass: the guard never fires.
+        let mut cpu_reread = vec!["a.pdf", "--device", "cpu"];
+        cpu_reread.extend_from_slice(&table_reread_args);
+        for args in [
+            vec!["a.pdf", "--device", "cpu", "--table-routing", "on"],
+            cpu_reread,
+            vec!["a.pdf", "--device", "cpu", "--table-structure-reread", "on"],
+        ] {
+            let options = parse_scan_args(&args).unwrap();
+            assert_eq!(
+                super::explicit_whole_page_arm_conflict(false, &options),
+                None
+            );
+        }
+        let _ = std::fs::remove_file(&regions);
     }
 
     #[test]
