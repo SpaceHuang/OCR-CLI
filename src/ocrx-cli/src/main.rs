@@ -2661,6 +2661,23 @@ fn bundled_pdfium_path(executable: &Path) -> PathBuf {
     bundled
 }
 
+/// P3-2 (D-1 amendment, the 2026-12-29 switch decision): `auto` follows the
+/// executing backend. A GPU backend (metal/cuda/vulkan) keeps the adapter's
+/// declared default — region-native for paddleocr-vl; CPU downgrades to the
+/// whole-page pipeline (G5: region-native costs ~28× per region on CPU).
+/// An explicit `--page-pipeline` request always wins, including region-native
+/// on CPU (a deliberate choice, slow but identical output).
+fn page_pipeline_for_backend(
+    selector: ocrx_inference_api::PagePipelineSelector,
+    backend: &ocrx_inference_api::BackendId,
+) -> ocrx_inference_api::PagePipelineSelector {
+    if selector == ocrx_inference_api::PagePipelineSelector::Auto && backend.as_str() == "cpu" {
+        ocrx_inference_api::PagePipelineSelector::WholePage
+    } else {
+        selector
+    }
+}
+
 fn resolve_window_depth(requested_device: &str) -> usize {
     // The composed device manager owns select + VRAM probe + tiering.
     let composed = compose::compose(None);
@@ -3171,9 +3188,24 @@ fn run_scan_via_application(options: ScanOptions) -> ! {
             );
             std::process::exit(4);
         });
+    // P3-2 (D-1 amendment, the 2026-12-29 switch decision): `auto` follows
+    // the executing backend — the adapter's declared default on a GPU
+    // backend (region-native for paddleocr-vl), whole-page on CPU (G5:
+    // region-native costs ~28× per region there). The downgraded selector
+    // rides ScanOptions, so the scan-side resolution sees the same request.
+    // A GPU→CPU load-time fallback (N9) does not revisit this: the run
+    // stays region-native on CPU, slow but byte-identical.
+    let selected_backend = composed
+        .inference
+        .devices()
+        .select(&options.device)
+        .unwrap_or_else(|_| {
+            ocrx_inference_api::BackendId::new("cpu").expect("cpu is a valid backend id")
+        });
+    let page_pipeline_request = page_pipeline_for_backend(options.page_pipeline, &selected_backend);
     let page_mode =
         match ocrx_inference::capability_of(&resolved_adapter_id).and_then(|capability| {
-            capability.resolve_page_mode(options.page_pipeline, &resolved_adapter_id)
+            capability.resolve_page_mode(page_pipeline_request, &resolved_adapter_id)
         }) {
             Ok(page_mode) => page_mode,
             Err(error) => {
@@ -3238,7 +3270,7 @@ fn run_scan_via_application(options: ScanOptions) -> ! {
         structure_strict: options.structure_reread == StructureRereadMode::On,
         table_routing: table_routing_setup,
         // D-1: the scan resolves the selector against the same capability.
-        page_pipeline: options.page_pipeline,
+        page_pipeline: page_pipeline_request,
         region_native: region_native_setup,
     };
     // One owner for the whole invocation (X1): the first input spawns it,
@@ -4500,6 +4532,40 @@ mod tests {
             .is_ok()
         );
         assert!(parse_scan_args(&["a.pdf", "--table-structure-reread", "off"]).is_ok());
+    }
+
+    #[test]
+    fn auto_page_pipeline_follows_the_backend_p3_2() {
+        use ocrx_inference_api::PagePipelineSelector as Selector;
+        let backend =
+            |name: &str| ocrx_inference_api::BackendId::new(name).expect("checked backend names");
+        // Auto: the adapter's declared default on a GPU backend, whole-page
+        // on CPU (G5: region-native costs ~28× per region there).
+        for gpu in ["metal", "cuda", "vulkan"] {
+            assert_eq!(
+                super::page_pipeline_for_backend(Selector::Auto, &backend(gpu)),
+                Selector::Auto,
+                "{gpu} keeps the adapter's declared default"
+            );
+        }
+        assert_eq!(
+            super::page_pipeline_for_backend(Selector::Auto, &backend("cpu")),
+            Selector::WholePage
+        );
+        // An explicit request always wins — region-native on CPU included
+        // (a deliberate choice, slow but identical output).
+        for device in ["metal", "cuda", "vulkan", "cpu"] {
+            assert_eq!(
+                super::page_pipeline_for_backend(Selector::RegionNative, &backend(device)),
+                Selector::RegionNative,
+                "{device} keeps an explicit region-native request"
+            );
+            assert_eq!(
+                super::page_pipeline_for_backend(Selector::WholePage, &backend(device)),
+                Selector::WholePage,
+                "{device} keeps an explicit whole-page request"
+            );
+        }
     }
 
     #[test]

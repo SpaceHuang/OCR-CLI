@@ -15,8 +15,12 @@ use ocrx_inference_api::{
 use crate::adapter::{IMAGE_BUDGET, chat_template_prompt};
 
 /// D-1: the default the `--page-pipeline auto` request resolves to. P3-2
-/// changes this one line to [`PageMode::RegionNative`] once G3 passes.
-pub const DEFAULT_PAGE_MODE: PageMode = PageMode::WholePage;
+/// flipped it to [`PageMode::RegionNative`] (2026-12-29: G3 passed under the
+/// sample accounting, Overall 95.75 full-set against the 93.72 baseline).
+/// The CLI downgrades `auto` to the whole-page pipeline when the executing
+/// backend is CPU (G5: region-native costs ~28× per region there); an
+/// explicit `--page-pipeline` request always wins.
+pub const DEFAULT_PAGE_MODE: PageMode = PageMode::RegionNative;
 
 /// Upstream task tags (PaddleX `PaddleOCRVLLayoutBlockRecognizer`).
 pub const TEXT_TAG: &str = "OCR:";
@@ -86,8 +90,8 @@ mod tests {
         let profile = capability();
         assert_eq!(
             profile.page_mode,
-            PageMode::WholePage,
-            "D-1: default flips in P3-2"
+            PageMode::RegionNative,
+            "P3-2: the default flips after the G3 gate; the CLI keeps CPU on whole-page"
         );
         assert_eq!(profile.table_wire_format, TableWireFormat::Otsl);
         assert_eq!(profile.image_budget, Some(IMAGE_BUDGET));
@@ -119,7 +123,7 @@ mod tests {
         let profile = capability();
         assert_eq!(
             profile.resolve_page_mode(PagePipelineSelector::Auto, &adapter_id()),
-            Ok(PageMode::WholePage)
+            Ok(PageMode::RegionNative)
         );
         assert_eq!(
             profile.resolve_page_mode(PagePipelineSelector::RegionNative, &adapter_id()),
