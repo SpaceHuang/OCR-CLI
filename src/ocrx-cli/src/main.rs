@@ -1256,15 +1256,33 @@ fn layout_detector_setup(cache_root: &Path, offline: bool) -> Result<LayoutDetec
             &ocrx_inference_api::AssetRole::new("layout-onnx").expect("frozen role"),
         )
         .map_err(|error| format!("layout cache path: {error}"))?;
+    // The layout asset acquisition DEGRADES instead of hard-failing (the
+    // same philosophy as the whole-page routing arm's degraded warning):
+    // the frozen resume/input contracts (a missing input's exit-3
+    // page-count face, prepare's model_missing face) fire before any
+    // layout work, and a missing layout asset surfaces there — prepare's
+    // `model_missing` when the model is missing too, the app's structured
+    // layout-load failure when only the layout asset is missing. A hard
+    // error here would preempt those faces and break both contracts.
+    let mut acquisition_note = String::new();
     if offline && !path.exists() {
-        return Err(format!(
+        acquisition_note = format!(
             "the layout asset is missing and offline mode forbids download: {}",
             path.display()
-        ));
+        );
+    } else {
+        let transport = ocrx_models::transport::CurlTransport;
+        if let Err(error) =
+            ocrx_models::layout::ensure_layout_assets(cache_root, &manifest, &transport)
+        {
+            acquisition_note = format!("layout asset acquisition failed: {error}");
+        }
     }
-    let transport = ocrx_models::transport::CurlTransport;
-    ocrx_models::layout::ensure_layout_assets(cache_root, &manifest, &transport)
-        .map_err(|error| format!("layout asset acquisition failed: {error}"))?;
+    if !acquisition_note.is_empty() {
+        eprintln!(
+            "warn: region-native layout asset unavailable ({acquisition_note}); the scan fails at layout load if the asset is still missing"
+        );
+    }
     let postprocess = match std::env::var("OCRX_LAYOUT_POSTPROCESS") {
         Ok(raw) => patch_layout_postprocess(manifest.runtime.postprocess.clone(), &raw)?,
         Err(_) => manifest.runtime.postprocess.clone(),
