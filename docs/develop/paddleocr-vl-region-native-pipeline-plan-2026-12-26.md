@@ -1,6 +1,6 @@
 # 区域原生页面流水线技术方案：与模型无关的框架 + PaddleOCR-VL 首个适配（2026-12-26）
 
-日期：2026-12-26（v0.2 修订于 2026-12-27；v0.3 同日按复审意见校正事实、补充设计；v0.4 同日记录 R0 结论，撤回两条旧结论；v0.5 同日记录 Phase 1 实施与整页提示词核对，见附录 C.4；v0.6 于 2026-12-28 记录 G2 首跑、复读保护与复跑，见附录 C.5；v0.7 同日记录 Phase 2 的 G6 与 G3 全量，见附录 C.6；v0.8 同日按"验收以样本口径为准"的决定换算门槛，G2、G3 全部通过，见附录 C.6 末尾；v0.9 于 2026-12-29 补测 Vulkan 全量（102 分钟，Overall 95.73，与 CUDA 95.75 持平），见附录 C.7；v0.10 同日按用户决定落地 P3-2 缺省切换（带后端条件：GPU 缺省即区域原生，CPU `auto` 保持整页），见附录 C.8；v0.11 同日完成 P3-1 被救页复核（62 页 Overall 0.78 → 0.97，四项全改善），见附录 C.9；v0.12 同日修复评审两项阻断，见附录 C.10；v0.13 同日落地 P3-3 缺省模型切换（GPU → paddleocr-vl，CPU 保持 Ovis），见附录 C.11）｜ 状态：**Phase 1、Phase 2 与 P3-2 已提交到工作树分支 `feat/region-native-page-pipeline`（未推送、未合并、未开 PR）：G0–G3、G6 全部通过（样本口径：CUDA 与 Vulkan 全量 Overall 95.75 / 95.73，比当前默认档 93.72 高约 2 分，与模拟 95.69 持平）；缺省行为自 `473d908` 起带后端条件——GPU 后端 paddleocr-vl 缺省走区域原生，CPU 后端 `auto` 保持整页；整页路径显式请求逐字节不变（C.8 的 V3，237/237）。Phase 1–3 全部完成；P3-3 缺省模型已按后端切换（GPU → paddleocr-vl 区域原生 95.75，CPU 保持 Ovis 阶梯），评审两项阻断已修复（C.10）；G5 的 CPU 数据只有小样本（完整子集实测是否补做待定）；Phase 4 是否立项待定**
+日期：2026-12-26（v0.2 修订于 2026-12-27；v0.3 同日按复审意见校正事实、补充设计；v0.4 同日记录 R0 结论，撤回两条旧结论；v0.5 同日记录 Phase 1 实施与整页提示词核对，见附录 C.4；v0.6 于 2026-12-28 记录 G2 首跑、复读保护与复跑，见附录 C.5；v0.7 同日记录 Phase 2 的 G6 与 G3 全量，见附录 C.6；v0.8 同日按"验收以样本口径为准"的决定换算门槛，G2、G3 全部通过，见附录 C.6 末尾；v0.9 于 2026-12-29 补测 Vulkan 全量（102 分钟，Overall 95.73，与 CUDA 95.75 持平），见附录 C.7；v0.10 同日按用户决定落地 P3-2 缺省切换（带后端条件：GPU 缺省即区域原生，CPU `auto` 保持整页），见附录 C.8；v0.11 同日完成 P3-1 被救页复核（62 页 Overall 0.78 → 0.97，四项全改善），见附录 C.9；v0.12 同日修复评审两项阻断，见附录 C.10；v0.13 同日落地 P3-3 缺省模型切换（GPU → paddleocr-vl，CPU 保持 Ovis），见附录 C.11；v0.14 同日以新管线输出重跑跨模型合并评测（93.72 → 94.60），见附录 C.12）｜ 状态：**Phase 1、Phase 2 与 P3-2 已提交到工作树分支 `feat/region-native-page-pipeline`（未推送、未合并、未开 PR）：G0–G3、G6 全部通过（样本口径：CUDA 与 Vulkan 全量 Overall 95.75 / 95.73，比当前默认档 93.72 高约 2 分，与模拟 95.69 持平）；缺省行为自 `473d908` 起带后端条件——GPU 后端 paddleocr-vl 缺省走区域原生，CPU 后端 `auto` 保持整页；整页路径显式请求逐字节不变（C.8 的 V3，237/237）。Phase 1–3 全部完成；P3-3 缺省模型已按后端切换（GPU → paddleocr-vl 区域原生 95.75，CPU 保持 Ovis 阶梯），评审两项阻断已修复（C.10）；G5 的 CPU 数据只有小样本（完整子集实测是否补做待定）；Phase 4 是否立项待定**
 评审意见：`docs/review/paddleocr-vl-region-native-pipeline-plan-2026-12-26-review.md` 与同目录的 `…-re-review.md`；逐条处理见附录 C。
 实施基线：远端 `main` @ `8877196c63fb`（PR #32，2026-12-21 合并：区域路由、`ocrx-layout`、跨模型救援已在主干）。实施在独立工作树 `.worktree/region-native-pipeline`（分支 `feat/region-native-page-pipeline`，自 `8877196` 开出）里进行，主检出不动。文中代码路径与行号以 `8877196` 为准。
 前置阅读：`paddleocr-vl-integration-handoff-2026-12-10.md`、`cross-model-rescue-orchestration-design-2026-12-15.md`、`minicpm-ocr-integration-plan-2026-12-26.md`（同目录）。
@@ -287,7 +287,7 @@ pub struct CapabilityProfile {
 |---|---|---|---|
 | P3-1 | 跨模型救援 Phase B 走新流水线：62 个被救页全量重扫，另加现在仍然失败、可能被新管线救回的页 | 被救页质量不低于现状；新增救回页的数量与质量记录在案 | **已完成（2026-12-29，附录 C.9）**：62 页重扫（实弹审计的 62 页即全部被救页，"仍失败"为空），新缺省（区域原生）对旧整页子扫描 Overall 0.7797 → 0.9669，四项全改善（文本 30/8、表格 63/2、阅读序 32/1、公式 3/0）；折算对合并产物约 +0.7 分，正式重评归 P3-3 |
 | P3-2 | paddleocr-vl 的 profile 缺省切到区域原生（本迭代唯一一次有意的缺省变更，见 D-12）；更新 handoff 与 MiniCPM 方案（§0 的"收益没有先验"、§2.5 沿用的两条旧结论）。另提醒 MiniCPM 方案：其运行时升级的回归集（G0）要加入 paddleocr-vl 整页 golden——升级后若新版上游对 PaddleOCR 投影器启用自定义 token 上下限，现有整页路径与跨模型救援的输出都会变 | 文档与实测一致 | **已提交 `473d908`（2026-12-29，附录 C.8）**：切换按用户决定带后端条件——GPU 后端缺省即区域原生，CPU 后端 `auto` 保持整页；显式开关永远获胜。三步端到端验证见 C.8（GPU 缺省→区域审计、CPU 缺省→整页产物、显式 whole-page 237 页与对照臂逐字节一致）。handoff 已加更新注记；MiniCPM 方案文档尚未入库（主检出里是未跟踪文件），其 §0/§2.5 的同步在它入库时补 |
-| P3-3 | 是否调整默认档或跨模型编排 | 另行决策，不在本迭代 | **第一刀已落地（2026-12-29，附录 C.11）**：缺省模型按后端切换——GPU ≥6 GiB 每档解析为 (paddleocr-vl, quality)（区域原生），CPU 保持 Ovis 阶梯；显式 `--model` 冻结。README 分数表/速度段同步。跨模型编排降为显式选项（`--model ovisocr3 --rescue-model paddleocr-vl` 仍可用）；是否用新管线输出重跑合并评测（约 +0.7）待决策 |
+| P3-3 | 是否调整默认档或跨模型编排 | 另行决策，不在本迭代 | **第一刀已落地（2026-12-29，附录 C.11）**：缺省模型按后端切换——GPU ≥6 GiB 每档解析为 (paddleocr-vl, quality)（区域原生），CPU 保持 Ovis 阶梯；显式 `--model` 冻结。README 分数表/速度段同步。跨模型编排降为显式选项（`--model ovisocr3 --rescue-model paddleocr-vl` 仍可用）；合并评测已重跑（C.12：93.72 → 94.60，四项全改善） |
 
 ### Phase 4：调参（可选，独立立项）
 
@@ -732,3 +732,21 @@ pub struct CapabilityProfile {
 **验证**：`ocrx model recommend` 解析面实测 `model=paddleocr-vl profile=quality device=cuda`；真实 GPU 扫描（不带任何参数）端到端确认模型 PaddleOCR-VL、区域审计 `region-native-v2`、批深度 4；CPU 分支由单元测试钉住（recommend_default_selection(8,"cpu") → ovisocr3 quality 等；本机没有 ovisocr3 资产且无网络，端到端 CPU 扫描未跑，解析逻辑与 GPU 共用同一路径）。三道门（tests/clippy/fmt）全绿。
 
 **语义**：这是继 P3-2 之后第二次有意的缺省变更——GPU 机器上缺省产物换模型（ovisocr3 用户续扫身份不匹配将整页重扫，D-12 同款预期）；CPU 机器的缺省产物不变。跨模型救援编排不再是缺省推荐路径，但 `--model ovisocr3 --rescue-model paddleocr-vl` 显式组合保持可用（P3-1 证明其被救页在新管线输出下还更好）。与官方 97.44 的剩余差距归 Phase 4。
+
+### C.12 P3-3 收尾：新跨模型合并基线（v0.14，2026-12-29）
+
+**问题。** 跨模型救援实弹合并产物（`g1-crossmodel-live`：ovisocr3 主扫 1,589 页 + paddleocr-vl 整页子扫描救援 62 页，样本口径 Overall 93.72 / 页均 94.35）里，那 62 页换成新缺省管线（区域原生，P3-1 已单测）后，合并基线是多少。
+
+**方法。** 逐字节复制实弹合并预测（1,651 页），覆盖 62 个被救页为 P3-1 的新臂输出（验证 62/62 全部变化；非被救页控制页逐字节不变——ovisocr3 主扫不受 P3-2/P3-3 影响），以全量真值重评（`pvl-exp/pred-crossmodel-rn` → `reports-full/crossmodel-rn_quick_match_*`，同一容器、同一 GT 修订 `aa1ee96d`）。
+
+| 跨模型合并基线 | 文本编辑距离 ↓ | 公式 CDM | 表格 TEDS | 阅读序 ↓ | Overall |
+|---|---|---|---|---|---|
+| 旧（整页救援，实弹记录值） | 0.0464 | 0.9696 | 0.8884 | 0.1334 | 93.72 |
+| **新（62 页区域原生救援）** | **0.0425** | **0.9703** | **0.9103** | **0.1280** | **94.60** |
+| （页均口径） | — | 0.9693 → 0.9724 | 0.9076 → 0.9244 | — | 94.35 → **95.14** |
+
+- **四项全部改善**：Overall 样本口径 +0.88（P3-1 估算 +0.7，实际更好）、页均 +0.79；表格 +0.022、文本 −0.0039、阅读序 −0.0054、公式 +0.0007。
+- **对比新缺省**：paddleocr-vl 单模型区域原生 95.75 仍高新跨模型基线 1.15 分（页均 96.55 对 95.14，+1.41）——坐实 C.11 的模型切换：GPU 缺省 = paddleocr-vl 单模型；跨模型编排降为显式选项（`--model ovisocr3 --rescue-model paddleocr-vl` 保持可用，适合明确要以 ovisocr3 为主的场景）。
+- 顺带说明：新合并基线的表格 TEDS（0.9103）低于区域原生全集（0.9592），因为其余 1,589 页是 ovisocr3 的主扫输出——这是编排的固有构成，不是退步。
+
+**证据**：`pvl-exp/pred-crossmodel-rn`、`pvl-exp/p31/pred-rescue-new`、`reports-full/crossmodel-rn_quick_match_*`、`pvl-scripts/rescued62.txt`、旧基线取自实弹 manifest 与 `.zcode/tmp/live-metric_result.json`。
