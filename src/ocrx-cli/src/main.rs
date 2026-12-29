@@ -1314,6 +1314,9 @@ fn region_native_setup(
         identity: detector.identity,
         model_path: detector.model_path,
         postprocess: detector.postprocess,
+        merge_blocks: std::env::var("OCRX_LAYOUT_MERGE_BLOCKS")
+            .map(|value| value == "1")
+            .unwrap_or(false),
     })
 }
 

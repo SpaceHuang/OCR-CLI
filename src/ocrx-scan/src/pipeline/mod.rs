@@ -26,6 +26,7 @@ pub mod assemble;
 pub mod decode;
 pub mod labels;
 pub mod manifest;
+pub mod merge;
 pub mod plan;
 pub mod structure;
 pub mod truncation;
@@ -36,6 +37,7 @@ pub use decode::{
 };
 pub use labels::LabelPolicy;
 pub use manifest::{label_policy, postprocess_config};
+pub use merge::{CollapsedRegions, MergeAlign, MergeMember, merge_regions, stitch};
 pub use plan::{PagePlan, RegionTask, batches, plan_page};
 pub use structure::{DetectorFactory, DetectorSource, LayoutSource, LayoutSourceFactory};
 

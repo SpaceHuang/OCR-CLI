@@ -23,6 +23,11 @@ pub struct RegionTask {
     /// The adapter's prompt for the kind, bytes verbatim.
     pub prompt: String,
     pub max_output_tokens: u32,
+    /// Phase 4 (D-6, appendix C.14): when this task merges adjacent text
+    /// regions, the member crops and their per-step alignments — the
+    /// decoder stitches them into one request image. Empty = a single
+    /// region decodes alone.
+    pub merged: Vec<crate::pipeline::merge::MergeMember>,
 }
 
 /// A kept region the pipeline does not decode.
@@ -66,6 +71,7 @@ impl PagePlan {
 #[must_use]
 pub fn plan_page(
     regions: &[Region],
+    members: &[Vec<crate::pipeline::merge::MergeMember>],
     profile: &CapabilityProfile,
     policy: &LabelPolicy,
     page_width: u32,
@@ -114,6 +120,7 @@ pub fn plan_page(
             crop,
             prompt: spec.prompt.clone(),
             max_output_tokens: spec.max_output_tokens,
+            merged: members.get(index).cloned().unwrap_or_default(),
         });
     }
     PagePlan { tasks, skipped }
@@ -192,7 +199,14 @@ mod tests {
             region(16, quad(0.0, 900.0, 50.0, 20.0)),
             region(14, quad(0.0, 0.0, 1000.0, 1200.0)),
         ];
-        let plan = plan_page(&regions, &profile(), &LabelPolicy::default(), 1000, 1200);
+        let plan = plan_page(
+            &regions,
+            &[],
+            &profile(),
+            &LabelPolicy::default(),
+            1000,
+            1200,
+        );
         let kinds: Vec<(usize, RegionKind, Option<u8>)> = plan
             .tasks
             .iter()
@@ -247,7 +261,7 @@ mod tests {
             region(21, quad(0.0, 0.0, 50.0, 50.0)),
             region(5, quad(0.0, 100.0, 50.0, 50.0)),
         ];
-        let plan = plan_page(&regions, &text_only, &LabelPolicy::default(), 500, 500);
+        let plan = plan_page(&regions, &[], &text_only, &LabelPolicy::default(), 500, 500);
         assert_eq!(
             plan.tasks.iter().map(|t| t.kind).collect::<Vec<_>>(),
             [RegionKind::Text, RegionKind::Text]
@@ -255,6 +269,7 @@ mod tests {
         // No tasks at all: everything is skipped and the plan is empty.
         let plan = plan_page(
             &regions,
+            &[],
             &CapabilityProfile::default(),
             &LabelPolicy::default(),
             500,
@@ -270,7 +285,7 @@ mod tests {
             region(22, quad(10.0, 10.0, 0.0, 0.0)),
             region(22, quad(10.0, 10.0, 5.0, 5.0)),
         ];
-        let plan = plan_page(&regions, &profile(), &LabelPolicy::default(), 100, 100);
+        let plan = plan_page(&regions, &[], &profile(), &LabelPolicy::default(), 100, 100);
         assert_eq!(plan.tasks.len(), 1);
         assert_eq!(plan.skipped[0].reason, SkipReason::CropTooSmall);
     }
@@ -280,7 +295,14 @@ mod tests {
         let regions: Vec<Region> = (0..9)
             .map(|i| region(22, quad(10.0 * f64::from(i), 10.0, 50.0, 50.0)))
             .collect();
-        let plan = plan_page(&regions, &profile(), &LabelPolicy::default(), 1000, 100);
+        let plan = plan_page(
+            &regions,
+            &[],
+            &profile(),
+            &LabelPolicy::default(),
+            1000,
+            100,
+        );
         assert_eq!(plan.tasks.len(), 9);
         let sizes: Vec<usize> = batches(&plan.tasks, 4).iter().map(|b| b.len()).collect();
         assert_eq!(sizes, [4, 4, 1]);

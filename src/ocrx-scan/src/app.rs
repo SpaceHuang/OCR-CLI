@@ -190,6 +190,10 @@ pub struct RegionNativeSetup {
     /// The layout manifest's post-processing section: filter thresholds
     /// and class policy.
     pub postprocess: ocrx_models::layout::LayoutPostProcess,
+    /// Phase 4 experiment knob (plan D-6, appendix C.14): merge adjacent
+    /// same-label text regions before planning, per the official
+    /// `merge_blocks`. Default OFF until a full-set arm measures it.
+    pub merge_blocks: bool,
 }
 
 impl Default for DocumentOptions {
@@ -1406,6 +1410,7 @@ impl ScanApplication {
                         commit_recorder,
                         cancellation,
                         &mut progress,
+                        setup.merge_blocks,
                         &mut arms,
                     )?;
                 }
@@ -2649,6 +2654,7 @@ mod tests {
     /// A resolved region-native setup pointing at a (nonexistent) model.
     fn region_native_setup() -> RegionNativeSetup {
         RegionNativeSetup {
+            merge_blocks: false,
             identity: crate::compatibility::RereadOptions {
                 layout_model_id: "PP-DocLayoutV4_onnx".to_owned(),
                 layout_assets_sha256: "abc".to_owned(),
