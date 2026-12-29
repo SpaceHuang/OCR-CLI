@@ -115,11 +115,15 @@ Scores and timing come from the full OmniDocBench v1.6 set (1,651 pages), offici
 
 | Model × backend | Overall | Text | Formula CDM | Table TEDS |
 | --- | ---: | ---: | ---: | ---: |
-| OvisOCR3 quality (default model, measured on CUDA) | **90.10** | 93.2 | 96.8 | 80.3 |
+| PaddleOCR-VL quality (default model on a discrete GPU; region-native pipeline, CUDA) | **95.75** | 96.7 | 94.7 | 95.9 |
+| PaddleOCR-VL quality (same pipeline, Vulkan) | 95.73 | 96.6 | 94.6 | 95.9 |
+| OvisOCR3 quality (default model on CPU; measured on CUDA) | **90.10** | 93.2 | 96.8 | 80.3 |
 | OvisOCR3 quality (measured on Vulkan, quality ceiling) | 90.87 | 93.4 | 97.7 | 81.5 |
 | OvisOCR2 balanced (fallback model, auto-selected on 6–7 GiB machines) | 88.45 | 92.8 | 94.3 | 78.3 |
 
-Speed: on an RTX 4090 D 24 GB (default model, `quality` profile), the full set scans in about **98 minutes** on the CUDA backend and ~110 minutes on Vulkan — roughly 3.5–4.0 s per page end-to-end, including rendering and merging. That is the heaviest case: every page in the set is a pure image. Pages with an embedded text layer (born-digital PDFs) skip the recognition model entirely and read the native text — much faster, and the text is exact extraction rather than probabilistic recognition. Apple silicon uses Metal; CPU remains the always-available baseline.
+Speed: on an RTX 4090 D 24 GB the full set scans in about **84 minutes** on the CUDA backend and ~102 minutes on Vulkan
+with the GPU default (PaddleOCR-VL, region-native pipeline, `quality` profile); the CPU-path default (OvisOCR3 whole-page,
+`quality` profile) measures about **98 minutes** on CUDA and ~110 minutes on Vulkan — roughly 3.5–4.0 s per page end-to-end, including rendering and merging. That is the heaviest case: every page in the set is a pure image. Pages with an embedded text layer (born-digital PDFs) skip the recognition model entirely and read the native text — much faster, and the text is exact extraction rather than probabilistic recognition. Apple silicon uses Metal; CPU remains the always-available baseline.
 
 Reproducibility and details: [benchmarks/omnidocbench](benchmarks/omnidocbench/).
 
@@ -205,7 +209,8 @@ Models that share the architecture but carry different weights join as pure data
 ```text
 --output-dir <DIR>          Write artifacts to an explicit directory (required for multi-input)
 --pages <SELECTION>         Process selected pages, e.g. 1,3-5
---model <MODEL>             ovisocr3 (default) | ovisocr2 | paddleocr-vl
+--model <MODEL>             paddleocr-vl (default on a discrete GPU) | ovisocr3
+                            (default on CPU) | ovisocr2
 --model-profile <PROFILE>   auto|compact|balanced|quality|reference
 --device <DEVICE>           auto|cpu|metal|cuda|vulkan
 --pdf-mode <MODE>           auto|text|ocr — route text-layer pages to native extraction

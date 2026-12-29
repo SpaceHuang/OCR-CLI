@@ -10,7 +10,7 @@
 
 use std::path::Path;
 
-use ocrx_inference_api::InferenceSession;
+use ocrx_inference_api::{CapabilityProfile, InferenceSession};
 use ocrx_output::{
     ScanCompatibility, ScanOcrSide, V6Checkpoint, V6Status, atomic_write, cleanup_full_page_images,
     commit_page_v6, read_any, write_render_audit, write_v6,
@@ -110,6 +110,13 @@ pub(crate) enum TerminalPage {
         audit: Option<RenderAudit>,
         error: String,
     },
+    /// Region-native pipeline: the structure stage failed on the page
+    /// (`layout_failed`) — the page did not decode, sibling pages continue.
+    LayoutFailed {
+        page: u32,
+        audit: Option<RenderAudit>,
+        error: String,
+    },
 }
 
 impl TerminalPage {
@@ -117,7 +124,8 @@ impl TerminalPage {
         match self {
             Self::Committed { page, .. }
             | Self::RenderFailed { page, .. }
-            | Self::RecognizeFailed { page, .. } => *page,
+            | Self::RecognizeFailed { page, .. }
+            | Self::LayoutFailed { page, .. } => *page,
         }
     }
 }
@@ -694,6 +702,323 @@ pub fn run_pages_with_session(
     })
 }
 
+/// The tallies the region-native loop's commits accumulate into.
+#[derive(Default)]
+struct Tally {
+    completed: u32,
+    failed: u32,
+    truncated: u32,
+    degenerated: u32,
+    think_blocks_stripped: u64,
+    reread_tables: u64,
+    reread_replaced: u64,
+    warnings: std::collections::BTreeSet<String>,
+    diagnostics: Vec<PageDiagnostic>,
+}
+
+impl Tally {
+    #[allow(clippy::too_many_arguments)]
+    fn commit(
+        &mut self,
+        terminal: &[TerminalPage],
+        root: &Path,
+        config: &WindowConfig<'_>,
+        commit_recorder: &ocrx_output::commit_profile::CommitRecorder,
+        cancellation: &CancellationToken,
+    ) -> std::io::Result<()> {
+        commit_terminal(
+            terminal,
+            root,
+            config.compatibility,
+            config.structure_identity_slot.as_ref(),
+            commit_recorder,
+            cancellation,
+            &mut self.completed,
+            &mut self.failed,
+            &mut self.truncated,
+            &mut self.degenerated,
+            &mut self.think_blocks_stripped,
+            &mut self.reread_tables,
+            &mut self.reread_replaced,
+            &mut self.warnings,
+            &mut self.diagnostics,
+        )
+    }
+
+    /// Folds in a whole-page summary (the D-9 fallback pages).
+    fn fold(&mut self, summary: JobSummary) {
+        self.completed += summary.completed_pages;
+        self.failed += summary.failed_pages;
+        self.truncated += summary.truncated_pages;
+        self.degenerated += summary.degenerated_pages;
+        self.think_blocks_stripped += summary.think_blocks_stripped;
+        self.reread_tables += summary.tables_reread_total;
+        self.reread_replaced += summary.replaced_total;
+        self.warnings.extend(summary.warnings);
+        self.diagnostics.extend(summary.diagnostics);
+    }
+
+    fn into_summary(self, selected_pages: u32, cancelled: bool) -> JobSummary {
+        JobSummary {
+            selected_pages,
+            completed_pages: self.completed,
+            failed_pages: self.failed,
+            truncated_pages: self.truncated,
+            degenerated_pages: self.degenerated,
+            think_blocks_stripped: self.think_blocks_stripped,
+            tables_reread_total: self.reread_tables,
+            replaced_total: self.reread_replaced,
+            structure_reread_json: String::new(),
+            warnings: self.warnings.into_iter().collect(),
+            diagnostics: self.diagnostics,
+            cancelled,
+        }
+    }
+}
+
+/// Region-native page loop (plan §3, P1-4): one page at a time — render,
+/// structure (layout detection + post-processing), plan, region decodes in
+/// page-local batches, assembly, commit.
+///
+/// * A page whose plan is empty takes the whole-page path once (plan D-9):
+///   nothing decodable was found, so the page gets exactly what the
+///   whole-page pipeline produces for it — its product carries no region
+///   audit. `arms` reach that path as given; the CLI admits region-native
+///   only with the reread arms off.
+/// * A page whose structure stage fails is `layout_failed`; siblings
+///   continue.
+/// * Pages run serially: the runtime batches the regions of one page (plan
+///   D-4), so resuming from a page boundary reproduces every batch.
+/// * A cancellation after a page's decodes commits nothing for that page
+///   (mechanism A).
+///
+/// # Errors
+///
+/// I/O failures from the commit path (per-page failures are recorded as
+/// diagnostics and do not abort).
+#[allow(clippy::too_many_arguments)]
+pub fn run_pages_region_native(
+    session: &mut dyn InferenceSession,
+    renderer: &mut dyn PageRenderer,
+    source: &mut dyn crate::pipeline::LayoutSource,
+    page_numbers: &[u32],
+    output_root: &Path,
+    config: &WindowConfig<'_>,
+    profile: &CapabilityProfile,
+    policy: &crate::pipeline::LabelPolicy,
+    commit_recorder: &ocrx_output::commit_profile::CommitRecorder,
+    cancellation: &CancellationToken,
+    heartbeat: &mut dyn FnMut(u32, GenerationProgress),
+    arms: &mut crate::app::RereadArms<'_>,
+) -> std::io::Result<JobSummary> {
+    let root = output_root;
+    std::fs::create_dir_all(root)?;
+    let depth = profile.region_batch_depth.max(1);
+    let guard = profile.region_repetition_guard;
+    let image_budget = config
+        .compatibility
+        .ocr
+        .as_ref()
+        .and_then(|ocr| ocr.page_pipeline.as_ref())
+        .map(|pipeline| [pipeline.image_min_tokens, pipeline.image_max_tokens]);
+    let mut tally = Tally::default();
+    let mut fallbacks = 0_u32;
+    let mut cancelled = false;
+
+    for &page in page_numbers {
+        if cancellation.is_cancelled() {
+            cancelled = true;
+            break;
+        }
+        // T1: one render row per page, as on the whole-page path.
+        let generation = commit_recorder.begin_render(page);
+        let render_started = std::time::Instant::now();
+        let render_outcome = renderer.render(page);
+        commit_recorder.record_render_wait(
+            page,
+            generation,
+            u64::try_from(render_started.elapsed().as_micros()).unwrap_or(u64::MAX),
+        );
+        let image = match render_outcome {
+            Ok(image) => image,
+            Err(_) => {
+                tally.commit(
+                    &[TerminalPage::RenderFailed {
+                        page,
+                        cancelled: cancellation.is_cancelled(),
+                    }],
+                    root,
+                    config,
+                    commit_recorder,
+                    cancellation,
+                )?;
+                continue;
+            }
+        };
+        let regions = match source.detect_regions(image.width, image.height, &image.rgb8) {
+            Ok(regions) => regions,
+            Err(error) => {
+                tally.commit(
+                    &[TerminalPage::LayoutFailed {
+                        page,
+                        audit: Some(image.audit),
+                        error: error.to_string(),
+                    }],
+                    root,
+                    config,
+                    commit_recorder,
+                    cancellation,
+                )?;
+                continue;
+            }
+        };
+        let plan = crate::pipeline::plan_page(&regions, profile, policy, image.width, image.height);
+        if plan.is_empty() {
+            let summary = run_pages_with_session(
+                session,
+                renderer,
+                &[page],
+                root,
+                config,
+                commit_recorder,
+                cancellation,
+                heartbeat,
+                arms,
+            )?;
+            fallbacks += 1;
+            tally.fold(summary);
+            continue;
+        }
+        let decoded = crate::pipeline::RegionDecoder::new(session, page, depth, guard).decode(
+            &plan,
+            &image,
+            policy,
+            cancellation,
+            &mut |event| heartbeat(page, event),
+        );
+        if cancellation.is_cancelled() {
+            cancelled = true;
+            break;
+        }
+        let artifact = region_native_artifact(
+            page,
+            &regions,
+            &plan,
+            &decoded,
+            image.width,
+            image.height,
+            depth,
+            image_budget,
+        )?;
+        tally.commit(
+            &[TerminalPage::Committed {
+                page,
+                image,
+                artifact,
+                attempts: 1,
+                structure_identity: None,
+            }],
+            root,
+            config,
+            commit_recorder,
+            cancellation,
+        )?;
+    }
+
+    // BLK-5: the full-page PNGs go after the merge unless --keep-pages.
+    if !config.keep_pages {
+        let _ = cleanup_full_page_images(root, page_numbers);
+    }
+    let mut warnings = std::mem::take(&mut tally.warnings);
+    if fallbacks > 0 {
+        warnings.insert(format!("page_pipeline_fallback:{fallbacks}"));
+    }
+    tally.warnings = warnings;
+    Ok(tally.into_summary(
+        u32::try_from(page_numbers.len()).unwrap_or(u32::MAX),
+        cancelled || cancellation.is_cancelled(),
+    ))
+}
+
+/// The artifact of a region-native page: the assembled markdown, the page
+/// document parsed from it (the whole-page path's parser contract), the
+/// region audit, and the raw region outputs for the `.raw` sidecar.
+///
+/// # Errors
+///
+/// A parser or serialization failure of the page document.
+#[allow(clippy::too_many_arguments)]
+fn region_native_artifact(
+    page: u32,
+    regions: &[ocrx_layout::postprocess::Region],
+    plan: &crate::pipeline::PagePlan,
+    decoded: &crate::pipeline::PageDecode,
+    width: u32,
+    height: u32,
+    depth: u32,
+    image_budget: Option<[u32; 2]>,
+) -> std::io::Result<PageArtifactResult> {
+    let markdown = decoded.markdown();
+    // Regions were found but not one of them carried content: the same
+    // empty-output rule as the whole-page path (never a clean success).
+    let empty_output = decoded.blocks.iter().all(Option::is_none);
+    let finish = if decoded.repetition_loop {
+        "repetition_loop"
+    } else if decoded.truncated {
+        "max_tokens"
+    } else {
+        "eos"
+    };
+    let document = crate::ocr::parser::build_page_document(
+        page,
+        &markdown,
+        finish,
+        empty_output,
+        false,
+        usize::from(decoded.think_blocks_stripped > 0),
+    )
+    .map_err(|error| std::io::Error::other(format!("adapter: {error:?}")))?;
+    let mut warnings = document
+        .warnings
+        .iter()
+        .map(|warning| warning.as_str().to_owned())
+        .collect::<Vec<_>>();
+    let degenerated = document
+        .warnings
+        .iter()
+        .any(|warning| matches!(warning, ocrx_core::PageWarning::Degenerated));
+    warnings.extend(decoded.warnings.iter().cloned());
+    if empty_output {
+        warnings.push("empty_ocr_output".to_owned());
+    }
+    Ok(PageArtifactResult {
+        regions_json: crate::pipeline::audit_json(
+            page,
+            width,
+            height,
+            depth,
+            image_budget,
+            regions,
+            plan,
+            decoded,
+        ),
+        png: None,
+        page_json: document
+            .to_json()
+            .map_err(|error| std::io::Error::other(format!("serialize page: {error:?}")))?,
+        markdown,
+        truncated: decoded.truncated,
+        degenerated,
+        warnings,
+        think_blocks_stripped: decoded.think_blocks_stripped,
+        raw_output: crate::pipeline::raw_json(plan, decoded),
+        reread_tables: 0,
+        reread_replaced: 0,
+        reread_detail_json: String::new(),
+        trigger_state_json: String::new(),
+    })
+}
+
 /// R2.6 golden gate: the ONLY arming point of the reread pipeline.
 /// `provider` = `None` on the off path — the orchestration is never
 /// constructed, so no reread request can exist (byte-identical off path by
@@ -892,6 +1217,7 @@ fn resume_side(compatibility: &ScanCompatibility) -> ScanOcrSide {
             table_routing_model_id: ocr.table_routing_model_id.clone(),
             table_routing_assets_sha256: ocr.table_routing_assets_sha256.clone(),
             table_routing_pipeline: ocr.table_routing_pipeline.clone(),
+            page_pipeline: ocr.page_pipeline.clone(),
         },
         None => ScanOcrSide {
             prompt_id: String::new(),
@@ -915,6 +1241,7 @@ fn resume_side(compatibility: &ScanCompatibility) -> ScanOcrSide {
             table_routing_model_id: String::new(),
             table_routing_assets_sha256: String::new(),
             table_routing_pipeline: String::new(),
+            page_pipeline: None,
         },
     }
 }
@@ -1143,6 +1470,24 @@ pub(crate) fn commit_terminal(
                         artifact.trigger_state_json.as_bytes(),
                     )?;
                 }
+                // Region-native page pipeline: the page's region audit rides
+                // the commit like the reread sidecars. A page that took the
+                // whole-page path under a region-native identity (the D-9
+                // fallback) leaves no audit — a stale one from an earlier
+                // run must not survive it.
+                if !artifact.regions_json.is_empty() {
+                    atomic_write(
+                        root.join(crate::pipeline::region_audit_name(page)),
+                        artifact.regions_json.as_bytes(),
+                    )?;
+                } else if compatibility
+                    .ocr
+                    .as_ref()
+                    .is_some_and(|ocr| ocr.page_pipeline.is_some())
+                {
+                    let _ =
+                        std::fs::remove_file(root.join(crate::pipeline::region_audit_name(page)));
+                }
                 // Raw-output sidecar: preserved whenever the page
                 // degenerated or lost text to repetition cleaning.
                 let raw_pointer = if artifact.degenerated
@@ -1302,6 +1647,28 @@ pub(crate) fn commit_terminal(
                     stage: "recognize".to_owned(),
                     error_code: Some("recognition_failed".to_owned()),
                     message: Some(format!("page recognition failed: {error}")),
+                    audit,
+                    warnings: Vec::new(),
+                });
+            }
+            TerminalPage::LayoutFailed { page, audit, error } => {
+                let page = *page;
+                let audit = *audit;
+                let cancelled = cancellation.is_cancelled();
+                commit_recorder.mark_terminal(page);
+                if !cancelled {
+                    *failed += 1;
+                }
+                diagnostics.push(PageDiagnostic {
+                    page,
+                    status: if cancelled {
+                        "cancelled".to_owned()
+                    } else {
+                        "failed".to_owned()
+                    },
+                    stage: "layout".to_owned(),
+                    error_code: Some("layout_failed".to_owned()),
+                    message: Some(format!("page layout detection failed: {error}")),
                     audit,
                     warnings: Vec::new(),
                 });

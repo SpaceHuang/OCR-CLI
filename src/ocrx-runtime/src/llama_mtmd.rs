@@ -22,6 +22,7 @@ use llama_cpp_2::mtmd::{
 };
 use llama_cpp_2::sampling::LlamaSampler;
 use llama_cpp_2::token::LlamaToken;
+use ocrx_inference_api::{ImageBudget, ImagePlacement, RepetitionGuard};
 
 /// FROZEN legacy OCR prompt (temporary bridge, deleted with the legacy
 /// `Runtime` wrapper at T087): the new backend path consumes caller prompts
@@ -62,6 +63,9 @@ pub(crate) struct RepetitionLoopDetector {
     window: [i32; RING_WINDOW],
     head: usize,
     len: usize,
+    /// `false` under [`RepetitionGuard::Truncate`]: the ring is kept but
+    /// never reports a loop.
+    enabled: bool,
 }
 
 impl RepetitionLoopDetector {
@@ -70,6 +74,16 @@ impl RepetitionLoopDetector {
             window: [0; RING_WINDOW],
             head: 0,
             len: 0,
+            enabled: true,
+        }
+    }
+
+    /// The detector a decode runs under its repetition guard: the frozen
+    /// detector under `EarlyStop`, a silent ring under `Truncate`.
+    pub(crate) const fn for_guard(guard: RepetitionGuard) -> Self {
+        Self {
+            enabled: matches!(guard, RepetitionGuard::EarlyStop),
+            ..Self::new()
         }
     }
 
@@ -79,6 +93,9 @@ impl RepetitionLoopDetector {
         self.window[self.head] = token;
         self.head = (self.head + 1) % RING_WINDOW;
         self.len = (self.len + 1).min(RING_WINDOW);
+        if !self.enabled {
+            return false;
+        }
         for period in 1..=MAX_PERIOD {
             let repeats = required_repeats(period);
             let needed = period * repeats;
@@ -194,6 +211,9 @@ impl LlamaMtmdRuntime {
     /// the thread and returns `Err` — the same failure surface as the
     /// previous in-thread load.
     ///
+    /// Fixed-budget form (both projector limits pinned to `image_tokens`);
+    /// [`Self::load_with_budget`] takes the general budget.
+    ///
     /// # Errors
     ///
     /// Returns an error when llama.cpp, the model, or the projector cannot
@@ -206,11 +226,37 @@ impl LlamaMtmdRuntime {
         context_size: u32,
         window_depth: usize,
     ) -> Result<Self, String> {
+        Self::load_with_budget(
+            model_path,
+            mmproj_path,
+            use_gpu,
+            ImageBudget::Fixed(image_tokens),
+            context_size,
+            window_depth,
+        )
+    }
+
+    /// [`Self::load`] with an [`ImageBudget`]: the projector limits are the
+    /// budget's two bounds, and every window slot's context is sized for the
+    /// budget's upper bound.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when llama.cpp, the model, or the projector cannot
+    /// be initialized, or when the worker dies before the handshake.
+    pub fn load_with_budget(
+        model_path: impl AsRef<Path>,
+        mmproj_path: impl AsRef<Path>,
+        use_gpu: bool,
+        image_budget: ImageBudget,
+        context_size: u32,
+        window_depth: usize,
+    ) -> Result<Self, String> {
         let payload = WorkerLoad {
             model_path: model_path.as_ref().to_path_buf(),
             mmproj_path: mmproj_path.as_ref().to_path_buf(),
             use_gpu,
-            image_tokens,
+            image_budget,
             context_size,
             window_depth,
         };
@@ -387,11 +433,22 @@ struct WorkerLoad {
     model_path: std::path::PathBuf,
     mmproj_path: std::path::PathBuf,
     use_gpu: bool,
-    image_tokens: u32,
+    image_budget: ImageBudget,
     context_size: u32,
     /// Phase-4 W1: VRAM-tiered window depth (16 on >=12 GiB GPUs, else 8).
     /// Reserves the window context capacity at load time.
     window_depth: usize,
+}
+
+/// The text handed to `mtmd.tokenize` for one worker task. A prompt that
+/// carries its own image position (`InPrompt`) passes through verbatim — mtmd
+/// splits the text at the marker and encodes the image there; every other
+/// prompt gets the runtime-native marker in front, as it always did.
+fn mtmd_input_text(placement: ImagePlacement, prompt: &str) -> String {
+    match placement {
+        ImagePlacement::InPrompt => prompt.to_owned(),
+        ImagePlacement::BeforePrompt => format!("{}{prompt}", mtmd_default_marker()),
+    }
 }
 
 /// The inference thread: sole owner of the llama.cpp stack. The decode
@@ -404,11 +461,14 @@ fn run_inference_worker(
     messages: Sender<WorkerMessage>,
 ) {
     let started = Instant::now();
-    let image_tokens_i32 = match i32::try_from(load.image_tokens) {
-        Ok(value) => value,
-        Err(_) => {
+    let image_limits = match (
+        i32::try_from(load.image_budget.min_tokens()),
+        i32::try_from(load.image_budget.max_tokens()),
+    ) {
+        (Ok(min_tokens), Ok(max_tokens)) => (min_tokens, max_tokens),
+        _ => {
             let _ = messages.send(WorkerMessage::Loaded(Err(
-                "image token limit exceeds runtime range".to_owned(),
+                "image token budget exceeds runtime range".to_owned(),
             )));
             return;
         }
@@ -441,8 +501,8 @@ fn run_inference_worker(
         &model,
         &MtmdContextParams {
             use_gpu: load.use_gpu,
-            image_min_tokens: image_tokens_i32,
-            image_max_tokens: image_tokens_i32,
+            image_min_tokens: image_limits.0,
+            image_max_tokens: image_limits.1,
             ..Default::default()
         },
     ) {
@@ -461,7 +521,7 @@ fn run_inference_worker(
         } else {
             Backend::Cpu
         },
-        image_token_limit: load.image_tokens,
+        image_token_limit: load.image_budget.max_tokens(),
     };
     if messages.send(WorkerMessage::Loaded(Ok(info))).is_err() {
         return; // handle died during load: scope drop releases the stack
@@ -513,7 +573,7 @@ fn run_inference_worker(
                     &mut mtmd,
                     &backend,
                     &mut window_context,
-                    load.image_tokens,
+                    load.image_budget.max_tokens(),
                     load.use_gpu,
                     load.window_depth,
                     &requests,
@@ -660,8 +720,8 @@ fn run_inference_worker(
     }
 }
 
-/// Context budget for one windowed slot: image tokens (upper bound) +
-/// prompt headroom + the page's output budget (plan P4.2 §①).
+/// Context budget for one windowed slot: the image token budget's upper
+/// bound + prompt headroom + the page's output budget (plan P4.2 §①).
 fn page_context_budget(image_tokens: u32, request: &WorkerTask) -> u32 {
     image_tokens
         .saturating_add(64)
@@ -782,7 +842,7 @@ fn generate_window_pages<'a>(
                 generated: 0,
                 first_token_ms: 0,
                 last_emitted_second: None,
-                detector: RepetitionLoopDetector::new(),
+                detector: RepetitionLoopDetector::for_guard(request.repetition_guard),
                 finished: true,
                 response: Some(Err("invalid inference request".to_owned())),
             });
@@ -798,7 +858,7 @@ fn generate_window_pages<'a>(
                 generated: 0,
                 first_token_ms: 0,
                 last_emitted_second: None,
-                detector: RepetitionLoopDetector::new(),
+                detector: RepetitionLoopDetector::for_guard(request.repetition_guard),
                 finished: true,
                 response: Some(Err("cancelled".to_owned())),
             });
@@ -818,7 +878,7 @@ fn generate_window_pages<'a>(
                         generated: 0,
                         first_token_ms: 0,
                         last_emitted_second: None,
-                        detector: RepetitionLoopDetector::new(),
+                        detector: RepetitionLoopDetector::for_guard(request.repetition_guard),
                         finished: true,
                         response: Some(Err(error.to_string())),
                     });
@@ -827,7 +887,7 @@ fn generate_window_pages<'a>(
             };
         let chunks = match mtmd.tokenize(
             MtmdInputText {
-                text: format!("{}{}", mtmd_default_marker(), request.prompt),
+                text: mtmd_input_text(request.image_placement, &request.prompt),
                 add_special: true,
                 parse_special: true,
             },
@@ -847,7 +907,7 @@ fn generate_window_pages<'a>(
                     generated: 0,
                     first_token_ms: 0,
                     last_emitted_second: None,
-                    detector: RepetitionLoopDetector::new(),
+                    detector: RepetitionLoopDetector::for_guard(request.repetition_guard),
                     finished: true,
                     response: Some(Err(error.to_string())),
                 });
@@ -865,7 +925,7 @@ fn generate_window_pages<'a>(
                 generated: 0,
                 first_token_ms: 0,
                 last_emitted_second: None,
-                detector: RepetitionLoopDetector::new(),
+                detector: RepetitionLoopDetector::for_guard(request.repetition_guard),
                 finished: true,
                 response: Some(Err("cancelled".to_owned())),
             });
@@ -887,7 +947,7 @@ fn generate_window_pages<'a>(
                     generated: 0,
                     first_token_ms: 0,
                     last_emitted_second: None,
-                    detector: RepetitionLoopDetector::new(),
+                    detector: RepetitionLoopDetector::for_guard(request.repetition_guard),
                     finished: true,
                     response: Some(Err(error.to_string())),
                 });
@@ -909,7 +969,7 @@ fn generate_window_pages<'a>(
                 generated: 0,
                 first_token_ms: 0,
                 last_emitted_second: None,
-                detector: RepetitionLoopDetector::new(),
+                detector: RepetitionLoopDetector::for_guard(request.repetition_guard),
                 finished: true,
                 response: Some(Err("empty logits".to_owned())),
             });
@@ -937,7 +997,7 @@ fn generate_window_pages<'a>(
             generated: 0,
             first_token_ms,
             last_emitted_second: None,
-            detector: RepetitionLoopDetector::new(),
+            detector: RepetitionLoopDetector::for_guard(request.repetition_guard),
             finished: false,
             response: None,
         };
@@ -946,6 +1006,7 @@ fn generate_window_pages<'a>(
             seed_slot.response = Some(Ok(InferenceResponse {
                 raw_output: String::new(),
                 finish_reason: "eos".to_owned(),
+                generated_tokens: 0,
             }));
         } else {
             // 0.1.161: token_to_piece infallibly returns the piece bytes.
@@ -983,6 +1044,7 @@ fn generate_window_pages<'a>(
                     slot.response = Some(Ok(InferenceResponse {
                         raw_output: decode_token_bytes(&slot.output),
                         finish_reason: "cancelled".to_owned(),
+                        generated_tokens: 0,
                     }));
                 }
             }
@@ -1007,6 +1069,7 @@ fn generate_window_pages<'a>(
                 slot.response = Some(Ok(InferenceResponse {
                     raw_output: output,
                     finish_reason: "max_tokens".to_owned(),
+                    generated_tokens: 0,
                 }));
                 continue;
             }
@@ -1078,6 +1141,7 @@ fn generate_window_pages<'a>(
                 slot.response = Some(Ok(InferenceResponse {
                     raw_output: output,
                     finish_reason: "eos".to_owned(),
+                    generated_tokens: 0,
                 }));
                 continue;
             }
@@ -1108,6 +1172,7 @@ fn generate_window_pages<'a>(
                 slot.response = Some(Ok(InferenceResponse {
                     raw_output: output,
                     finish_reason: "repetition_loop".to_owned(),
+                    generated_tokens: 0,
                 }));
             }
         }
@@ -1129,12 +1194,19 @@ fn generate_window_pages<'a>(
         } else {
             telemetry.first_token_ms.min(slot.first_token_ms)
         };
-        results.push(slot.response.unwrap_or_else(|| {
+        let mut response = slot.response.unwrap_or_else(|| {
             Ok(InferenceResponse {
                 raw_output: decode_token_bytes(&slot.output),
                 finish_reason: "max_tokens".to_owned(),
+                generated_tokens: 0,
             })
-        }));
+        });
+        // The slot's own counter is the authoritative token count (the
+        // literals above carry a placeholder).
+        if let Ok(response) = &mut response {
+            response.generated_tokens = slot.generated;
+        }
+        results.push(response);
     }
     // Aggregate telemetry (plan §7.3④): window wall time attributed once.
     telemetry.generated_tokens = telemetry.generated_tokens.saturating_add(window_tokens);
@@ -1193,7 +1265,7 @@ fn generate_one_page(
     let chunks = mtmd
         .tokenize(
             MtmdInputText {
-                text: format!("{}{}", mtmd_default_marker(), request.prompt),
+                text: mtmd_input_text(request.image_placement, &request.prompt),
                 add_special: true,
                 parse_special: true,
             },
@@ -1230,7 +1302,7 @@ fn generate_one_page(
     let mut last_emitted_second = None;
     let mut generated_tokens = 0_u64;
     let mut first_token_ms = 0_u64;
-    let mut repetition_detector = RepetitionLoopDetector::new();
+    let mut repetition_detector = RepetitionLoopDetector::for_guard(request.repetition_guard);
     for (generated, _) in (0..request.max_output_tokens).enumerate() {
         if first_token_ms == 0 {
             first_token_ms = started.elapsed().as_millis() as u64;
@@ -1245,6 +1317,7 @@ fn generate_one_page(
             return Ok(InferenceResponse {
                 raw_output: decode_token_bytes(&output),
                 finish_reason: "cancelled".to_owned(),
+                generated_tokens,
             });
         }
         let elapsed_seconds = started.elapsed().as_secs();
@@ -1298,6 +1371,7 @@ fn generate_one_page(
             return Ok(InferenceResponse {
                 raw_output: decode_token_bytes(&output),
                 finish_reason: "eos".to_owned(),
+                generated_tokens,
             });
         }
         let decode_step = (|| -> Result<(), String> {
@@ -1337,6 +1411,7 @@ fn generate_one_page(
             return Ok(InferenceResponse {
                 raw_output: decode_token_bytes(&output),
                 finish_reason: "repetition_loop".to_owned(),
+                generated_tokens,
             });
         }
     }
@@ -1349,6 +1424,7 @@ fn generate_one_page(
     Ok(InferenceResponse {
         raw_output: decode_token_bytes(&output),
         finish_reason: "max_tokens".to_owned(),
+        generated_tokens,
     })
 }
 
@@ -1385,12 +1461,14 @@ fn legacy_task(slot: u32, request: &InferenceRequest) -> WorkerTask {
             Some(suffix) => format!("{LEGACY_PROMPT}\n{suffix}"),
             None => LEGACY_PROMPT.to_owned(),
         },
+        image_placement: ImagePlacement::BeforePrompt,
         width: request.width,
         height: request.height,
         image_rgb8: request.image_rgb8.clone(),
         max_output_tokens: request.max_output_tokens,
         image_tokens_override: request.image_tokens_override,
         retry_sampling: request.retry_sampling,
+        repetition_guard: RepetitionGuard::EarlyStop,
     }
 }
 
@@ -1480,7 +1558,9 @@ mod tests {
         }
     }
 
-    use super::{RepetitionLoopDetector, argmax_total_cmp};
+    use super::{RepetitionLoopDetector, argmax_total_cmp, mtmd_input_text};
+    use llama_cpp_2::mtmd::mtmd_default_marker;
+    use ocrx_inference_api::{IMAGE_MARKER, ImagePlacement, RepetitionGuard};
 
     /// Feeds `tokens` one by one and reports whether the detector fired.
     fn fires(tokens: &[i32]) -> bool {
@@ -1492,6 +1572,22 @@ mod tests {
     fn p1_loop_triggers_at_sixteen_repeats_not_fifteen() {
         assert!(!fires(&[7; 15]));
         assert!(fires(&[7; 16]));
+    }
+
+    #[test]
+    fn the_guard_decides_whether_the_detector_reports() {
+        // EarlyStop: the frozen behavior, unchanged.
+        let mut early_stop = RepetitionLoopDetector::for_guard(RepetitionGuard::EarlyStop);
+        for _ in 0..15 {
+            assert!(!early_stop.push(7));
+        }
+        assert!(early_stop.push(7));
+        // Truncate: the same tokens — more than any rule needs — never
+        // report a loop, whatever came before.
+        let mut truncate = RepetitionLoopDetector::for_guard(RepetitionGuard::Truncate);
+        for _ in 0..4_096 {
+            assert!(!truncate.push(7));
+        }
     }
 
     // --- A2b: argmax_total_cmp equivalence property (greedy sampling). -----
@@ -1652,13 +1748,33 @@ mod tests {
         WorkerTask {
             slot,
             prompt: "test prompt".to_owned(),
+            image_placement: ImagePlacement::BeforePrompt,
             width: 1,
             height: 1,
             image_rgb8: vec![1; 3],
             max_output_tokens,
             image_tokens_override: None,
             retry_sampling: None,
+            repetition_guard: ocrx_inference_api::RepetitionGuard::EarlyStop,
         }
+    }
+
+    #[test]
+    fn mtmd_input_text_follows_the_declared_placement() {
+        // BeforePrompt keeps the historical composition byte for byte; an
+        // in-prompt task reaches mtmd verbatim so the image lands at the
+        // marker the model's chat template puts after "User: ".
+        let marker = mtmd_default_marker();
+        assert_eq!(
+            mtmd_input_text(ImagePlacement::BeforePrompt, "User: OCR:\nAssistant:\n"),
+            format!("{marker}User: OCR:\nAssistant:\n")
+        );
+        let template = format!("<|begin_of_sentence|>User: {marker}OCR:\nAssistant:\n");
+        assert_eq!(
+            mtmd_input_text(ImagePlacement::InPrompt, &template),
+            template
+        );
+        assert_eq!(IMAGE_MARKER, marker);
     }
 
     /// Builds a handle over explicit channels, standing in for the worker
@@ -1771,6 +1887,7 @@ mod tests {
                 let _ = messages.send(WorkerMessage::Generated(Ok(InferenceResponse {
                     raw_output: "page 1".to_owned(),
                     finish_reason: "eos".to_owned(),
+                    generated_tokens: 0,
                 })));
                 let _ = messages.send(WorkerMessage::Telemetry(RuntimeTelemetry {
                     load_time_ms: 10,
@@ -1885,6 +2002,7 @@ mod tests {
                             Ok(InferenceResponse {
                                 raw_output: format!("slot {}", entry.slot),
                                 finish_reason: "eos".to_owned(),
+                                generated_tokens: 0,
                             })
                         })
                         .collect(),
@@ -2089,6 +2207,7 @@ mod tests {
                                     Ok(InferenceResponse {
                                         raw_output: String::new(),
                                         finish_reason: "eos".to_owned(),
+                                        generated_tokens: 0,
                                     })
                                 })
                                 .collect::<Vec<_>>(),

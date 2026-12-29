@@ -51,6 +51,8 @@ Q1.3 落地必须追加 `;decode=<gen>` 代次键 + 新旧不混扫回归；且 
 2. 或清理嵌套构建缓存后以单一实例重跑：删除 `target/release/build/llama-cpp-sys-2-1f17b6c52fb6e58f/`（scrub），显式 `CMAKE_GENERATOR`。
 3. 或 vendor-patch sys crate 的 `ggml-vulkan/CMakeLists.txt`，给 `ExternalProject_Add` 显式传 `CMAKE_GENERATOR "Visual Studio 17 2022" CMAKE_GENERATOR_PLATFORM x64`（最后手段）。
 
+**2026-12-28 补充（区域原生方案构建 Vulkan 版时的实测，见 `paddleocr-vl-region-native-pipeline-plan-2026-12-26.md` 附录 C.6）：**把 target 目录放在长路径下（`D:\Develop\OCR-CLI\target-wt\rnp-vk`）时，同一处嵌套 configure 失败，真实报错是 `cl.exe` 的 `C1083 无法打开编译器生成的文件`——`vulkan-shaders-gen` 试编译的对象文件路径正好 260 个字符（`MAX_PATH`），cargo 只显示 build script 失败。换短 target 目录（`C:\t\rvk`）后 3 分 53 秒一次通过，`vcvars64` + Ninja + `VULKAN_SDK=D:\VulkanSDK\minimal` 即可。本节记录的"实例漂移"现象（链接退出码 1、找不到编译器）与超长路径的表现一致，建议先用短 target 路径排除。
+
 ## 3. 构建通过后的验证序列（gold-set 前置，plan Q1.3 纪律）
 
 1. `cargo test --workspace`（scratch 上全绿；机制部分在 0.1.152 已验证）。

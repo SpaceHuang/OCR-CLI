@@ -951,6 +951,7 @@ version = "0.2.1"
 dependencies = [
  "image",
  "ort",
+ "serde_json",
 ]
 
 [[package]]
@@ -962,6 +963,13 @@ dependencies = [
  "ocrx-inference-api",
  "ocrx-primitives",
  "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "ocrx-otsl"
+version = "0.2.1"
+dependencies = [
  "serde_json",
 ]
 
@@ -997,6 +1005,7 @@ name = "ocrx-paddleocrvl"
 version = "0.2.1"
 dependencies = [
  "ocrx-inference-api",
+ "ocrx-otsl",
 ]
 
 [[package]]
@@ -1022,6 +1031,7 @@ dependencies = [
  "ocrx-core",
  "ocrx-inference-api",
  "ocrx-models",
+ "ocrx-paddleocrvl",
  "ocrx-pdf",
  "ocrx-primitives",
  "serde",

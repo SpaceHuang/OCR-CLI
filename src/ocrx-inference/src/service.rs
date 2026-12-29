@@ -187,7 +187,7 @@ impl InferenceService for InferenceServiceImpl {
                     mmproj_path: path_of("mmproj")?,
                     device: backend.clone(),
                     context_size: request.context_size,
-                    max_image_tokens: request.max_image_tokens,
+                    image_budget: request.image_budget,
                     batch_depth: depth,
                 })
         };
@@ -260,6 +260,20 @@ impl InferenceService for InferenceServiceImpl {
         DECODE_GENERATION
     }
 
+    /// Static capability query: the profile of the registered adapter — the
+    /// adapter instance is the single source, so this can never disagree
+    /// with the session the same adapter serves.
+    ///
+    /// # Errors
+    ///
+    /// [`InferenceError::InvalidManifest`] for an unregistered adapter.
+    fn capability(
+        &self,
+        adapter: &AdapterId,
+    ) -> Result<ocrx_inference_api::CapabilityProfile, InferenceError> {
+        capability_of(adapter)
+    }
+
     /// Read-only static identity (RBLK-4): catalog resolution (auto via the
     /// frozen memory rule — probing is the only device work here), built-in
     /// manifest per-asset metadata, and registry binding values. No asset
@@ -318,7 +332,17 @@ fn batch_depth_floor_for(adapter: &AdapterId) -> usize {
 /// [`InferenceError::InvalidManifest`] when the manifest names an adapter
 /// the platform does not register.
 fn adapter_for(manifest: &ModelManifest) -> Result<Box<dyn ProtocolAdapter>, InferenceError> {
-    match manifest.adapter_binding.adapter.as_str() {
+    adapter_for_id(&manifest.adapter_binding.adapter)
+}
+
+/// The registered protocol adapter for one adapter id.
+///
+/// # Errors
+///
+/// [`InferenceError::InvalidManifest`] when the id names an adapter the
+/// platform does not register.
+fn adapter_for_id(adapter: &AdapterId) -> Result<Box<dyn ProtocolAdapter>, InferenceError> {
+    match adapter.as_str() {
         "ovisocr2" => Ok(Box::new(ocrx_ovisocr2::adapter::OvisProtocolAdapter::new())),
         "ovisocr3" => Ok(Box::new(ocrx_ovisocr3::adapter::OvisProtocolAdapter::new())),
         "paddleocr-vl" => Ok(Box::new(
@@ -328,6 +352,18 @@ fn adapter_for(manifest: &ModelManifest) -> Result<Box<dyn ProtocolAdapter>, Inf
             "no registered protocol adapter for {other}"
         ))),
     }
+}
+
+/// The capability profile one registered adapter declares (region-native
+/// pipeline plan §3.3) — read from the adapter instance itself.
+///
+/// # Errors
+///
+/// [`InferenceError::InvalidManifest`] for an unregistered adapter.
+pub fn capability_of(
+    adapter: &AdapterId,
+) -> Result<ocrx_inference_api::CapabilityProfile, InferenceError> {
+    Ok(adapter_for_id(adapter)?.capability())
 }
 
 /// One bound session (plan §3.3): created once per scan invocation, serving
@@ -407,8 +443,8 @@ mod tests {
     use super::*;
     use crate::probe::FakeSystemProbe;
     use ocrx_inference_api::{
-        DecodeEcho, EncodedTask, GenerationParams, ImageInput, InstallPolicy, ModelManifest,
-        NativeFinishReason, NonInteractive, RuntimeBackend, TokenUsage,
+        DecodeEcho, EncodedTask, GenerationParams, ImageBudget, ImageInput, InstallPolicy,
+        ModelManifest, NativeFinishReason, NonInteractive, RuntimeBackend, TokenUsage,
     };
     use ocrx_runtime::FakeRuntimeBackend;
     use std::sync::{Arc, Mutex};
@@ -500,7 +536,7 @@ mod tests {
             model: ModelId::new("ovisocr2").unwrap(),
             requested_profile: "compact".to_owned(),
             requested_device: "cpu".to_owned(),
-            max_image_tokens: 1024,
+            image_budget: ImageBudget::Fixed(1024),
             context_size: 20_480,
             install: InstallPolicy {
                 offline: true,
@@ -604,7 +640,7 @@ mod tests {
                     model: ModelId::new("ovisocr3").unwrap(),
                     requested_profile: "quality".to_owned(),
                     requested_device: "cpu".to_owned(),
-                    max_image_tokens: 1024,
+                    image_budget: ImageBudget::Fixed(1024),
                     context_size: 20_480,
                     install: InstallPolicy {
                         offline: true,
@@ -693,7 +729,7 @@ mod tests {
                     model: ModelId::new(model).unwrap(),
                     requested_profile: profile.to_owned(),
                     requested_device: "cpu".to_owned(),
-                    max_image_tokens: 1024,
+                    image_budget: ImageBudget::Fixed(1024),
                     context_size: 20_480,
                     install: InstallPolicy {
                         offline: true,
@@ -932,6 +968,42 @@ mod tests {
         assert!(!json.contains("batch_depth"));
         assert!(!json.contains("display"));
         assert_eq!(service.decode_generation(), DECODE_GENERATION);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn capability_comes_from_the_registered_adapter() {
+        let backend = Arc::new(Mutex::new(FakeRuntimeBackend::new()));
+        let (service, root) = service_with(backend, FakeSystemProbe::default());
+        // Ovis adapters declare nothing beyond the whole-page default.
+        for adapter in ["ovisocr2", "ovisocr3"] {
+            let adapter = AdapterId::new(adapter).unwrap();
+            assert_eq!(
+                service.capability(&adapter),
+                Ok(ocrx_inference_api::CapabilityProfile::default())
+            );
+            assert_eq!(
+                capability_of(&adapter),
+                Ok(ocrx_inference_api::CapabilityProfile::default())
+            );
+        }
+        // paddleocr-vl declares its region tasks and the projector range.
+        let paddle = AdapterId::new("paddleocr-vl").unwrap();
+        let profile = service.capability(&paddle).unwrap();
+        assert_eq!(profile, ocrx_paddleocrvl::capability());
+        assert!(profile.supports_region_native());
+        assert_eq!(
+            profile.image_budget,
+            Some(ImageBudget::Range {
+                min_tokens: 144,
+                max_tokens: 1280
+            })
+        );
+        // An unregistered adapter has no profile.
+        assert!(matches!(
+            capability_of(&AdapterId::new("qwen3-vl").unwrap()),
+            Err(InferenceError::InvalidManifest(_))
+        ));
         let _ = std::fs::remove_dir_all(root);
     }
 

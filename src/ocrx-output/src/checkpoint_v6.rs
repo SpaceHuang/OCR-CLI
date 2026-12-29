@@ -617,6 +617,7 @@ mod tests {
                 table_routing_model_id: String::new(),
                 table_routing_assets_sha256: String::new(),
                 table_routing_pipeline: String::new(),
+                page_pipeline: None,
             },
         )
     }

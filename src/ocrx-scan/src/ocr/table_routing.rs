@@ -1392,6 +1392,7 @@ mod tests {
 
     fn artifact() -> PageArtifactResult {
         PageArtifactResult {
+            regions_json: String::new(),
             png: None,
             markdown: "body text\n".to_owned(),
             page_json: String::new(),

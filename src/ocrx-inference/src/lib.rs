@@ -23,7 +23,7 @@ pub(crate) fn builtin_test_manifest() -> ocrx_inference_api::ModelManifest {
 }
 pub use probe::{FakeSystemProbe, RealSystemProbe, SystemProbe};
 pub use registry::RegistryVerifier;
-pub use service::{InferenceServiceImpl, InferenceSessionImpl};
+pub use service::{InferenceServiceImpl, InferenceSessionImpl, capability_of};
 pub use telemetry::{start_vram_sampler, stop_vram_sampler};
 
 // Composition-root conveniences: the CLI is the only production root and

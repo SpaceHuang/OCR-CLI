@@ -47,25 +47,42 @@ pub fn recommend_profile(
     )))
 }
 
-/// D-50 (ovisocr3-default-switch plan, v1.2): the implicit-default
-/// three-segment selection — `memory_gb` is SYSTEM physical RAM, and the
-/// return is the parsed `(model, profile)` pair. Scope: ONLY the implicit
-/// default (no `--model` given); an explicit model never crosses models.
+/// D-50 (ovisocr3-default-switch plan, v1.2; v1.3 = P3-3 2026-12-29): the
+/// implicit-default selection — `memory_gb` is SYSTEM physical RAM and
+/// `backend` the device manager's selection ("cpu" keeps the Ovis ladder).
+/// Scope: ONLY the implicit default (no `--model` given); an explicit model
+/// never crosses models.
 ///
 /// Discrimination matrix (frozen, G3/T1 real-orchestration acceptance):
 /// 5 GiB errors, 6 GiB falls back, 7 GiB falls back, 8 GiB picks
 /// ovisocr3 quality — both exact-boundary directions pinned.
+///
+/// P3-3 (region-native plan appendix C.11): on a GPU backend the default
+/// model is paddleocr-vl quality at every tier >= 6 GiB — its region-native
+/// pipeline outperforms both the ovisocr3 single-model default and the
+/// cross-model rescue orchestration (full set Overall 95.75 vs 90.10 /
+/// 93.72, sample accounting) while running faster with one 0.9B model. On
+/// CPU the Ovis ladder stands: paddleocr-vl's whole-page pipeline scores
+/// 88.67 (a regression) and its region-native pipeline is not viable
+/// there (G5: ~28× per region).
 pub fn recommend_default_selection(
     memory_gb: u64,
+    backend: &str,
 ) -> Result<(&'static str, &'static str), ocrx_inference_api::InferenceError> {
     const OVISOCR2: &str = "ovisocr2";
     const OVISOCR3: &str = "ovisocr3";
+    const PADDLEOCRVL: &str = "paddleocr-vl";
     if memory_gb < 6 {
         // The frozen global floor: no install, no load — an explicit error
         // (never a silent fallback onto ovisocr2 balanced).
         return Err(ocrx_inference_api::InferenceError::UnsupportedProfile(
             format!("memory below the 6 GiB profile floor ({memory_gb} GiB)"),
         ));
+    }
+    if backend != "cpu" {
+        // A GPU backend (metal/cuda/vulkan): the region-native default.
+        // paddleocr-vl declares a single quality profile.
+        return Ok((PADDLEOCRVL, "quality"));
     }
     if memory_gb < 8 {
         Ok((OVISOCR2, "balanced"))
@@ -80,31 +97,60 @@ mod tests {
 
     #[test]
     fn default_selection_discrimination_matrix_5_6_7_8_gib() {
-        // D-50 v1.2 frozen matrix: 5 errors, 6/7 fall back, 8 picks
-        // ovisocr3 — both exact-boundary directions pinned.
-        match recommend_default_selection(5) {
+        // D-50 v1.2 frozen matrix (CPU backend): 5 errors, 6/7 fall back,
+        // 8 picks ovisocr3 — both exact-boundary directions pinned.
+        match recommend_default_selection(5, "cpu") {
             Err(ocrx_inference_api::InferenceError::UnsupportedProfile(detail)) => {
                 assert!(detail.contains("6 GiB"), "detail: {detail}");
             }
             other => panic!("5 GiB must error, got {other:?}"),
         }
         assert_eq!(
-            recommend_default_selection(6).unwrap(),
+            recommend_default_selection(6, "cpu").unwrap(),
             ("ovisocr2", "balanced")
         );
         assert_eq!(
-            recommend_default_selection(7).unwrap(),
+            recommend_default_selection(7, "cpu").unwrap(),
             ("ovisocr2", "balanced")
         );
         assert_eq!(
-            recommend_default_selection(8).unwrap(),
+            recommend_default_selection(8, "cpu").unwrap(),
             ("ovisocr3", "quality")
         );
         // Comfortable headroom stays on ovisocr3.
         assert_eq!(
-            recommend_default_selection(64).unwrap(),
+            recommend_default_selection(64, "cpu").unwrap(),
             ("ovisocr3", "quality")
         );
+    }
+
+    #[test]
+    fn a_gpu_backend_defaults_to_paddleocr_vl_region_native_p3_3() {
+        // P3-3 (appendix C.11): every GPU tier >= 6 GiB picks paddleocr-vl
+        // quality — the region-native default outperforms the Ovis ladder
+        // and the cross-model orchestration on measured full-set numbers.
+        for backend in ["metal", "cuda", "vulkan"] {
+            assert_eq!(
+                recommend_default_selection(6, backend).unwrap(),
+                ("paddleocr-vl", "quality"),
+                "{backend} 6 GiB"
+            );
+            assert_eq!(
+                recommend_default_selection(8, backend).unwrap(),
+                ("paddleocr-vl", "quality"),
+                "{backend} 8 GiB"
+            );
+            assert_eq!(
+                recommend_default_selection(64, backend).unwrap(),
+                ("paddleocr-vl", "quality"),
+                "{backend} 64 GiB"
+            );
+        }
+        // The 6 GiB floor still errors on a GPU backend.
+        match recommend_default_selection(5, "cuda") {
+            Err(_) => {}
+            other => panic!("5 GiB must error on GPU too, got {other:?}"),
+        }
     }
 
     #[test]

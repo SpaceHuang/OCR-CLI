@@ -2,6 +2,7 @@
 
 use ocrx_core::CancellationToken;
 pub use ocrx_core::GenerationProgress;
+use ocrx_inference_api::{ImagePlacement, RepetitionGuard};
 
 /// Runtime telemetry used by the W4.4 GPU/performance report.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -237,12 +238,18 @@ pub(crate) struct WorkerTask {
     /// Window slot index (0-based); never a page number.
     pub slot: u32,
     pub prompt: String,
+    /// Where the image goes relative to `prompt`: the runtime-native marker
+    /// in front, or the marker the prompt already carries.
+    pub image_placement: ImagePlacement,
     pub width: u32,
     pub height: u32,
     pub image_rgb8: Vec<u8>,
     pub max_output_tokens: u32,
     pub image_tokens_override: Option<u32>,
     pub retry_sampling: Option<RetrySampling>,
+    /// Repetition-loop policy: the frozen early stop, or none (the
+    /// caller's truncation rule handles loops).
+    pub repetition_guard: RepetitionGuard,
 }
 
 /// Decode-generation marker for checkpoint compatibility (quality plan
@@ -255,6 +262,9 @@ pub use ocrx_inference_api::DECODE_GENERATION;
 pub struct InferenceResponse {
     pub raw_output: String,
     pub finish_reason: String,
+    /// Tokens the runtime generated for this response (the slot's own
+    /// counter; the progress channel only samples it once a second).
+    pub generated_tokens: u64,
 }
 
 pub trait Runtime {
@@ -390,6 +400,7 @@ impl Runtime for LoopFakeRuntime {
         Ok(InferenceResponse {
             raw_output: format!("page {} body\n{}", request.page, "循环片段".repeat(9)),
             finish_reason: "repetition_loop".to_owned(),
+            generated_tokens: 0,
         })
     }
 }
@@ -432,6 +443,7 @@ impl Runtime for FakeRuntime {
         Ok(InferenceResponse {
             raw_output: format!("page {}", request.page),
             finish_reason: "eos".to_owned(),
+            generated_tokens: 0,
         })
     }
 }

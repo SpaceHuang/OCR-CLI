@@ -651,6 +651,12 @@ pub struct PageArtifactResult {
     /// state machine can classify availability flips WITHOUT inferring from
     /// post-rescue products. Empty when the structure arm is disarmed.
     pub trigger_state_json: String,
+    /// Region-native page pipeline (plan P1-4): the page's region audit
+    /// (class, box, crop, kind, finish reason, output tokens, retries per
+    /// region), persisted as `page-NNNN.region-audit.json` at commit. Empty
+    /// on the whole-page path; an empty value on a region-native page
+    /// removes a stale audit of an earlier run.
+    pub regions_json: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

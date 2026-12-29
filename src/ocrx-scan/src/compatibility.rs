@@ -50,6 +50,11 @@ pub struct ScanOcrConfig {
     pub table_routing_model_id: String,
     pub table_routing_assets_sha256: String,
     pub table_routing_pipeline: String,
+    /// Region-native page pipeline identity (plan D-8). `None` = the
+    /// whole-page path (the field serializes as OMITTED — whole-page
+    /// checkpoints stay byte-compatible); `Some` only when the effective
+    /// page mode is region-native.
+    pub page_pipeline: Option<ocrx_output::PagePipelineIdentity>,
 }
 
 impl Default for ScanOcrConfig {
@@ -81,6 +86,7 @@ impl Default for ScanOcrConfig {
             table_routing_model_id: String::new(),
             table_routing_assets_sha256: String::new(),
             table_routing_pipeline: String::new(),
+            page_pipeline: None,
         }
     }
 }
@@ -195,6 +201,19 @@ impl ScanOcrConfig {
         regions_sha256.clone_into(&mut self.regions_sha256);
         self
     }
+
+    /// Region-native pipeline plan D-8: fills the page-pipeline identity from
+    /// the effective page mode — the same single-source contract as the
+    /// other builders (checkpoint identity and resume pre-compare side never
+    /// drift). `None` keeps the whole-page (omitted) field.
+    #[must_use]
+    pub fn with_page_pipeline(
+        mut self,
+        page_pipeline: Option<&ocrx_output::PagePipelineIdentity>,
+    ) -> Self {
+        self.page_pipeline = page_pipeline.cloned();
+        self
+    }
 }
 
 /// Builds the native/empty compatibility (dpi and every OCR-only field are
@@ -246,6 +265,7 @@ pub fn ocr_compatibility(
             table_routing_model_id: config.table_routing_model_id.clone(),
             table_routing_assets_sha256: config.table_routing_assets_sha256.clone(),
             table_routing_pipeline: config.table_routing_pipeline.clone(),
+            page_pipeline: config.page_pipeline.clone(),
         },
     )
 }

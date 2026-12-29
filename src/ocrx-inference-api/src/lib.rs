@@ -13,6 +13,7 @@
 
 pub mod asset;
 pub mod backend;
+pub mod capability;
 pub mod error;
 pub mod id;
 pub mod identity;
@@ -26,8 +27,11 @@ pub use asset::{
     NonInteractive,
 };
 pub use backend::{
-    BackendHandle, BackendOutput, EncodedTask, ImagePlacement, NativeFinishReason, ProtocolAdapter,
-    RuntimeBackend, RuntimeFactory, RuntimeLoadRequest,
+    BackendHandle, BackendOutput, EncodedTask, IMAGE_MARKER, ImageBudget, ImagePlacement,
+    NativeFinishReason, ProtocolAdapter, RuntimeBackend, RuntimeFactory, RuntimeLoadRequest,
+};
+pub use capability::{
+    CapabilityProfile, PageMode, PagePipelineSelector, RegionKind, RegionTaskSpec, TableWireFormat,
 };
 pub use error::InferenceError;
 pub use id::{AdapterId, AssetRole, BackendId, ModelId, ProfileId, RuntimeId};
@@ -43,7 +47,7 @@ pub use management::{
 pub use service::{InferenceService, InferenceSession, PrepareRequest, PreparedInference};
 pub use task::{
     DECODE_GENERATION, DecodeEcho, FinishReason, GenerationParams, ImageInput, PLATFORM_RUNTIME_ID,
-    PLATFORM_SYS_VERSION, PLATFORM_UPSTREAM_REVISION, PLATFORM_WRAPPER_VERSION, RetrySampling,
-    SUPPORTED_IMAGE_TOKEN_GRIDS, TaskRequest, TaskResponse, TokenUsage, WINDOW_DEPTH,
-    WINDOW_DEPTH_HIGH_VRAM, window_depth_for_vram,
+    PLATFORM_SYS_VERSION, PLATFORM_UPSTREAM_REVISION, PLATFORM_WRAPPER_VERSION, RepetitionGuard,
+    RetrySampling, SUPPORTED_IMAGE_TOKEN_GRIDS, TaskRequest, TaskResponse, TokenUsage,
+    WINDOW_DEPTH, WINDOW_DEPTH_HIGH_VRAM, window_depth_for_vram,
 };
