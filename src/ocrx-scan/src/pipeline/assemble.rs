@@ -183,6 +183,7 @@ mod tests {
             &LabelPolicy::default(),
             1000,
             1000,
+            crate::pipeline::plan::CropRule::default(),
         )
         .tasks
     }

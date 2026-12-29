@@ -810,6 +810,7 @@ pub fn run_pages_region_native(
     cancellation: &CancellationToken,
     heartbeat: &mut dyn FnMut(u32, GenerationProgress),
     merge_blocks: bool,
+    official_crop: bool,
     arms: &mut crate::app::RereadArms<'_>,
 ) -> std::io::Result<JobSummary> {
     let root = output_root;
@@ -889,6 +890,11 @@ pub fn run_pages_region_native(
             let members = vec![Vec::new(); regions.len()];
             (regions, members)
         };
+        let crop_rule = if official_crop {
+            crate::pipeline::plan::CropRule::Official
+        } else {
+            crate::pipeline::plan::CropRule::D11
+        };
         let plan = crate::pipeline::plan_page(
             &regions,
             &members,
@@ -896,6 +902,7 @@ pub fn run_pages_region_native(
             policy,
             image.width,
             image.height,
+            crop_rule,
         );
         if plan.is_empty() {
             let summary = run_pages_with_session(

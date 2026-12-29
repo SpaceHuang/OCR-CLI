@@ -365,6 +365,7 @@ fn run(
         cancellation,
         &mut |page, _event| progress_pages.push(page),
         merge_blocks,
+        false,
         &mut arms,
     )?;
     assert!(

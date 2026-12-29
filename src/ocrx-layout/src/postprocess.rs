@@ -332,6 +332,32 @@ pub fn crop_rect(quad: &Quad, page_width: u32, page_height: u32) -> Option<[u32;
         .then_some([left, top, right, bottom])
 }
 
+/// The official PaddleX crop rule (`_page_region`, commit `2528f22`):
+/// `max(0, int(v))` on every edge — plain truncation, no expansion — with
+/// the Python slice's exclusive end (the pixel range is
+/// `[floor(y0), floor(y1)) x [floor(x0), floor(x1))`). Region-native
+/// plan D-11 keeps the +1 rule as the default; this variant exists for
+/// the D-11 comparison arm.
+#[must_use]
+pub fn crop_rect_official(quad: &Quad, page_width: u32, page_height: u32) -> Option<[u32; 4]> {
+    let [x0, y0, x1, y1] = aabb(quad);
+    let clamp = |value: f64, high: u32| -> u32 {
+        if value <= 0.0 {
+            0
+        } else if value >= f64::from(high) {
+            high
+        } else {
+            value as u32
+        }
+    };
+    let left = clamp(x0.trunc(), page_width);
+    let top = clamp(y0.trunc(), page_height);
+    let right = clamp(x1.trunc(), page_width);
+    let bottom = clamp(y1.trunc(), page_height);
+    (right.saturating_sub(left) >= 2 && bottom.saturating_sub(top) >= 2)
+        .then_some([left, top, right, bottom])
+}
+
 // ------------------------------------------------------------ filter pipeline
 
 /// Thresholds the detector output into candidates: rows with a score above

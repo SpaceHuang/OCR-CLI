@@ -574,7 +574,7 @@ pub fn raw_json(plan: &PagePlan, decoded: &PageDecode) -> String {
 #[allow(clippy::float_cmp)]
 mod tests {
     use super::*;
-    use crate::pipeline::plan::{SkipReason, plan_page};
+    use crate::pipeline::plan::{CropRule, SkipReason, plan_page};
     use ocrx_inference_api::{
         CapabilityProfile, DecodeEcho, InferenceIdentity, PageMode, RegionKind, RegionTaskSpec,
         RuntimeTelemetry, StepProfile, TokenUsage,
@@ -780,6 +780,7 @@ mod tests {
             &LabelPolicy::default(),
             40,
             30,
+            CropRule::default(),
         )
     }
 
@@ -1208,6 +1209,7 @@ mod tests {
             &LabelPolicy::default(),
             40,
             30,
+            CropRule::default(),
         );
         assert_eq!(plan.tasks.len(), 6);
         assert_eq!(plan.skipped.len(), 2);

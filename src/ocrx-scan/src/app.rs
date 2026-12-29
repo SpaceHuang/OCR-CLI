@@ -194,6 +194,10 @@ pub struct RegionNativeSetup {
     /// same-label text regions before planning, per the official
     /// `merge_blocks`. Default OFF until a full-set arm measures it.
     pub merge_blocks: bool,
+    /// Phase 4 experiment knob (plan D-11, appendix C.14): the official
+    /// truncation crop rule instead of the simulation's +1 expansion.
+    /// Default OFF until the full-set arm measures it.
+    pub official_crop: bool,
 }
 
 impl Default for DocumentOptions {
@@ -1411,6 +1415,7 @@ impl ScanApplication {
                         cancellation,
                         &mut progress,
                         setup.merge_blocks,
+                        setup.official_crop,
                         &mut arms,
                     )?;
                 }
@@ -2655,6 +2660,7 @@ mod tests {
     fn region_native_setup() -> RegionNativeSetup {
         RegionNativeSetup {
             merge_blocks: false,
+            official_crop: false,
             identity: crate::compatibility::RereadOptions {
                 layout_model_id: "PP-DocLayoutV4_onnx".to_owned(),
                 layout_assets_sha256: "abc".to_owned(),

@@ -4,9 +4,30 @@
 //! tasks are submitted in (plan D-4).
 
 use ocrx_inference_api::{CapabilityProfile, RegionKind};
-use ocrx_layout::postprocess::{Region, crop_rect};
+use ocrx_layout::postprocess::{Region, crop_rect, crop_rect_official};
 
 use super::labels::{Disposition, LabelPolicy};
+
+/// The region crop rule (plan D-11): the simulation's +1 expansion (the
+/// shipped default) or the official truncation (`_page_region`'s
+/// `max(0, int(v))`), for the D-11 comparison arm.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum CropRule {
+    #[default]
+    D11,
+    Official,
+}
+
+impl CropRule {
+    /// The pixel crop of one region's quad under this rule.
+    #[must_use]
+    pub fn crop(&self, quad: &ocrx_layout::Quad, w: u32, h: u32) -> Option<[u32; 4]> {
+        match self {
+            Self::D11 => crop_rect(quad, w, h),
+            Self::Official => crop_rect_official(quad, w, h),
+        }
+    }
+}
 
 /// One region to decode.
 #[derive(Debug, Clone, PartialEq)]
@@ -76,6 +97,7 @@ pub fn plan_page(
     policy: &LabelPolicy,
     page_width: u32,
     page_height: u32,
+    crop_rule: CropRule,
 ) -> PagePlan {
     let task_for = |kind: RegionKind| {
         profile
@@ -104,7 +126,7 @@ pub fn plan_page(
             });
             continue;
         };
-        let Some(crop) = crop_rect(&region.quad, page_width, page_height) else {
+        let Some(crop) = crop_rule.crop(&region.quad, page_width, page_height) else {
             skipped.push(SkippedRegion {
                 region: index,
                 class_id: region.class_id,
@@ -206,6 +228,7 @@ mod tests {
             &LabelPolicy::default(),
             1000,
             1200,
+            CropRule::default(),
         );
         let kinds: Vec<(usize, RegionKind, Option<u8>)> = plan
             .tasks
@@ -261,7 +284,15 @@ mod tests {
             region(21, quad(0.0, 0.0, 50.0, 50.0)),
             region(5, quad(0.0, 100.0, 50.0, 50.0)),
         ];
-        let plan = plan_page(&regions, &[], &text_only, &LabelPolicy::default(), 500, 500);
+        let plan = plan_page(
+            &regions,
+            &[],
+            &text_only,
+            &LabelPolicy::default(),
+            500,
+            500,
+            CropRule::default(),
+        );
         assert_eq!(
             plan.tasks.iter().map(|t| t.kind).collect::<Vec<_>>(),
             [RegionKind::Text, RegionKind::Text]
@@ -274,6 +305,7 @@ mod tests {
             &LabelPolicy::default(),
             500,
             500,
+            CropRule::default(),
         );
         assert!(plan.is_empty());
         assert_eq!(plan.skipped.len(), 2);
@@ -285,7 +317,15 @@ mod tests {
             region(22, quad(10.0, 10.0, 0.0, 0.0)),
             region(22, quad(10.0, 10.0, 5.0, 5.0)),
         ];
-        let plan = plan_page(&regions, &[], &profile(), &LabelPolicy::default(), 100, 100);
+        let plan = plan_page(
+            &regions,
+            &[],
+            &profile(),
+            &LabelPolicy::default(),
+            100,
+            100,
+            CropRule::default(),
+        );
         assert_eq!(plan.tasks.len(), 1);
         assert_eq!(plan.skipped[0].reason, SkipReason::CropTooSmall);
     }
@@ -302,6 +342,7 @@ mod tests {
             &LabelPolicy::default(),
             1000,
             100,
+            CropRule::default(),
         );
         assert_eq!(plan.tasks.len(), 9);
         let sizes: Vec<usize> = batches(&plan.tasks, 4).iter().map(|b| b.len()).collect();

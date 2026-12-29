@@ -1317,6 +1317,9 @@ fn region_native_setup(
         merge_blocks: std::env::var("OCRX_LAYOUT_MERGE_BLOCKS")
             .map(|value| value == "1")
             .unwrap_or(false),
+        official_crop: std::env::var("OCRX_LAYOUT_CROP_RULE")
+            .map(|value| value == "official")
+            .unwrap_or(false),
     })
 }
 
