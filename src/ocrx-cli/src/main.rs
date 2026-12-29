@@ -5803,14 +5803,15 @@ mod tests {
     /// BLOCK-1 (review 2026-11-19): the three implicit-default faces —
     /// `model recommend`, `doctor`, and the scan's resolved pair — must
     /// agree at the D-50 memory tiers (real CLI subprocesses with
-    /// OCRX_MEMORY_GB).
+    /// OCRX_MEMORY_GB). P3-3 made the implicit MODEL backend-conditional,
+    /// so the expected pair derives from the same frozen resolution the
+    /// faces run (`select("auto")` + the ladder) instead of pinning
+    /// machine-specific models; the ladder itself is pinned per backend by
+    /// the recommend.rs unit tests.
     #[test]
     fn d50_three_faces_agree_at_the_memory_tiers() {
-        for (memory, expected_model, expected_profile) in [
-            ("6", "ovisocr2", "balanced"),
-            ("7", "ovisocr2", "balanced"),
-            ("8", "ovisocr3", "quality"),
-        ] {
+        for memory in ["6", "7", "8"] {
+            let (expected_model, expected_profile) = expected_implicit_pair(memory);
             let envs = [("OCRX_MEMORY_GB", memory)];
             let recommend = run_cli_with_env(&["model", "recommend"], &envs);
             let recommend_text = String::from_utf8(recommend.stdout).unwrap();
@@ -5828,6 +5829,26 @@ mod tests {
                 "{memory} GiB doctor: {doctor_text}"
             );
         }
+    }
+
+    /// The (model, profile) the implicit faces resolve on THIS machine at a
+    /// memory tier: the device manager's `auto` backend plus the frozen
+    /// ladder — the same two steps the faces perform internally.
+    fn expected_implicit_pair(memory_gb: &str) -> (String, String) {
+        use ocrx_inference_api::DeviceManager;
+        let backend = super::compose::compose(None)
+            .inference
+            .devices()
+            .select("auto")
+            .unwrap_or_else(|_| {
+                ocrx_inference_api::BackendId::new("cpu").expect("cpu is a valid backend id")
+            });
+        let (model, profile) = super::model_recommend::recommend_default_selection(
+            memory_gb.parse().expect("tier GiB"),
+            backend.as_str(),
+        )
+        .expect("the tier is inside the frozen matrix");
+        (model.to_owned(), profile.to_owned())
     }
 
     /// BLOCK-2 (review 2026-11-19): a legal FALLBACK configuration must
@@ -8049,22 +8070,25 @@ model=ok-ft
         // BLOCK-1 (review 2026-11-19): the no-flag doctor face must agree
         // with the scan's D-50 resolution — pinned per memory tier via
         // OCRX_MEMORY_GB (the runner's own RAM must not leak into the
-        // assertion): 8 GiB -> ovisocr3/quality, 6 GiB -> ovisocr2/balanced
-        // with the fallback token face.
+        // assertion). P3-3 made the model backend-conditional, so the
+        // expected pair derives from the same frozen resolution (the
+        // ladder's per-backend pins live in the recommend.rs unit tests).
+        let (model_8, profile_8) = expected_implicit_pair("8");
         let output = run_cli_with_env(&["doctor", "--report", "json"], &[("OCRX_MEMORY_GB", "8")]);
         assert!(output.status.success());
         let stdout = String::from_utf8(output.stdout).unwrap();
         assert!(
-            stdout.contains("\"model\":\"ovisocr3\"")
-                && stdout.contains("\"recommended_profile\":\"quality\""),
+            stdout.contains(&format!("\"model\":\"{model_8}\""))
+                && stdout.contains(&format!("\"recommended_profile\":\"{profile_8}\"")),
             "stdout: {stdout}"
         );
+        let (model_6, profile_6) = expected_implicit_pair("6");
         let output = run_cli_with_env(&["doctor", "--report", "json"], &[("OCRX_MEMORY_GB", "6")]);
         assert!(output.status.success());
         let stdout = String::from_utf8(output.stdout).unwrap();
         assert!(
-            stdout.contains("\"model\":\"ovisocr2\"")
-                && stdout.contains("\"recommended_profile\":\"balanced\""),
+            stdout.contains(&format!("\"model\":\"{model_6}\""))
+                && stdout.contains(&format!("\"recommended_profile\":\"{profile_6}\"")),
             "stdout: {stdout}"
         );
         // §10.1: malformed selector rejects at parse (exit 2); a
