@@ -1209,6 +1209,35 @@ struct LayoutDetectorSetup {
     postprocess: ocrx_models::layout::LayoutPostProcess,
 }
 
+/// Phase 4 tuning seam (plan appendix C.13): `OCRX_LAYOUT_POSTPROCESS` is
+/// a JSON object whose keys patch the layout manifest's post-processing
+/// parameters for THIS run — e.g. `{"threshold":0.5}` (the formula-box
+/// precision arm) or the filter-disabling combination used by the
+/// filter-off arm. Unknown keys fail loudly (a typo must not silently run
+/// the default configuration). The identity deliberately does NOT carry
+/// the override: this is an experiment knob, never a committed default.
+fn patch_layout_postprocess(
+    base: ocrx_models::layout::LayoutPostProcess,
+    raw: &str,
+) -> Result<ocrx_models::layout::LayoutPostProcess, String> {
+    let patch: serde_json::Value = serde_json::from_str(raw)
+        .map_err(|error| format!("OCRX_LAYOUT_POSTPROCESS is not valid JSON: {error}"))?;
+    let mut value = serde_json::to_value(&base).expect("LayoutPostProcess serializes to an object");
+    let (base_object, patch_object) = match (value.as_object_mut(), patch.as_object()) {
+        (Some(base_object), Some(patch_object)) => (base_object, patch_object),
+        _ => return Err("OCRX_LAYOUT_POSTPROCESS must be a JSON object".to_owned()),
+    };
+    for (key, override_value) in patch_object {
+        if !base_object.contains_key(key) {
+            return Err(format!(
+                "OCRX_LAYOUT_POSTPROCESS: unknown post-processing key {key:?}"
+            ));
+        }
+        base_object.insert(key.clone(), override_value.clone());
+    }
+    serde_json::from_value(value).map_err(|error| format!("OCRX_LAYOUT_POSTPROCESS: {error}"))
+}
+
 /// Resolves the layout detector on the hard-failure face: manifest → cache
 /// path → offline check → asset acquisition → identity. Callers decide
 /// whether a failure is fatal or degrades their arm.
@@ -1236,6 +1265,10 @@ fn layout_detector_setup(cache_root: &Path, offline: bool) -> Result<LayoutDetec
     let transport = ocrx_models::transport::CurlTransport;
     ocrx_models::layout::ensure_layout_assets(cache_root, &manifest, &transport)
         .map_err(|error| format!("layout asset acquisition failed: {error}"))?;
+    let postprocess = match std::env::var("OCRX_LAYOUT_POSTPROCESS") {
+        Ok(raw) => patch_layout_postprocess(manifest.runtime.postprocess.clone(), &raw)?,
+        Err(_) => manifest.runtime.postprocess.clone(),
+    };
     let mut canonical = String::new();
     for asset in &manifest.assets {
         canonical.push_str(&format!("{}:{}\n", asset.role, asset.sha256));
@@ -1248,7 +1281,7 @@ fn layout_detector_setup(cache_root: &Path, offline: bool) -> Result<LayoutDetec
         },
         model_path: path,
         conf: manifest.runtime.conf,
-        postprocess: manifest.runtime.postprocess.clone(),
+        postprocess,
     })
 }
 
@@ -4662,6 +4695,32 @@ mod tests {
                 "{device} keeps an explicit whole-page request"
             );
         }
+    }
+
+    #[test]
+    fn layout_postprocess_seam_patches_known_keys_and_rejects_typos() {
+        use ocrx_models::layout::LayoutPostProcess;
+        let base = LayoutPostProcess::default();
+        // The formula-precision arm: the threshold patches, everything else
+        // keeps the manifest defaults.
+        let patched = super::patch_layout_postprocess(base.clone(), r#"{"threshold":0.5}"#)
+            .expect("a known key patches cleanly");
+        assert!((patched.threshold - 0.5).abs() < 1e-9);
+        assert!((patched.nms_iou_same - base.nms_iou_same).abs() < 1e-9);
+        // The filter-off arm: several keys at once.
+        let patched = super::patch_layout_postprocess(
+            base.clone(),
+            r#"{"filter_min_side":0,"filter_overlap":1.5}"#,
+        )
+        .expect("multiple known keys patch cleanly");
+        assert!((patched.filter_min_side - 0.0).abs() < 1e-9);
+        assert!((patched.filter_overlap - 1.5).abs() < 1e-9);
+        // A typo must fail loudly, never silently run the defaults.
+        assert!(
+            super::patch_layout_postprocess(base.clone(), r#"{"threhsold":0.5}"#).is_err(),
+            "unknown keys are rejected"
+        );
+        assert!(super::patch_layout_postprocess(base, "not json").is_err());
     }
 
     #[test]

@@ -105,7 +105,7 @@ pub struct LayoutRuntime {
 /// [`LayoutRuntime::conf`]), the filter thresholds, and the per-class
 /// policy (class ids into the model's 25-label vocabulary). Every value is
 /// data here so a manifest swap carries its own tuning.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, Deserialize)]
 #[serde(default)]
 pub struct LayoutPostProcess {
     /// Detection score threshold (rows at or below it are dropped).
