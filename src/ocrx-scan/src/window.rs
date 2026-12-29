@@ -880,13 +880,8 @@ pub fn run_pages_region_native(
         let (regions, members) = if merge_blocks {
             let collapsed = crate::pipeline::merge_regions(
                 &regions,
-                policy.content_class_id,
-                &policy
-                    .image_class_ids
-                    .iter()
-                    .copied()
-                    .chain(policy.table_class_ids.iter().copied())
-                    .collect::<Vec<_>>(),
+                "text",
+                &["image", "table"],
                 (image.width, image.height),
             );
             (collapsed.regions, collapsed.members)

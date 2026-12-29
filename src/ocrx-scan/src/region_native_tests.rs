@@ -804,8 +804,8 @@ fn merge_blocks_folds_adjacent_text_regions_into_one_stitched_task() {
     // a table between nothing — the two texts merge into ONE task whose
     // request image is the stitched canvas; the table task follows.
     let regions = vec![
-        region(0, 4, 2.0, 2.0, 40.0, 20.0),
-        region(1, 4, 2.0, 24.0, 50.0, 20.0),
+        region(0, 22, 2.0, 2.0, 40.0, 20.0),
+        region(1, 22, 2.0, 24.0, 50.0, 20.0),
         region(2, 21, 30.0, 46.0, 10.0, 10.0),
     ];
     let mut layout = layout();

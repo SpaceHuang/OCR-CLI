@@ -28,24 +28,57 @@
       "page_image_portrait": 0.93,
       "page_image_landscape": 0.82,
       "page_image_class_id": 14,
-      "large_class_ids": [3, 5, 6, 15, 17],
+      "large_class_ids": [
+        3,
+        5,
+        6,
+        15,
+        17
+      ],
       "large_covered": 0.9,
       "filter_drop_class_id": 18,
       "filter_min_side": 6.0,
       "filter_inline_class_id": 15,
       "filter_inline_overlap": 0.5,
       "filter_overlap": 0.7,
-      "filter_exempt_class_ids": [3, 14, 20, 21],
+      "filter_exempt_class_ids": [
+        3,
+        14,
+        20,
+        21
+      ],
       "filter_exempt_with": 21,
-      "ignored_class_ids": [16, 10, 12, 13, 8, 9, 2],
-      "undecoded_class_ids": [14, 13, 9, 3, 20],
-      "table_class_ids": [21],
-      "formula_class_ids": [5, 15],
+      "ignored_class_ids": [
+        16,
+        10,
+        12,
+        13,
+        8,
+        9,
+        2
+      ],
+      "undecoded_class_ids": [
+        14,
+        13,
+        9,
+        3,
+        20
+      ],
+      "table_class_ids": [
+        21
+      ],
+      "formula_class_ids": [
+        5,
+        15
+      ],
       "doc_title_class_id": 6,
       "paragraph_title_class_id": 17,
       "formula_number_class_id": 11,
-      "content_class_id": 4,
-      "collapsed_class_ids": [23, 24]
+      "content_class_id": 22,
+      "collapsed_class_ids": [
+        23,
+        24
+      ]
     }
   }
 }

@@ -117,10 +117,10 @@ pub struct CollapsedRegions {
 /// Applies the official `merge_blocks` to one page's regions (reading
 /// order) and returns the collapsed list.
 ///
-/// * `text_class_id` — the content text class: the only label the merge
-///   conditions accept.
-/// * `non_merge_class_ids` — classes that never merge and veto candidate
-///   steps their box overlaps (images, tables).
+/// * `text_label` — the label string the merge conditions accept (the
+///   official `"text"`).
+/// * `non_merge_labels` — the label strings that never merge and veto
+///   candidate steps their box overlaps (images, tables).
 /// * `page` — the rendered page size the crop rule clamps to.
 ///
 /// # Panics
@@ -131,8 +131,8 @@ pub struct CollapsedRegions {
 #[must_use]
 pub fn merge_regions(
     regions: &[Region],
-    text_class_id: usize,
-    non_merge_class_ids: &[usize],
+    text_label: &str,
+    non_merge_labels: &[&str],
     page: (u32, u32),
 ) -> CollapsedRegions {
     let boxes: Vec<Bbox> = regions
@@ -142,7 +142,16 @@ pub fn merge_regions(
     let crop_of = |index: usize| -> [u32; 4] {
         crop_rect(&regions[index].quad, page.0, page.1).unwrap_or([0, 0, 0, 0])
     };
-    let is_non_merge = |class_id: usize| non_merge_class_ids.contains(&class_id);
+    // The official conditions compare the block's LABEL STRING against
+    // "text" — resolved through the model's label table here.
+    let label_of = |class_id: usize| -> &'static str {
+        ocrx_layout::LABELS
+            .get(class_id)
+            .copied()
+            .unwrap_or("unknown")
+    };
+    let is_text = |class_id: usize| label_of(class_id) == text_label;
+    let is_non_merge = |class_id: usize| non_merge_labels.contains(&label_of(class_id));
 
     // Pass 1: the official walk over mergeable blocks. `prev` is the
     // previous mergeable region (non-merge regions do not break the
@@ -156,20 +165,15 @@ pub fn merge_regions(
             continue;
         }
         let chained = match prev_mergeable {
-            Some(prev)
-                if region.class_id == text_class_id && regions[prev].class_id == text_class_id =>
-            {
+            Some(prev) if is_text(region.class_id) && is_text(regions[prev].class_id) => {
                 let (prev_bbox, bbox) = (&boxes[prev], &boxes[idx]);
-                let both_text = true;
                 let iou_h = projection_overlap_ratio(bbox, prev_bbox, true);
                 let is_cross = iou_h == 0.0
-                    && both_text
                     && bbox[0] > prev_bbox[2]
                     && bbox[1] < prev_bbox[3]
                     && bbox[0] - prev_bbox[2]
                         < (prev_bbox[2] - prev_bbox[0]).max(bbox[2] - bbox[0]) * 0.3;
                 let is_updown = iou_h > 0.0
-                    && both_text
                     && bbox[3] >= prev_bbox[1]
                     && (bbox[1] - prev_bbox[3]).abs()
                         < (prev_bbox[3] - prev_bbox[1]).max(bbox[3] - bbox[1]) * 0.5
@@ -427,7 +431,7 @@ mod tests {
     }
 
     fn slots_of(regions: &[Region]) -> CollapsedRegions {
-        merge_regions(regions, TEXT, &[TABLE, IMAGE], PAGE)
+        merge_regions(regions, "text", &["table", "image"], PAGE)
     }
 
     #[test]
@@ -582,5 +586,45 @@ mod tests {
         assert_eq!(canvas[0], 1);
         assert_eq!(canvas[36], 2, "B starts at x0 on the left");
         assert_eq!(canvas[66], 255, "B's right padding column");
+    }
+}
+
+#[cfg(test)]
+mod smoke_debug {
+    use super::*;
+    use crate::pipeline::merge::MergeMember;
+
+    fn region(class_id: usize, x0: f64, y0: f64, x1: f64, y1: f64) -> Region {
+        Region {
+            candidate: 0,
+            class_id,
+            score: 0.9,
+            quad: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]],
+            rank: 0,
+        }
+    }
+
+    #[test]
+    fn debug_the_real_page_boxes() {
+        // The boxes from the p34-smoke-mb page (audit crops, D-11 rule).
+        let regions = vec![
+            region(22, 729.0, 253.0, 854.0, 339.0),
+            region(22, 257.0, 315.0, 1233.0, 1304.0),
+            region(22, 253.0, 1354.0, 1391.0, 1584.0),
+            region(5, 224.0, 2029.0, 1462.0, 2176.0),
+        ];
+        let collapsed = merge_regions(&regions, "text", &["image", "table"], (1463, 2177));
+        assert_eq!(
+            collapsed.regions.len(),
+            3,
+            "regions 1 and 2 merge: {} boxes {:?}",
+            collapsed.regions.len(),
+            collapsed
+                .regions
+                .iter()
+                .map(|r| aabb_pixels(r.quad, (1463, 2177)))
+                .collect::<Vec<_>>()
+        );
+        assert_eq!(collapsed.members[1].len(), 2, "the head folds region 2");
     }
 }
