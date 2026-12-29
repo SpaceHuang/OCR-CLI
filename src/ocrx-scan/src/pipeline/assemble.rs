@@ -176,7 +176,15 @@ mod tests {
                 rank: 0,
             })
             .collect();
-        plan_page(&regions, &profile(), &LabelPolicy::default(), 1000, 1000).tasks
+        plan_page(
+            &regions,
+            &[],
+            &profile(),
+            &LabelPolicy::default(),
+            1000,
+            1000,
+        )
+        .tasks
     }
 
     #[test]
