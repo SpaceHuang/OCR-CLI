@@ -120,7 +120,8 @@ impl StructureRereadIdentity {
 /// (whole-page products stay byte-identical), `Some` carries every input a
 /// region decode depends on (exact-equality compare on resume): the
 /// pipeline behavior version, the image token budget and placement, the
-/// region batch depth, and the layout model that found the regions.
+/// region batch depth, the layout model that found the regions, and the
+/// region-plan configuration (grouping, crop rule, post-processing).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PagePipelineIdentity {
     pub version: String,
@@ -131,6 +132,19 @@ pub struct PagePipelineIdentity {
     pub batch_depth: u32,
     pub layout_model_id: String,
     pub layout_assets_sha256: String,
+    /// The region grouping knob (`OCRX_LAYOUT_MERGE_BLOCKS`): adjacent
+    /// same-label text regions decode as one stitched request.
+    #[serde(default)]
+    pub layout_merge_blocks: bool,
+    /// The region crop rule (`OCRX_LAYOUT_CROP_RULE`): `official` (the
+    /// shipped truncation default) or `d11` (the simulation's +1 expansion).
+    #[serde(default)]
+    pub layout_crop_rule: String,
+    /// sha256 of the effective layout post-processing configuration,
+    /// canonical serde_json encoding (`OCRX_LAYOUT_POSTPROCESS` patches
+    /// included) — see `pipeline::page_pipeline_identity`.
+    #[serde(default)]
+    pub layout_postprocess_sha256: String,
 }
 
 /// OCR-side execution identity. `inference` is the full platform identity
@@ -1036,6 +1050,9 @@ mod tests {
             batch_depth: 4,
             layout_model_id: "PP-DocLayoutV4_onnx".to_owned(),
             layout_assets_sha256: "abc".to_owned(),
+            layout_merge_blocks: false,
+            layout_crop_rule: "official".to_owned(),
+            layout_postprocess_sha256: "postprocess-sha".to_owned(),
         }
     }
 
@@ -1109,6 +1126,20 @@ mod tests {
             },
             PagePipelineIdentity {
                 layout_assets_sha256: "def".to_owned(),
+                ..region_native_pipeline()
+            },
+            // The region-plan configuration rides the identity too: a
+            // different grouping, crop rule, or post-processing veto.
+            PagePipelineIdentity {
+                layout_merge_blocks: true,
+                ..region_native_pipeline()
+            },
+            PagePipelineIdentity {
+                layout_crop_rule: "d11".to_owned(),
+                ..region_native_pipeline()
+            },
+            PagePipelineIdentity {
+                layout_postprocess_sha256: "other-sha".to_owned(),
                 ..region_native_pipeline()
             },
         ];

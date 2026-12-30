@@ -1214,8 +1214,9 @@ struct LayoutDetectorSetup {
 /// parameters for THIS run — e.g. `{"threshold":0.5}` (the formula-box
 /// precision arm) or the filter-disabling combination used by the
 /// filter-off arm. Unknown keys fail loudly (a typo must not silently run
-/// the default configuration). The identity deliberately does NOT carry
-/// the override: this is an experiment knob, never a committed default.
+/// the default configuration). The RESOLVED configuration rides the
+/// page-pipeline identity (appendix C.18, review BLOCK-2): resuming with a
+/// different patch re-scans instead of mixing configurations.
 fn patch_layout_postprocess(
     base: ocrx_models::layout::LayoutPostProcess,
     raw: &str,

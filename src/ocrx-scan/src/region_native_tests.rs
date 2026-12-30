@@ -223,6 +223,9 @@ fn pipeline_identity() -> PagePipelineIdentity {
         batch_depth: 2,
         layout_model_id: "PP-DocLayoutV4_onnx".to_owned(),
         layout_assets_sha256: "abc".to_owned(),
+        layout_merge_blocks: false,
+        layout_crop_rule: "official".to_owned(),
+        layout_postprocess_sha256: "postprocess-sha".to_owned(),
     }
 }
 

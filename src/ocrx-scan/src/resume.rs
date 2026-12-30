@@ -734,6 +734,9 @@ mod tests {
             batch_depth: 4,
             layout_model_id: "PP-DocLayoutV4_onnx".to_owned(),
             layout_assets_sha256: "layout-sha".to_owned(),
+            layout_merge_blocks: false,
+            layout_crop_rule: "official".to_owned(),
+            layout_postprocess_sha256: "postprocess-sha".to_owned(),
         });
         // Before the fix this classified as Reuse: the bypass base skipped
         // the page-pipeline and table-routing identities.
@@ -761,6 +764,9 @@ mod tests {
             batch_depth: 4,
             layout_model_id: "PP-DocLayoutV4_onnx".to_owned(),
             layout_assets_sha256: "layout-sha".to_owned(),
+            layout_merge_blocks: false,
+            layout_crop_rule: "official".to_owned(),
+            layout_postprocess_sha256: "postprocess-sha".to_owned(),
         });
         let mut side = crate::test_support::side();
         side.table_structure_reread = None;

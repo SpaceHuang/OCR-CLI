@@ -737,7 +737,13 @@ impl ScanApplication {
                     ),
                 ));
             };
-            match crate::pipeline::page_pipeline_identity(&capability, &setup.identity) {
+            match crate::pipeline::page_pipeline_identity(
+                &capability,
+                &setup.identity,
+                setup.merge_blocks,
+                setup.official_crop,
+                &setup.postprocess,
+            ) {
                 Ok(identity) => Some(identity),
                 Err(error) => {
                     return Ok(failure(

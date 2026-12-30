@@ -58,14 +58,18 @@ pub use structure::{DetectorFactory, DetectorSource, LayoutSource, LayoutSourceF
 pub const PAGE_PIPELINE_VERSION: &str = "region-native-v3";
 
 use ocrx_inference_api::{CapabilityProfile, ImageBudget};
+use ocrx_models::layout::LayoutPostProcess;
 use ocrx_output::PagePipelineIdentity;
 
 use crate::compatibility::RereadOptions;
 
 /// Builds the page-pipeline identity (D-8) for a region-native run from the
-/// adapter's capability profile and the resolved layout model identity
+/// adapter's capability profile, the resolved layout model identity
 /// (`layout_model_id` + `layout_assets_sha256`; the regions path of
-/// [`RereadOptions`] plays no part — region-native detects per page).
+/// [`RereadOptions`] plays no part — region-native detects per page), and
+/// the region-plan configuration (appendix C.18): the grouping knob, the
+/// crop rule, and the effective post-processing configuration, whose
+/// canonical encoding is digested so a changed config re-scans on resume.
 ///
 /// # Errors
 ///
@@ -75,6 +79,9 @@ use crate::compatibility::RereadOptions;
 pub fn page_pipeline_identity(
     profile: &CapabilityProfile,
     layout: &RereadOptions,
+    merge_blocks: bool,
+    official_crop: bool,
+    postprocess: &LayoutPostProcess,
 ) -> Result<PagePipelineIdentity, ocrx_inference_api::InferenceError> {
     let image_budget = profile.image_budget.ok_or_else(|| {
         ocrx_inference_api::InferenceError::UnsupportedCapability(
@@ -94,7 +101,18 @@ pub fn page_pipeline_identity(
         batch_depth: profile.region_batch_depth,
         layout_model_id: layout.layout_model_id.clone(),
         layout_assets_sha256: layout.layout_assets_sha256.clone(),
+        layout_merge_blocks: merge_blocks,
+        layout_crop_rule: if official_crop { "official" } else { "d11" }.to_owned(),
+        layout_postprocess_sha256: postprocess_digest(postprocess),
     })
+}
+
+/// sha256 over the post-processing configuration's canonical serde_json
+/// encoding — struct field order is serde's, so the digest is deterministic.
+#[must_use]
+fn postprocess_digest(postprocess: &LayoutPostProcess) -> String {
+    let canonical = serde_json::to_vec(postprocess).expect("LayoutPostProcess serializes");
+    ocrx_output::sha256(&canonical)
 }
 
 /// The image token budget the runtime loads with: the adapter's declared
@@ -151,6 +169,9 @@ mod tests {
                 max_tokens: 1280,
             })),
             &layout(),
+            false,
+            true,
+            &LayoutPostProcess::default(),
         )
         .unwrap();
         assert_eq!(identity.version, PAGE_PIPELINE_VERSION);
@@ -160,16 +181,51 @@ mod tests {
         assert_eq!(identity.batch_depth, 4);
         assert_eq!(identity.layout_model_id, "PP-DocLayoutV4_onnx");
         assert_eq!(identity.layout_assets_sha256, "abc");
+        // The region-plan configuration rides the identity (C.18): the
+        // grouping knob, the crop rule spelling, and the post-processing
+        // digest of the exact effective configuration.
+        assert!(!identity.layout_merge_blocks);
+        assert_eq!(identity.layout_crop_rule, "official");
+        assert_eq!(
+            identity.layout_postprocess_sha256,
+            postprocess_digest(&LayoutPostProcess::default())
+        );
+        let d11 = page_pipeline_identity(
+            &profile(Some(ImageBudget::Range {
+                min_tokens: 144,
+                max_tokens: 1280,
+            })),
+            &layout(),
+            true,
+            false,
+            &LayoutPostProcess::default(),
+        )
+        .unwrap();
+        assert!(d11.layout_merge_blocks);
+        assert_eq!(d11.layout_crop_rule, "d11");
+        assert_ne!(identity, d11);
     }
 
     #[test]
     fn an_incomplete_profile_yields_no_identity() {
         assert!(matches!(
-            page_pipeline_identity(&profile(None), &layout()),
+            page_pipeline_identity(
+                &profile(None),
+                &layout(),
+                false,
+                true,
+                &LayoutPostProcess::default()
+            ),
             Err(ocrx_inference_api::InferenceError::UnsupportedCapability(_))
         ));
         assert!(matches!(
-            page_pipeline_identity(&CapabilityProfile::default(), &layout()),
+            page_pipeline_identity(
+                &CapabilityProfile::default(),
+                &layout(),
+                false,
+                true,
+                &LayoutPostProcess::default()
+            ),
             Err(ocrx_inference_api::InferenceError::UnsupportedCapability(_))
         ));
     }
