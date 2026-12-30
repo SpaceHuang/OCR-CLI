@@ -888,3 +888,5 @@ pub struct CapabilityProfile {
 **验证**：`cargo test --workspace` 全绿；`cargo fmt --check`、`cargo clippy --workspace --all-targets -- -D warnings` 通过。
 
 **证据**：评审报告 `docs/review/region-native-pipeline-code-review-2026-12-30.md`；修复提交（本轮）；`p34-cropv2` 净测（C.17）。
+
+**复审结论（2026-12-30，HEAD `16148b5`）：PASS，两项阻断均解除、无新增阻断。** 独立复跑 workspace 测试（--locked）、严格 clippy、fmt、`git diff --check` 全部通过；C.17 净测记录已复核。非阻断观察一条：merge_blocks 实验臂的成员裁剪固定用 D-11（该功能缺省关闭）——若未来要求合并区域也遵循 `OCRX_LAYOUT_CROP_RULE`，需把 `CropRule` 传入 `merge_regions`，当前不动。
