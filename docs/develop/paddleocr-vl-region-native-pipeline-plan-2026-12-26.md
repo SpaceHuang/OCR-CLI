@@ -1,6 +1,6 @@
 # 区域原生页面流水线技术方案：与模型无关的框架 + PaddleOCR-VL 首个适配（2026-12-26）
 
-日期：2026-12-26（v0.2 修订于 2026-12-27；v0.3 同日按复审意见校正事实、补充设计；v0.4 同日记录 R0 结论，撤回两条旧结论；v0.5 同日记录 Phase 1 实施与整页提示词核对，见附录 C.4；v0.6 于 2026-12-28 记录 G2 首跑、复读保护与复跑，见附录 C.5；v0.7 同日记录 Phase 2 的 G6 与 G3 全量，见附录 C.6；v0.8 同日按"验收以样本口径为准"的决定换算门槛，G2、G3 全部通过，见附录 C.6 末尾；v0.9 于 2026-12-29 补测 Vulkan 全量（102 分钟，Overall 95.73，与 CUDA 95.75 持平），见附录 C.7；v0.10 同日按用户决定落地 P3-2 缺省切换（带后端条件：GPU 缺省即区域原生，CPU `auto` 保持整页），见附录 C.8；v0.11 同日完成 P3-1 被救页复核（62 页 Overall 0.78 → 0.97，四项全改善），见附录 C.9；v0.12 同日修复评审两项阻断，见附录 C.10；v0.13 同日落地 P3-3 缺省模型切换（GPU → paddleocr-vl，CPU 保持 Ovis），见附录 C.11；v0.14 同日以新管线输出重跑跨模型合并评测（93.72 → 94.60），见附录 C.12；v0.15 同日 Phase 4 第一批调参臂全量对照（阈值 0.5 与关过滤均净负，两个缺省参数保持），见附录 C.13；v0.16 同日 merge_blocks 移植并全量量测（文本回退 +1.05 分，D-6 规则裁决保持关闭），见附录 C.14；v0.17 同日官方裁剪规则对照全量量测（净正 +0.23 分，是否切缺省待决策），见附录 C.15；v0.18 于 2026-12-30 完成 131 个低 CDM 样本的深度归因（剩余损失为 GT 逐行编码 vs 检测器分组、模型识别质量与评测伪影，可行动项 < 0.3 分，Phase 4 正式收口），见附录 C.16；v0.19 于 2026-12-30 按用户决策把官方裁剪规则切为缺省（缝语义收紧 + 管线版本升 region-native-v3，D-12 重扫语义），见附录 C.17）｜ 状态：**分支 `feat/region-native-page-pipeline` 的提交已全部推送（`0a32ac6`，PR #41 已开、CI 绿、可合并，合并动作在用户）：G0–G3、G6 全部通过（样本口径：CUDA 与 Vulkan 全量 Overall 95.75 / 95.73，官方裁剪规则臂 95.98）；缺省行为带后端条件——GPU 后端 paddleocr-vl 缺省走区域原生，CPU 后端 `auto` 保持整页 Ovis 阶梯；整页路径显式请求逐字节不变（C.8 的 V3，237/237）。Phase 1–3 全部完成，评审两项阻断已修复（C.10）；Phase 4 已收口（C.13–C.16：阈值 0.5 / 关过滤 / merge_blocks 三臂净负保持关闭，CDM 深度归因确认剩余损失为结构性口径差与模型质量、可行动项 < 0.3 分）；官方裁剪规则已按用户决策切为缺省（C.17，净正 +0.23 分，管线版本 v3，缺省 Overall 95.98）**
+日期：2026-12-26（v0.2 修订于 2026-12-27；v0.3 同日按复审意见校正事实、补充设计；v0.4 同日记录 R0 结论，撤回两条旧结论；v0.5 同日记录 Phase 1 实施与整页提示词核对，见附录 C.4；v0.6 于 2026-12-28 记录 G2 首跑、复读保护与复跑，见附录 C.5；v0.7 同日记录 Phase 2 的 G6 与 G3 全量，见附录 C.6；v0.8 同日按"验收以样本口径为准"的决定换算门槛，G2、G3 全部通过，见附录 C.6 末尾；v0.9 于 2026-12-29 补测 Vulkan 全量（102 分钟，Overall 95.73，与 CUDA 95.75 持平），见附录 C.7；v0.10 同日按用户决定落地 P3-2 缺省切换（带后端条件：GPU 缺省即区域原生，CPU `auto` 保持整页），见附录 C.8；v0.11 同日完成 P3-1 被救页复核（62 页 Overall 0.78 → 0.97，四项全改善），见附录 C.9；v0.12 同日修复评审两项阻断，见附录 C.10；v0.13 同日落地 P3-3 缺省模型切换（GPU → paddleocr-vl，CPU 保持 Ovis），见附录 C.11；v0.14 同日以新管线输出重跑跨模型合并评测（93.72 → 94.60），见附录 C.12；v0.15 同日 Phase 4 第一批调参臂全量对照（阈值 0.5 与关过滤均净负，两个缺省参数保持），见附录 C.13；v0.16 同日 merge_blocks 移植并全量量测（文本回退 +1.05 分，D-6 规则裁决保持关闭），见附录 C.14；v0.17 同日官方裁剪规则对照全量量测（净正 +0.23 分，是否切缺省待决策），见附录 C.15；v0.18 于 2026-12-30 完成 131 个低 CDM 样本的深度归因（剩余损失为 GT 逐行编码 vs 检测器分组、模型识别质量与评测伪影，可行动项 < 0.3 分，Phase 4 正式收口），见附录 C.16；v0.19 于 2026-12-30 按用户决策把官方裁剪规则切为缺省（缝语义收紧 + 管线版本升 region-native-v3，D-12 重扫语义），见附录 C.17）｜ 状态：**分支 `feat/region-native-page-pipeline` 的提交已全部推送（`0a32ac6`，PR #41 已开、CI 绿、可合并，合并动作在用户）：G0–G3、G6 全部通过（样本口径：CUDA 与 Vulkan 全量 Overall 95.75 / 95.73，官方裁剪规则臂 95.98）；缺省行为带后端条件——GPU 后端 paddleocr-vl 缺省走区域原生，CPU 后端 `auto` 保持整页 Ovis 阶梯；整页路径显式请求逐字节不变（C.8 的 V3，237/237）。Phase 1–3 全部完成，评审两项阻断已修复（C.10）；Phase 4 已收口（C.13–C.16：阈值 0.5 / 关过滤 / merge_blocks 三臂净负保持关闭，CDM 深度归因确认剩余损失为结构性口径差与模型质量、可行动项 < 0.3 分）；官方裁剪规则已按用户决策切为缺省（C.17，净正 +0.23 分并经无混杂重测确认，manifest ccid 勘误后回退 4，管线版本 v3，缺省 Overall 95.98）**
 评审意见：`docs/review/paddleocr-vl-region-native-pipeline-plan-2026-12-26-review.md` 与同目录的 `…-re-review.md`；逐条处理见附录 C。
 实施基线：远端 `main` @ `8877196c63fb`（PR #32，2026-12-21 合并：区域路由、`ocrx-layout`、跨模型救援已在主干）。实施在独立工作树 `.worktree/region-native-pipeline`（分支 `feat/region-native-page-pipeline`，自 `8877196` 开出）里进行，主检出不动。文中代码路径与行号以 `8877196` 为准。
 前置阅读：`paddleocr-vl-integration-handoff-2026-12-10.md`、`cross-model-rescue-orchestration-design-2026-12-15.md`、`minicpm-ocr-integration-plan-2026-12-26.md`（同目录）。
@@ -795,6 +795,8 @@ pub struct CapabilityProfile {
 
 **证据**：`pvl-exp/scans-p34-merge`、`pred-crossmodel-rn` 之外新增 `pred-p34-merge`、`reports-full/p34-merge_quick_match_*`；脚本 `p34_merge_arm.sh`；单元测试 `pipeline/merge.rs`（10 个几何/拼接用例）+ `region_native_tests.rs::merge_blocks_folds…`（端到端）。
 
+> **勘误（C.17，2026-12-30）**：本臂 exe 烘焙了被 1f16ab1 误改的 manifest（ccid=22，见 C.17），与基线（ccid=4）相比混入类 22 去连字符效应。经 C.17 的全精度对照证实该效应被评测文本规范化吸收（评测不可见），本表数字成立；merge 保持关闭的裁决不变。
+
 ### C.15 Phase 4 第三批：官方裁剪规则对照（D-11）（v0.17，2026-12-30）
 
 **移植。** 官方 `_page_region` 的裁剪规则（commit `2528f22`，`pipeline.py:1868`）：`max(0, int(v))` 四边截断、无 +1 扩展（Python 切片 `[y1:y2, x1:x2]` 的排他端点）——与模拟的 D-11 规则（`floor(x0)`、`floor(y0)`、`ceil(x1+1)`、`ceil(y1+1)`，右下各多 1 像素）逐像素可对照。实现为 `CropRule` 枚举（`plan.rs`）+ `crop_rect_official`（ocrx-layout），`OCRX_LAYOUT_CROP_RULE=official` 实验缝切换，缺省保持 D-11。冒烟验证：official 裁剪比 D-11 右/下各少 1-2 px ✓。
@@ -815,6 +817,8 @@ pub struct CapabilityProfile {
 **待决策（用户）**：是否把缺省裁剪规则切换为官方截断规则（第三次缺省变更，D-12 语义同前——缺省产物变化、续扫按身份重扫）。数据支持切换（+0.23 分、四项里三项改善）；**已决策（2026-12-30）：切换**，实现与验证见 C.17。
 
 **证据**：`pvl-exp/scans-p34-croprule`、`pred-p34-croprule`、`reports-full/p34-croprule_quick_match_*`；脚本 `p34_crop_arm.sh`；冒烟 `pvl-exp/p34-smoke-{def,crop}`（official 比 D-11 右/下各少 1-2 px）。
+
+> **勘误（C.17，2026-12-30）**：本臂 exe 烘焙了被 1f16ab1 误改的 manifest（ccid=22，见 C.17）。后经 `p34-cropv2` 无混杂重测全精度对照，ccid 效应被评测的文本规范化完全吸收（两臂四项指标 6 位小数全同）——上表数字成立，+0.23 可视为纯裁剪规则收益。manifest 回退到 ccid=4 维持不变（三层不变量与扫描产物语义）。
 
 ### C.16 Phase 4 收尾：143 样本深度归因（v0.18，2026-12-30）
 
@@ -840,12 +844,27 @@ pub struct CapabilityProfile {
 
 **决策（用户）**：按 C.15 的 +0.23 分净正数据，缺省裁剪规则由模拟的 D-11 +1 扩张切换为官方截断规则——第三次缺省变更，D-12 语义同前（缺省产物变化、续扫按身份重扫）。
 
+**切换前发现测量混杂（勘误前提）。** 实施 hunk 前的全仓测试暴露 `onnx_layout_manifest_resolves_the_frozen_v4_export` 失败：manifest 的 `content_class_id`（22）与 `LayoutPostProcess::default()` / `LabelPolicy::default()`（4）不一致——`1f16ab1`（merge 臂的标签比较修复）顺手把 manifest 从 4 改到 22，却没动两处 Default，破坏了 D-2 的三层不变量。由于 manifest 是 `include_str!` 编译进二进制的，这意味着：**C.14 merge 臂与 C.15 裁剪臂的 exe（12-30 构建）烘焙的是 ccid=22，而基线与 C.13 两臂（12-29 14:22/16:06，早于 1f16ab1 的 22:32）烘焙的是 ccid=4**。ccid 的实际行为面是类 22（"text"，真实文档的主流段落类）的拼装分支：`-\n → " \n"` 去连字符 + 行断裂加空格前缀。导出评测时 `MARKDOWN_LINE_TRAIL`（`[ \t]+$`）剥掉行尾空白，空格前缀被规范化抵消，但**去连字符差异存活**（"Intro-\nduction" → "Intro\nduction"）——C.15 文本项 +0.0009 的回退与 C.14 文本项 +1.05 的回退中均混入了该效应（原始扫描 12,678 处 " \n" vs 导出 0 处可证）。官方流水线根本没有按类的行断裂规则（`doc_postprocess` 的 `line_breaks.py` 是内容感知启发式），所以 4——验收数字实测所用、也是 1f16ab1 提交信息自己论证的值——是唯一站得住的缺省。**修复：manifest 回退到 4（`5d998fa`），三层不变量恢复；C.14/C.15 的对照结论按混杂重估（见各自勘误）。**
+
 **实现**（三个文件 + 七处测试字面量）：
 - `CropRule` 缺省臂翻转（`plan.rs`：`#[default] Official`），D-11 成为实验臂；`RegionTask.crop` 与模块文档同步改述。
 - 缝语义收紧（`region_native_setup`，`main.rs`）：`OCRX_LAYOUT_CROP_RULE` 未设置或 `official` → 官方截断；`d11` → 恢复 D-11 +1 扩张；**未知值硬报错**——此前未知值静默落 D-11，缺省生效后静默错裁剪不可接受（与 `OCRX_LAYOUT_POSTPROCESS` 的失败即报约定对齐）。
-- `PAGE_PIPELINE_VERSION` `region-native-v2` → `region-native-v3`（D-8/D-12）：v2 检查点与新扫描身份不同，全部重扫。
-- 测试：`plan.rs` 逐像素断言两臂（官方 `[10, 20, 109, 69]`，D-11 `[10, 20, 111, 71]`）；区域原生 e2e 挂具切到缺省官方臂并改断言裁剪值（`[2, 30, 62, 60]` / 尺寸 `[60, 30]`）；7 处版本字面量（resume 翻转夹具、decode/app/region_native 审计断言）升 v3；`compatibility.rs` 的 v1/v2 字面量是故意错配夹具，保持不动。
+- `PAGE_PIPELINE_VERSION` `region-native-v2` → `region-native-v3`（D-8/D-12）：v2 检查点与新扫描身份不同，全部重扫；ccid 漂移也随此 bump 一并失效（ccid=22 的 exe 只产出过 v2 检查点）。
+- 测试：`plan.rs` 逐像素断言两臂（官方 `[10, 20, 109, 69]`，D-11 `[10, 20, 111, 71]`）；区域原生 e2e 挂具切到缺省官方臂并改断言裁剪值；decode 审计断言与 resume/region_native 的 7 处版本字面量升 v3；`compatibility.rs` 的 v1/v2 字面量是故意错配夹具，保持不动。
 
-**验证**：`cargo fmt --check` ✓；`cargo clippy --workspace --all-targets -- -D warnings` ✓；`cargo test --workspace` 全绿（通过）。
+**验证**：`cargo fmt --check` ✓；`cargo clippy --workspace --all-targets -- -D warnings` ✓；`cargo test --workspace` 55 个测试二进制全绿（含恢复后的 manifest 不变量）。
 
-**产物预期**：区域原生缺省输出与 `p34-croprule` 臂一致（Overall 95.98，四项：text 0.0341 / CDM 0.9536 / TEDS 0.9599 / RO 0.1192）；旧 v2 检查点续扫即触发重扫。整页路径（CPU `auto`）与显式整页 arm 完全不受影响——裁剪规则只在区域原生计划里生效。
+**无混杂量测（`p34-cropv2`，全量 1,651 页，4,944 秒，退出码 10 与基线一致；重建 exe 已验证烘焙值 = 4）。**
+
+| 臂 | 文本编辑距离 ↓ | 公式 CDM | 表格 TEDS | 阅读序 ↓ | Overall |
+|---|---|---|---|---|---|
+| 基线（D-11 + ccid=4） | 0.0332 | 0.9466 | 0.9592 | 0.1200 | 0.9575 |
+| 官方裁剪 + ccid=4（`p34-cropv2`） | **0.0341** | **0.9536** | **0.9599** | **0.1192** | **0.9598** |
+| （对照：污染臂 `p34-croprule`，ccid=22） | 0.0341 | 0.9536 | 0.9599 | 0.1192 | 0.9598 |
+
+- **净正收益 +0.23 分（Overall 95.75 → 95.98）在无混杂条件下复现成立**——且 `p34-cropv2` 与污染臂 `p34-croprule` 四项指标在全精度 6 位（text 0.034065 / CDM 0.953582 / TEDS 0.959918 / RO 0.119209）完全一致：ccid 混杂的行为面（80 处类 22 去连字符，两臂导出产物哈希确实不同）被评测的文本规范化完全吸收，在评测面上不可见。
+- **裁决：缺省切换成立**——`CropRule::Official` 保持缺省，+0.23 为纯裁剪规则收益（CDM +0.0070 / TEDS +0.0007 / RO −0.0008 / 文本 +0.0009 回退）。manifest 保持 ccid=4 的理由不变：三层不变量（D-2 测试）、文档语义（content 标签 = 类 4）、扫描产物本身就是用户可见面（去连字符与否是真实行为差异，只是评测不可见）。
+
+**证据**：`pvl-exp/scans-p34-cropv2`、`pred-p34-cropv2`、`reports-full/p34-cropv2_quick_match_*`；脚本 `p34_cropv2_arm.sh`；构建日志 `build-c17.log`（BUILD-OK 09:55:37）。
+
+**产物预期**：区域原生缺省输出 = {官方裁剪, ccid=4}；旧 v2 检查点续扫即触发重扫。整页路径（CPU `auto`）与显式整页 arm 完全不受影响——裁剪规则只在区域原生计划里生效。
