@@ -51,7 +51,11 @@ pub use structure::{DetectorFactory, DetectorSource, LayoutSource, LayoutSourceF
 /// * `region-native-v2` — the profile's repetition guard rides every region
 ///   request: PaddleOCR-VL region crops decode without the frozen early
 ///   stop, which had cut four legitimately repetitive regions short.
-pub const PAGE_PIPELINE_VERSION: &str = "region-native-v2";
+/// * `region-native-v3` — the official crop rule became the default
+///   (appendix C.17): every region quad truncates per `_page_region`'s
+///   `max(0, int(v))` instead of the simulation's +1 expansion, so each
+///   crop shifts by a pixel and v2 checkpoints re-scan (D-12).
+pub const PAGE_PIPELINE_VERSION: &str = "region-native-v3";
 
 use ocrx_inference_api::{CapabilityProfile, ImageBudget};
 use ocrx_output::PagePipelineIdentity;

@@ -727,7 +727,7 @@ mod tests {
         let root = flip_root("w2r");
         let mut side = crate::test_support::side();
         side.page_pipeline = Some(ocrx_output::PagePipelineIdentity {
-            version: "region-native-v2".to_owned(),
+            version: "region-native-v3".to_owned(),
             image_min_tokens: 144,
             image_max_tokens: 1280,
             image_placement: "in_prompt".to_owned(),
@@ -754,7 +754,7 @@ mod tests {
             .as_mut()
             .expect("v6_ocr carries an OCR identity");
         ocr.page_pipeline = Some(ocrx_output::PagePipelineIdentity {
-            version: "region-native-v2".to_owned(),
+            version: "region-native-v3".to_owned(),
             image_min_tokens: 144,
             image_max_tokens: 1280,
             image_placement: "in_prompt".to_owned(),

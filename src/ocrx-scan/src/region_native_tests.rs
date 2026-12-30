@@ -216,7 +216,7 @@ impl PageRenderer for FakeRenderer {
 
 fn pipeline_identity() -> PagePipelineIdentity {
     PagePipelineIdentity {
-        version: "region-native-v2".to_owned(),
+        version: "region-native-v3".to_owned(),
         image_min_tokens: 144,
         image_max_tokens: 1280,
         image_placement: "in_prompt".to_owned(),
@@ -365,7 +365,7 @@ fn run(
         cancellation,
         &mut |page, _event| progress_pages.push(page),
         merge_blocks,
-        false,
+        true,
         &mut arms,
     )?;
     assert!(
@@ -413,14 +413,15 @@ fn region_pages_assemble_commit_and_carry_their_audit() {
         ["page-1-r0", "page-1-r1", "page-1-r2", "page-2-r0"]
     );
     // Every region request rides its task's prompt and the crop's pixels
-    // (the table at x 2..62, y 30..60: D-11 adds a pixel right and bottom).
+    // (the table at x 2..62, y 30..60: the official truncation keeps the
+    // exact quad).
     {
         let requests = session.requests.borrow();
         assert!(requests[0].prompt.contains("OCR:"));
         assert!(requests[1].prompt.contains("Table Recognition:"));
         assert_eq!(
             (requests[1].images[0].width, requests[1].images[0].height),
-            (61, 31)
+            (60, 30)
         );
         assert!(requests[2].prompt.contains("OCR:"));
     }
@@ -452,20 +453,22 @@ fn region_pages_assemble_commit_and_carry_their_audit() {
         &std::fs::read_to_string(root.join("page-0001.region-audit.json")).unwrap(),
     )
     .unwrap();
-    assert_eq!(audit["pipeline"], "region-native-v2");
+    assert_eq!(audit["pipeline"], "region-native-v3");
     assert_eq!(audit["page"], 1);
     assert_eq!(audit["width"], PAGE);
     assert_eq!(audit["batch_depth"], 2);
     assert_eq!(audit["image_budget"], serde_json::json!([144, 1280]));
     assert_eq!(audit["regions"].as_array().unwrap().len(), 3);
     assert_eq!(audit["regions"][1]["kind"], "table");
+    // The official truncation rule (the default): `max(0, int(v))` per
+    // edge of the quad (2, 30)–(62, 60).
     assert_eq!(
         audit["regions"][1]["crop"],
-        serde_json::json!([2, 30, 63, 61])
+        serde_json::json!([2, 30, 62, 60])
     );
     assert_eq!(
         audit["regions"][1]["crop_size"],
-        serde_json::json!([61, 31])
+        serde_json::json!([60, 30])
     );
     assert_eq!(audit["regions"][2]["title_level"], 2);
     assert!(root.join("page-0002.region-audit.json").is_file());

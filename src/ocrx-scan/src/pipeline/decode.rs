@@ -844,8 +844,8 @@ mod tests {
             let image = &request.images[0];
             let [left, top, right, bottom] = task.crop;
             assert_eq!((image.width, image.height), (right - left, bottom - top));
-            // D-11: floor(x0), floor(y0), ceil(x1 + 1), ceil(y1 + 1).
-            assert_eq!(plan.tasks[0].crop, [4, 0, 16, 7]);
+            // Official truncation: `max(0, int(v))` per edge.
+            assert_eq!(plan.tasks[0].crop, [4, 0, 14, 5]);
             // The crop is the page's exact pixels, row-major from (left, top).
             let first = [image.rgb8[0], image.rgb8[1], image.rgb8[2]];
             assert_eq!(first, [left as u8, top as u8, 7]);
@@ -1140,7 +1140,7 @@ mod tests {
         .unwrap();
         assert_eq!(audit["schema_version"], 1);
         assert_eq!(audit["page"], 3);
-        assert_eq!(audit["pipeline"], "region-native-v2");
+        assert_eq!(audit["pipeline"], "region-native-v3");
         assert_eq!(audit["width"], 40);
         assert_eq!(audit["height"], 30);
         assert_eq!(audit["batch_depth"], 4);
@@ -1152,8 +1152,8 @@ mod tests {
         assert_eq!(regions[0]["class_id"], 22);
         assert_eq!(regions[0]["label"], "text");
         assert_eq!(regions[0]["kind"], "text");
-        assert_eq!(regions[0]["crop"], serde_json::json!([4, 0, 16, 7]));
-        assert_eq!(regions[0]["crop_size"], serde_json::json!([12, 7]));
+        assert_eq!(regions[0]["crop"], serde_json::json!([4, 0, 14, 5]));
+        assert_eq!(regions[0]["crop_size"], serde_json::json!([10, 5]));
         assert_eq!(
             regions[0]["quad"],
             serde_json::json!([[4.3, 0.5], [14.5, 0.5], [14.5, 5.4], [4.3, 5.4]])
@@ -1242,8 +1242,8 @@ mod tests {
         assert_eq!(entries[2]["score"], 0.7);
         assert_eq!(entries[2]["quad"][0], serde_json::json!([2.0, 13.0]));
         assert_eq!(entries[2]["quad"][2], serde_json::json!([14.0, 17.0]));
-        assert_eq!(entries[2]["crop"], serde_json::json!([2, 13, 15, 18]));
-        assert_eq!(entries[2]["crop_size"], serde_json::json!([13, 5]));
+        assert_eq!(entries[2]["crop"], serde_json::json!([2, 13, 14, 17]));
+        assert_eq!(entries[2]["crop_size"], serde_json::json!([12, 4]));
     }
 
     #[test]

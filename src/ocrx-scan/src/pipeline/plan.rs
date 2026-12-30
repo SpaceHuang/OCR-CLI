@@ -1,21 +1,22 @@
 //! Page planning: the kept layout regions of one page, in reading order,
 //! become the list of decode tasks for that page — which task tag, which
-//! crop (plan D-11), which output cap — and the page-local batches the
-//! tasks are submitted in (plan D-4).
+//! crop (official truncation by default), which output cap — and the
+//! page-local batches the tasks are submitted in (plan D-4).
 
 use ocrx_inference_api::{CapabilityProfile, RegionKind};
 use ocrx_layout::postprocess::{Region, crop_rect, crop_rect_official};
 
 use super::labels::{Disposition, LabelPolicy};
 
-/// The region crop rule (plan D-11): the simulation's +1 expansion (the
-/// shipped default) or the official truncation (`_page_region`'s
-/// `max(0, int(v))`), for the D-11 comparison arm.
+/// The region crop rule: the official truncation (`_page_region`'s
+/// `max(0, int(v))` — the shipped default since the C.17 switch) or the
+/// simulation's +1 expansion (plan D-11), restored by the
+/// `OCRX_LAYOUT_CROP_RULE=d11` experiment seam.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum CropRule {
     #[default]
-    D11,
     Official,
+    D11,
 }
 
 impl CropRule {
@@ -39,7 +40,9 @@ pub struct RegionTask {
     /// Markdown heading level (`1` document title, `2` paragraph title).
     pub title_level: Option<u8>,
     /// Crop rectangle in page pixels: `[left, top, right, bottom]`, the
-    /// D-11 rule (exact quad, one extra pixel on the right and bottom).
+    /// official truncation rule (`max(0, int(v))` per edge); the D-11 +1
+    /// expansion (one extra pixel on the right and bottom) is the
+    /// experiment arm.
     pub crop: [u32; 4],
     /// The adapter's prompt for the kind, bytes verbatim.
     pub prompt: String,
@@ -245,9 +248,21 @@ mod tests {
                 (17, RegionKind::Text, Some(2)),
             ]
         );
-        // D-11 crop: floor x0/y0, ceil x1+1/y1+1.
-        assert_eq!(plan.tasks[0].crop, [10, 20, 111, 71]);
-        assert_eq!(plan.tasks[1].crop, [0, 100, 501, 401]);
+        // Official truncation (the default): `max(0, int(v))` per edge.
+        assert_eq!(plan.tasks[0].crop, [10, 20, 109, 69]);
+        assert_eq!(plan.tasks[1].crop, [0, 100, 500, 400]);
+        // The D-11 experiment arm keeps the +1 expansion on the right/bottom.
+        let d11 = plan_page(
+            &regions,
+            &[],
+            &profile(),
+            &LabelPolicy::default(),
+            1000,
+            1200,
+            CropRule::D11,
+        );
+        assert_eq!(d11.tasks[0].crop, [10, 20, 111, 71]);
+        assert_eq!(d11.tasks[1].crop, [0, 100, 501, 401]);
         // The adapter's prompt bytes and output cap per kind.
         assert!(plan.tasks[1].prompt.contains("Table Recognition:"));
         assert_eq!(plan.tasks[1].max_output_tokens, 8192);

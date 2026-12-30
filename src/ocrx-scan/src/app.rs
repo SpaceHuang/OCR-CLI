@@ -194,9 +194,9 @@ pub struct RegionNativeSetup {
     /// same-label text regions before planning, per the official
     /// `merge_blocks`. Default OFF until a full-set arm measures it.
     pub merge_blocks: bool,
-    /// Phase 4 experiment knob (plan D-11, appendix C.14): the official
-    /// truncation crop rule instead of the simulation's +1 expansion.
-    /// Default OFF until the full-set arm measures it.
+    /// The region crop rule (appendix C.15/C.17): the official truncation
+    /// (`max(0, int(v))` per edge — the shipped default, +0.23 on the full
+    /// set) or the simulation's +1 expansion via `OCRX_LAYOUT_CROP_RULE=d11`.
     pub official_crop: bool,
 }
 
@@ -2660,7 +2660,7 @@ mod tests {
     fn region_native_setup() -> RegionNativeSetup {
         RegionNativeSetup {
             merge_blocks: false,
-            official_crop: false,
+            official_crop: true,
             identity: crate::compatibility::RereadOptions {
                 layout_model_id: "PP-DocLayoutV4_onnx".to_owned(),
                 layout_assets_sha256: "abc".to_owned(),
@@ -2808,7 +2808,7 @@ mod tests {
             &std::fs::read_to_string(output.join("page-0002.region-audit.json")).unwrap(),
         )
         .unwrap();
-        assert_eq!(audit["pipeline"], "region-native-v2");
+        assert_eq!(audit["pipeline"], "region-native-v3");
         assert_eq!(audit["regions"].as_array().unwrap().len(), 1);
         assert_eq!(audit["regions"][0]["label"], "text");
         assert_eq!(audit["regions"][0]["has_block"], true);
@@ -2823,7 +2823,7 @@ mod tests {
             .expect("an OCR page")
             .page_pipeline
             .expect("the region-native identity");
-        assert_eq!(pipeline.version, "region-native-v2");
+        assert_eq!(pipeline.version, "region-native-v3");
         assert_eq!(pipeline.layout_model_id, "PP-DocLayoutV4_onnx");
         assert_eq!(
             (pipeline.image_min_tokens, pipeline.image_max_tokens),
