@@ -216,13 +216,16 @@ impl PageRenderer for FakeRenderer {
 
 fn pipeline_identity() -> PagePipelineIdentity {
     PagePipelineIdentity {
-        version: "region-native-v2".to_owned(),
+        version: "region-native-v3".to_owned(),
         image_min_tokens: 144,
         image_max_tokens: 1280,
         image_placement: "in_prompt".to_owned(),
         batch_depth: 2,
         layout_model_id: "PP-DocLayoutV4_onnx".to_owned(),
         layout_assets_sha256: "abc".to_owned(),
+        layout_merge_blocks: false,
+        layout_crop_rule: "official".to_owned(),
+        layout_postprocess_sha256: "postprocess-sha".to_owned(),
     }
 }
 
@@ -347,6 +350,7 @@ fn run(
     root: &Path,
     compatibility: &ScanCompatibility,
     cancellation: &CancellationToken,
+    merge_blocks: bool,
 ) -> std::io::Result<crate::state::JobSummary> {
     let config = config(compatibility);
     let mut arms = arms(&config);
@@ -363,6 +367,8 @@ fn run(
         &CommitRecorder::disabled(),
         cancellation,
         &mut |page, _event| progress_pages.push(page),
+        merge_blocks,
+        true,
         &mut arms,
     )?;
     assert!(
@@ -390,6 +396,7 @@ fn region_pages_assemble_commit_and_carry_their_audit() {
         &root,
         &compatibility,
         &CancellationToken::new(),
+        false,
     )
     .unwrap();
     // Structure ran on every rendered page (64×64 RGB8).
@@ -409,14 +416,15 @@ fn region_pages_assemble_commit_and_carry_their_audit() {
         ["page-1-r0", "page-1-r1", "page-1-r2", "page-2-r0"]
     );
     // Every region request rides its task's prompt and the crop's pixels
-    // (the table at x 2..62, y 30..60: D-11 adds a pixel right and bottom).
+    // (the table at x 2..62, y 30..60: the official truncation keeps the
+    // exact quad).
     {
         let requests = session.requests.borrow();
         assert!(requests[0].prompt.contains("OCR:"));
         assert!(requests[1].prompt.contains("Table Recognition:"));
         assert_eq!(
             (requests[1].images[0].width, requests[1].images[0].height),
-            (61, 31)
+            (60, 30)
         );
         assert!(requests[2].prompt.contains("OCR:"));
     }
@@ -448,20 +456,22 @@ fn region_pages_assemble_commit_and_carry_their_audit() {
         &std::fs::read_to_string(root.join("page-0001.region-audit.json")).unwrap(),
     )
     .unwrap();
-    assert_eq!(audit["pipeline"], "region-native-v2");
+    assert_eq!(audit["pipeline"], "region-native-v3");
     assert_eq!(audit["page"], 1);
     assert_eq!(audit["width"], PAGE);
     assert_eq!(audit["batch_depth"], 2);
     assert_eq!(audit["image_budget"], serde_json::json!([144, 1280]));
     assert_eq!(audit["regions"].as_array().unwrap().len(), 3);
     assert_eq!(audit["regions"][1]["kind"], "table");
+    // The official truncation rule (the default): `max(0, int(v))` per
+    // edge of the quad (2, 30)–(62, 60).
     assert_eq!(
         audit["regions"][1]["crop"],
-        serde_json::json!([2, 30, 63, 61])
+        serde_json::json!([2, 30, 62, 60])
     );
     assert_eq!(
         audit["regions"][1]["crop_size"],
-        serde_json::json!([61, 31])
+        serde_json::json!([60, 30])
     );
     assert_eq!(audit["regions"][2]["title_level"], 2);
     assert!(root.join("page-0002.region-audit.json").is_file());
@@ -517,6 +527,7 @@ fn an_empty_plan_takes_the_whole_page_path_once() {
         &root,
         &compatibility,
         &CancellationToken::new(),
+        false,
     )
     .unwrap();
     // Exactly one whole-page request for the fallback page, under the
@@ -572,6 +583,7 @@ fn a_layout_failure_fails_the_page_and_siblings_continue() {
         &root,
         &compatibility,
         &CancellationToken::new(),
+        false,
     )
     .unwrap();
     assert_eq!(*renderer.renders.borrow(), [1, 2, 3]);
@@ -624,6 +636,7 @@ fn a_render_failure_is_terminal_for_its_page_only() {
         &root,
         &compatibility,
         &CancellationToken::new(),
+        false,
     )
     .unwrap();
     assert_eq!(session.ids(), ["page-1-r0", "page-1-r1", "page-1-r2"]);
@@ -657,6 +670,7 @@ fn empty_assemblies_commit_degenerated_with_the_raw_outputs() {
         &root,
         &compatibility,
         &CancellationToken::new(),
+        false,
     )
     .unwrap();
     // The frozen retry fired for every empty region.
@@ -722,6 +736,7 @@ fn a_truncated_region_marks_the_page_truncated() {
         &root,
         &compatibility,
         &CancellationToken::new(),
+        false,
     )
     .unwrap();
     let committed = checkpoint(&root, 1);
@@ -765,6 +780,7 @@ fn a_cancellation_after_the_decodes_commits_nothing_for_that_page() {
         &root,
         &compatibility,
         &token,
+        false,
     )
     .unwrap();
     assert!(token.is_cancelled());
@@ -787,4 +803,63 @@ fn a_cancellation_after_the_decodes_commits_nothing_for_that_page() {
         (3, 1, 0)
     );
     let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn merge_blocks_folds_adjacent_text_regions_into_one_stitched_task() {
+    // Page 1: two stacked text regions (left edge within ±5, small gap) and
+    // a table between nothing — the two texts merge into ONE task whose
+    // request image is the stitched canvas; the table task follows.
+    let regions = vec![
+        region(0, 22, 2.0, 2.0, 40.0, 20.0),
+        region(1, 22, 2.0, 24.0, 50.0, 20.0),
+        region(2, 21, 30.0, 46.0, 10.0, 10.0),
+    ];
+    let mut layout = layout();
+    layout.pages.insert(4, regions);
+    let mut session = ScriptedSession::new(&[
+        ("page-4-r0", "merged body", FinishReason::Eos),
+        ("page-4-r1", "<fcel>a<nl>", FinishReason::Eos),
+    ]);
+    let mut renderer = FakeRenderer {
+        fail_pages: Vec::new(),
+        renders: RefCell::new(Vec::new()),
+    };
+    let root = temp_root("merge-e2e");
+    let summary = run(
+        &mut session,
+        &mut layout,
+        &mut renderer,
+        &[4],
+        &root,
+        &compatibility(),
+        &CancellationToken::new(),
+        true,
+    )
+    .unwrap();
+    assert_eq!(summary.completed_pages, 1);
+    // ONE task for the two merged texts plus one for the table.
+    let requests = session.requests.borrow();
+    let merged_ids: Vec<&str> = requests
+        .iter()
+        .filter(|r| r.images[0].id.starts_with("page-4-"))
+        .map(|r| r.images[0].id.as_str())
+        .collect();
+    assert_eq!(merged_ids, ["page-4-r0", "page-4-r1"]);
+    // The merged task's request image is the stitched canvas: the head
+    // crop is 41 x 21 px (D-11) and the member 51 x 21, so the canvas is
+    // 51 x 42 — the running-max width and the sum of heights.
+    let merged = requests
+        .iter()
+        .find(|r| r.images[0].id == "page-4-r0")
+        .expect("merged task");
+    assert_eq!((merged.images[0].width, merged.images[0].height), (51, 42));
+    let audit: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(root.join("page-0004.region-audit.json")).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(audit["regions"].as_array().unwrap().len(), 2);
+    assert_eq!(audit["regions"][0]["merged_members"], 2);
+    let _ = std::fs::remove_dir_all(&root);
+    drop(summary);
 }
