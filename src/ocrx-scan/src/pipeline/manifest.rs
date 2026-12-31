@@ -51,12 +51,57 @@ pub fn label_policy(manifest: &LayoutPostProcess) -> LabelPolicy {
 #[allow(clippy::float_cmp)]
 mod tests {
     use super::*;
+    use crate::pipeline::assemble::block_markdown;
+    use crate::pipeline::plan::RegionTask;
+    use ocrx_inference_api::RegionKind;
 
     #[test]
     fn the_official_defaults_agree_across_manifest_layout_and_pipeline() {
         let manifest = LayoutPostProcess::default();
         assert_eq!(postprocess_config(&manifest), PostProcessConfig::default());
         assert_eq!(label_policy(&manifest), LabelPolicy::default());
+    }
+
+    /// Review BLOCK-1 (2026-12-30) regression: the DISK manifest — the one
+    /// `include_str!`-compiled into the binary and the only one production
+    /// runs with — must spell the same configuration as the `Default` impls,
+    /// and the assembler must keep the two classes apart: class 22 ("text")
+    /// assembles plain, class 4 ("content") keeps its line breaks with a
+    /// leading space.
+    #[test]
+    fn the_bundled_manifest_policy_keeps_content_and_text_assembly_apart() {
+        let manifest = ocrx_models::layout::onnx_layout_manifest(
+            ocrx_models::layout::ONNX_LAYOUT_MODEL_ID,
+            None,
+        )
+        .expect("the bundled layout manifest resolves");
+        let policy = label_policy(&manifest.runtime.postprocess);
+        assert_eq!(policy, LabelPolicy::default());
+        assert_eq!(policy.content_class_id, 4);
+
+        let task = |class_id| RegionTask {
+            region: 0,
+            class_id,
+            kind: RegionKind::Text,
+            title_level: None,
+            crop: [0, 0, 1, 1],
+            prompt: String::new(),
+            max_output_tokens: 0,
+            merged: Vec::new(),
+        };
+        assert_eq!(
+            block_markdown(&task(22), "first para\nsecond line", &policy).as_deref(),
+            Some("first para\nsecond line"),
+            "plain text keeps its line breaks"
+        );
+        assert_eq!(
+            block_markdown(&task(4), "Intro-\nduction\nnext", &policy).as_deref(),
+            // The official sequential replaces: "-\n" -> " \n" first, then
+            // every "\n" -> " \n" (the consumed hyphen break widens to two
+            // spaces — the pinned upstream behavior).
+            Some("Intro  \nduction \nnext"),
+            "content keeps its breaks with a leading space"
+        );
     }
 
     #[test]

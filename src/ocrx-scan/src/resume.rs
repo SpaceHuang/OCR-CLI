@@ -727,13 +727,16 @@ mod tests {
         let root = flip_root("w2r");
         let mut side = crate::test_support::side();
         side.page_pipeline = Some(ocrx_output::PagePipelineIdentity {
-            version: "region-native-v2".to_owned(),
+            version: "region-native-v3".to_owned(),
             image_min_tokens: 144,
             image_max_tokens: 1280,
             image_placement: "in_prompt".to_owned(),
             batch_depth: 4,
             layout_model_id: "PP-DocLayoutV4_onnx".to_owned(),
             layout_assets_sha256: "layout-sha".to_owned(),
+            layout_merge_blocks: false,
+            layout_crop_rule: "official".to_owned(),
+            layout_postprocess_sha256: "postprocess-sha".to_owned(),
         });
         // Before the fix this classified as Reuse: the bypass base skipped
         // the page-pipeline and table-routing identities.
@@ -754,13 +757,16 @@ mod tests {
             .as_mut()
             .expect("v6_ocr carries an OCR identity");
         ocr.page_pipeline = Some(ocrx_output::PagePipelineIdentity {
-            version: "region-native-v2".to_owned(),
+            version: "region-native-v3".to_owned(),
             image_min_tokens: 144,
             image_max_tokens: 1280,
             image_placement: "in_prompt".to_owned(),
             batch_depth: 4,
             layout_model_id: "PP-DocLayoutV4_onnx".to_owned(),
             layout_assets_sha256: "layout-sha".to_owned(),
+            layout_merge_blocks: false,
+            layout_crop_rule: "official".to_owned(),
+            layout_postprocess_sha256: "postprocess-sha".to_owned(),
         });
         let mut side = crate::test_support::side();
         side.table_structure_reread = None;

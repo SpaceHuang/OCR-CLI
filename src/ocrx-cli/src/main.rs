@@ -1214,8 +1214,9 @@ struct LayoutDetectorSetup {
 /// parameters for THIS run — e.g. `{"threshold":0.5}` (the formula-box
 /// precision arm) or the filter-disabling combination used by the
 /// filter-off arm. Unknown keys fail loudly (a typo must not silently run
-/// the default configuration). The identity deliberately does NOT carry
-/// the override: this is an experiment knob, never a committed default.
+/// the default configuration). The RESOLVED configuration rides the
+/// page-pipeline identity (appendix C.18, review BLOCK-2): resuming with a
+/// different patch re-scans instead of mixing configurations.
 fn patch_layout_postprocess(
     base: ocrx_models::layout::LayoutPostProcess,
     raw: &str,
@@ -1310,10 +1311,28 @@ fn region_native_setup(
     cache_root: &Path,
     offline: bool,
 ) -> Result<ocrx_scan::app::RegionNativeSetup, String> {
-    layout_detector_setup(cache_root, offline).map(|detector| ocrx_scan::app::RegionNativeSetup {
-        identity: detector.identity,
-        model_path: detector.model_path,
-        postprocess: detector.postprocess,
+    layout_detector_setup(cache_root, offline).and_then(|detector| {
+        // The official crop rule is the shipped default (C.17); `d11`
+        // restores the simulation's +1 expansion for comparison. Unknown
+        // values fail loudly — a typo must not silently change the crops.
+        let official_crop = match std::env::var("OCRX_LAYOUT_CROP_RULE").as_deref() {
+            Err(_) | Ok("official") => true,
+            Ok("d11") => false,
+            Ok(other) => {
+                return Err(format!(
+                    "unknown OCRX_LAYOUT_CROP_RULE value {other:?}: expected 'official' (default) or 'd11'"
+                ));
+            }
+        };
+        Ok(ocrx_scan::app::RegionNativeSetup {
+            identity: detector.identity,
+            model_path: detector.model_path,
+            postprocess: detector.postprocess,
+            merge_blocks: std::env::var("OCRX_LAYOUT_MERGE_BLOCKS")
+                .map(|value| value == "1")
+                .unwrap_or(false),
+            official_crop,
+        })
     })
 }
 

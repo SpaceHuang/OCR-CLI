@@ -107,19 +107,42 @@ fn build_request(
     retry: bool,
     guard: RepetitionGuard,
 ) -> Result<TaskRequest, InferenceError> {
-    let [left, top, right, bottom] = task.crop;
-    let rgb8 = crop_pixels(image, task.crop).ok_or_else(|| {
-        InferenceError::InvalidTask(format!(
-            "crop {:?} lies outside the {}x{} page",
-            task.crop, image.width, image.height
-        ))
-    })?;
     let id = if retry {
         format!("page-{page}-r{}-retry", task.region)
     } else {
         format!("page-{page}-r{}", task.region)
     };
-    let image_input = ImageInput::new(id, right - left, bottom - top, rgb8)?;
+    // Phase 4 (D-6, appendix C.14): a merged task decodes ONE stitched
+    // image — the member crops stacked vertically on a white canvas with
+    // the official per-step alignments (the port of `merge_images`).
+    let (width, height, rgb8) = if task.merged.is_empty() {
+        let [left, top, right, bottom] = task.crop;
+        let rgb8 = crop_pixels(image, task.crop).ok_or_else(|| {
+            InferenceError::InvalidTask(format!(
+                "crop {:?} lies outside the {}x{} page",
+                task.crop, image.width, image.height
+            ))
+        })?;
+        (right - left, bottom - top, rgb8)
+    } else {
+        let crops: Vec<(u32, u32, Vec<u8>)> = task
+            .merged
+            .iter()
+            .map(|member| {
+                let [left, top, right, bottom] = member.crop;
+                let rgb8 = crop_pixels(image, member.crop).ok_or_else(|| {
+                    InferenceError::InvalidTask(format!(
+                        "merged member crop {:?} lies outside the {}x{} page",
+                        member.crop, image.width, image.height
+                    ))
+                })?;
+                Ok((right - left, bottom - top, rgb8))
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        crate::pipeline::merge::stitch(&task.merged, &crops)
+            .ok_or_else(|| InferenceError::InvalidTask("empty merged task".to_owned()))?
+    };
+    let image_input = ImageInput::new(id, width, height, rgb8)?;
     let mut request = TaskRequest::new(
         task.prompt.clone(),
         vec![image_input],
@@ -391,6 +414,10 @@ struct RegionAuditEntry {
     /// `false` when the region produced no block (an empty output, an
     /// unconvertible table, or a failed decode).
     has_block: bool,
+    /// Phase 4 (D-6): when this task merges adjacent text regions, the
+    /// number of folded members (absent = a single region).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    merged_members: Option<u32>,
     error: Option<String>,
 }
 
@@ -475,6 +502,8 @@ pub fn audit_json(
                 output_tokens: region.output_tokens,
                 chars: region.chars,
                 has_block: decoded.blocks.get(index).is_some_and(Option::is_some),
+                merged_members: (!task.merged.is_empty())
+                    .then(|| u32::try_from(task.merged.len()).unwrap_or(u32::MAX)),
                 error: region.error.clone(),
             }
         })
@@ -545,7 +574,7 @@ pub fn raw_json(plan: &PagePlan, decoded: &PageDecode) -> String {
 #[allow(clippy::float_cmp)]
 mod tests {
     use super::*;
-    use crate::pipeline::plan::{SkipReason, plan_page};
+    use crate::pipeline::plan::{CropRule, SkipReason, plan_page};
     use ocrx_inference_api::{
         CapabilityProfile, DecodeEcho, InferenceIdentity, PageMode, RegionKind, RegionTaskSpec,
         RuntimeTelemetry, StepProfile, TokenUsage,
@@ -738,8 +767,21 @@ mod tests {
         }
     }
 
+    /// The empty members map: every region decodes alone.
+    fn no_members() -> Vec<Vec<crate::pipeline::merge::MergeMember>> {
+        Vec::new()
+    }
+
     fn plan() -> PagePlan {
-        plan_page(&regions(), &profile(4), &LabelPolicy::default(), 40, 30)
+        plan_page(
+            &regions(),
+            &no_members(),
+            &profile(4),
+            &LabelPolicy::default(),
+            40,
+            30,
+            CropRule::default(),
+        )
     }
 
     fn default_answers() -> Vec<(&'static str, &'static str, FinishReason)> {
@@ -802,8 +844,8 @@ mod tests {
             let image = &request.images[0];
             let [left, top, right, bottom] = task.crop;
             assert_eq!((image.width, image.height), (right - left, bottom - top));
-            // D-11: floor(x0), floor(y0), ceil(x1 + 1), ceil(y1 + 1).
-            assert_eq!(plan.tasks[0].crop, [4, 0, 16, 7]);
+            // Official truncation: `max(0, int(v))` per edge.
+            assert_eq!(plan.tasks[0].crop, [4, 0, 14, 5]);
             // The crop is the page's exact pixels, row-major from (left, top).
             let first = [image.rgb8[0], image.rgb8[1], image.rgb8[2]];
             assert_eq!(first, [left as u8, top as u8, 7]);
@@ -1098,7 +1140,7 @@ mod tests {
         .unwrap();
         assert_eq!(audit["schema_version"], 1);
         assert_eq!(audit["page"], 3);
-        assert_eq!(audit["pipeline"], "region-native-v2");
+        assert_eq!(audit["pipeline"], "region-native-v3");
         assert_eq!(audit["width"], 40);
         assert_eq!(audit["height"], 30);
         assert_eq!(audit["batch_depth"], 4);
@@ -1110,8 +1152,8 @@ mod tests {
         assert_eq!(regions[0]["class_id"], 22);
         assert_eq!(regions[0]["label"], "text");
         assert_eq!(regions[0]["kind"], "text");
-        assert_eq!(regions[0]["crop"], serde_json::json!([4, 0, 16, 7]));
-        assert_eq!(regions[0]["crop_size"], serde_json::json!([12, 7]));
+        assert_eq!(regions[0]["crop"], serde_json::json!([4, 0, 14, 5]));
+        assert_eq!(regions[0]["crop_size"], serde_json::json!([10, 5]));
         assert_eq!(
             regions[0]["quad"],
             serde_json::json!([[4.3, 0.5], [14.5, 0.5], [14.5, 5.4], [4.3, 5.4]])
@@ -1160,7 +1202,15 @@ mod tests {
             quad: quad(39.5, 0.5, 0.4, 0.4),
             rank: 7,
         });
-        let plan = plan_page(&source, &profile(4), &LabelPolicy::default(), 40, 30);
+        let plan = plan_page(
+            &source,
+            &no_members(),
+            &profile(4),
+            &LabelPolicy::default(),
+            40,
+            30,
+            CropRule::default(),
+        );
         assert_eq!(plan.tasks.len(), 6);
         assert_eq!(plan.skipped.len(), 2);
         assert_eq!(plan.skipped[0].reason, SkipReason::NotDecoded);
@@ -1192,8 +1242,8 @@ mod tests {
         assert_eq!(entries[2]["score"], 0.7);
         assert_eq!(entries[2]["quad"][0], serde_json::json!([2.0, 13.0]));
         assert_eq!(entries[2]["quad"][2], serde_json::json!([14.0, 17.0]));
-        assert_eq!(entries[2]["crop"], serde_json::json!([2, 13, 15, 18]));
-        assert_eq!(entries[2]["crop_size"], serde_json::json!([13, 5]));
+        assert_eq!(entries[2]["crop"], serde_json::json!([2, 13, 14, 17]));
+        assert_eq!(entries[2]["crop_size"], serde_json::json!([12, 4]));
     }
 
     #[test]
