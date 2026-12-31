@@ -254,6 +254,16 @@ pub fn stored_trigger_qualified(root: &Path, page: u32) -> Option<bool> {
     value.get("qualified").and_then(serde_json::Value::as_bool)
 }
 
+/// The base identity the availability-flip bypass may trust: every output
+/// identity field the strict comparison (`scan_side_matches`) checks EXCEPT
+/// the fields a structure-availability flip is allowed to vary — the
+/// structure-reread identity itself, the regions generation it feeds
+/// (`regions_sha256`, `layout_model_id`, `layout_model_assets_sha256`,
+/// `reread_rules_generation` — the caller re-checks those per direction).
+/// Everything else must be equal, the page-pipeline and table-routing
+/// identities included: a pipeline switch is an output change, not an
+/// availability flip, and must never ride this bypass (review BLOCK-1,
+/// 2026-12-29).
 fn base_ocr_matches_ignoring_structure(
     stored: &ScanCompatibility,
     statik: &StaticInferenceIdentity,
@@ -280,6 +290,10 @@ fn base_ocr_matches_ignoring_structure(
         && ocr.table_reread == side.table_reread
         && ocr.formula_reread == side.formula_reread
         && ocr.reread_prompt_version == side.reread_prompt_version
+        && ocr.table_routing_model_id == side.table_routing_model_id
+        && ocr.table_routing_assets_sha256 == side.table_routing_assets_sha256
+        && ocr.table_routing_pipeline == side.table_routing_pipeline
+        && ocr.page_pipeline == side.page_pipeline
 }
 
 /// D-71 availability-flip classification: when stored and current runs differ
@@ -415,6 +429,7 @@ mod tests {
                 table_routing_model_id: String::new(),
                 table_routing_assets_sha256: String::new(),
                 table_routing_pipeline: String::new(),
+                page_pipeline: None,
             },
         );
         V6Checkpoint {
@@ -632,5 +647,158 @@ mod tests {
                 reason: "unsupported checkpoint version"
             }
         ));
+    }
+
+    // --- Availability-flip bypass vs pipeline identity (review BLOCK-1,
+    // 2026-12-29): a pipeline switch is an output change, not an
+    // availability flip, and must reprocess in BOTH directions. The
+    // fixture is the P3-2 upgrade path: an old whole-page checkpoint that
+    // used the structure engine, non-triggered (`qualified: false`), read
+    // under a region-native request.
+
+    /// A Complete OCR checkpoint whose structure arm is `degraded` and whose
+    /// table-routing arm is armed (whole-page shape, `page_pipeline: None`).
+    fn flip_checkpoint() -> V6Checkpoint {
+        let mut checkpoint = v6_ocr(1);
+        let ocr = checkpoint
+            .compatibility
+            .ocr
+            .as_mut()
+            .expect("v6_ocr carries an OCR identity");
+        ocr.table_structure_reread = Some(ocrx_output::StructureRereadIdentity {
+            engine: "slanet".to_owned(),
+            models_revision: "rev".to_owned(),
+            protocol_revision: "proto".to_owned(),
+            device: "gpu".to_owned(),
+            availability: "degraded".to_owned(),
+            degraded_reason: Some("worker died".to_owned()),
+            degraded_from_page: None,
+            paddleocr: "paddleocr".to_owned(),
+            paddlex: "paddlex".to_owned(),
+            paddlepaddle: "paddlepaddle".to_owned(),
+            models_sha256: std::collections::BTreeMap::new(),
+        });
+        ocr.table_routing_model_id = "PP-DocLayoutV4_onnx".to_owned();
+        ocr.table_routing_assets_sha256 = "assets-sha".to_owned();
+        ocr.table_routing_pipeline = "table-route-v1".to_owned();
+        checkpoint
+    }
+
+    /// Writes the artifacts the integrity gate checks plus the D-71
+    /// `qualified: false` trigger proof.
+    fn flip_root(tag: &str) -> PathBuf {
+        let root = std::env::temp_dir().join(format!("ocrx-flip-{tag}-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join("page-0001.md"), "body").unwrap();
+        std::fs::write(root.join("page-0001.json"), "{\"schema_version\":1}").unwrap();
+        std::fs::write(
+            root.join("page-0001.trigger.json"),
+            "{\"qualified\": false}",
+        )
+        .unwrap();
+        root
+    }
+
+    fn classify_flip(
+        checkpoint: &V6Checkpoint,
+        root: &Path,
+        side: &ScanOcrSide,
+    ) -> PageDisposition {
+        let statik = crate::test_support::statik();
+        let mut checkpoint = checkpoint.clone();
+        checkpoint.output_sha256 =
+            ocrx_output::artifact_sha256(&root.join("page-0001.md"), root).unwrap();
+        classify(
+            &CheckpointFile::V6(checkpoint),
+            root,
+            &ResumeContext {
+                input_sha256: "hash",
+                pdf: &crate::test_support::pdf_identity(),
+                side,
+                statik: Some(&statik),
+                session_identity: None,
+                has_pending_decode: false,
+            },
+        )
+    }
+
+    #[test]
+    fn a_whole_page_checkpoint_never_rides_the_flip_into_a_region_native_run() {
+        let root = flip_root("w2r");
+        let mut side = crate::test_support::side();
+        side.page_pipeline = Some(ocrx_output::PagePipelineIdentity {
+            version: "region-native-v2".to_owned(),
+            image_min_tokens: 144,
+            image_max_tokens: 1280,
+            image_placement: "in_prompt".to_owned(),
+            batch_depth: 4,
+            layout_model_id: "PP-DocLayoutV4_onnx".to_owned(),
+            layout_assets_sha256: "layout-sha".to_owned(),
+        });
+        // Before the fix this classified as Reuse: the bypass base skipped
+        // the page-pipeline and table-routing identities.
+        assert!(matches!(
+            classify_flip(&flip_checkpoint(), &root, &side),
+            PageDisposition::Reprocess { .. }
+        ));
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn a_region_native_checkpoint_never_rides_the_flip_into_a_whole_page_run() {
+        let root = flip_root("r2w");
+        let mut checkpoint = flip_checkpoint();
+        let ocr = checkpoint
+            .compatibility
+            .ocr
+            .as_mut()
+            .expect("v6_ocr carries an OCR identity");
+        ocr.page_pipeline = Some(ocrx_output::PagePipelineIdentity {
+            version: "region-native-v2".to_owned(),
+            image_min_tokens: 144,
+            image_max_tokens: 1280,
+            image_placement: "in_prompt".to_owned(),
+            batch_depth: 4,
+            layout_model_id: "PP-DocLayoutV4_onnx".to_owned(),
+            layout_assets_sha256: "layout-sha".to_owned(),
+        });
+        let mut side = crate::test_support::side();
+        side.table_structure_reread = None;
+        assert!(matches!(
+            classify_flip(&checkpoint, &root, &side),
+            PageDisposition::Reprocess { .. }
+        ));
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn the_flip_still_reuses_when_every_output_identity_agrees() {
+        let root = flip_root("same");
+        let mut side = crate::test_support::side();
+        side.table_routing_model_id = "PP-DocLayoutV4_onnx".to_owned();
+        side.table_routing_assets_sha256 = "assets-sha".to_owned();
+        side.table_routing_pipeline = "table-route-v1".to_owned();
+        // Same page pipeline (None both sides), same routing identity, only
+        // the structure availability flips: the bypass keeps its purpose.
+        assert!(matches!(
+            classify_flip(&flip_checkpoint(), &root, &side),
+            PageDisposition::Reuse { .. }
+        ));
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn a_table_routing_change_is_not_an_availability_flip() {
+        let root = flip_root("routing");
+        let mut side = crate::test_support::side();
+        // Different routing pipeline than the checkpoint carries.
+        side.table_routing_model_id = "PP-DocLayoutV4_onnx".to_owned();
+        side.table_routing_assets_sha256 = "assets-sha".to_owned();
+        side.table_routing_pipeline = "table-route-v2".to_owned();
+        assert!(matches!(
+            classify_flip(&flip_checkpoint(), &root, &side),
+            PageDisposition::Reprocess { .. }
+        ));
+        let _ = std::fs::remove_dir_all(root);
     }
 }

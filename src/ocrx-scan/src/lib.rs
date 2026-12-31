@@ -12,6 +12,7 @@ pub mod compatibility;
 pub mod ladder;
 pub mod native;
 pub mod ocr;
+pub mod pipeline;
 pub mod plan;
 pub mod render;
 
@@ -29,6 +30,8 @@ pub mod structure_engine;
 pub use state::{ladder_for_adapter, ladder_for_adapter_on_device};
 pub mod window;
 
+#[cfg(test)]
+mod region_native_tests;
 #[cfg(test)]
 mod test_support;
 #[cfg(test)]

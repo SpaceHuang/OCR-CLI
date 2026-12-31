@@ -291,8 +291,8 @@ pub use ocrx_primitives::{CancellationToken, GenerationProgress, sha256};
 
 pub mod compatibility;
 pub use compatibility::{
-    OcrIdentity, PdfIdentity, ScanCompatibility, ScanOcrSide, ScanRoute, StructureRereadIdentity,
-    ocr_final_compare, ocr_pre_compare,
+    OcrIdentity, PagePipelineIdentity, PdfIdentity, ScanCompatibility, ScanOcrSide, ScanRoute,
+    StructureRereadIdentity, ocr_final_compare, ocr_pre_compare,
 };
 
 pub mod checkpoint_v6;

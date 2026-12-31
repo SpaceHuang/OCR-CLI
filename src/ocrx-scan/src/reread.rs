@@ -2798,6 +2798,7 @@ mod tests {
         };
         let markdown = emitted.clone();
         let mut artifact = crate::state::PageArtifactResult {
+            regions_json: String::new(),
             trigger_state_json: String::new(),
             png: None,
             markdown: markdown.clone(),
@@ -2867,6 +2868,7 @@ mod tests {
         let mut engine = NoCallEngine(calls.clone());
         let markdown = emitted.clone();
         let mut artifact = crate::state::PageArtifactResult {
+            regions_json: String::new(),
             trigger_state_json: String::new(),
             png: None,
             markdown: markdown.clone(),
@@ -3058,6 +3060,7 @@ mod tests {
             warnings: vec![],
         };
         let mut artifact = crate::state::PageArtifactResult {
+            regions_json: String::new(),
             trigger_state_json: String::new(),
             png: None,
             markdown: String::new(),

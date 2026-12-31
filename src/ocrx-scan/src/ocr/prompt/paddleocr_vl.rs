@@ -1,17 +1,24 @@
 //! The PaddleOCR-VL prompt pack (spike 2026-12-08): the frozen bytes carry
 //! the official chat-template scaffolding around the `OCR:` task tag — the
 //! spike proved the scaffolding is functionally required (the bare task tag
-//! alone dropped the left column of a two-column page) and that the
-//! runtime's marker-first composition produces quality equivalent to the
-//! official template ordering (`spike/vl18-load/out/spike-report.md`).
+//! alone dropped the left column of a two-column page).
+//!
+//! The bytes carry no image marker, so the runtime puts the image first:
+//! `<image>User: OCR:\nAssistant:\n`. The spike took that for equivalent to
+//! the official template ordering (`User: <image>…`); R0/E2 (2026-12-27)
+//! found it 0.13 TEDS worse on table crops and equivalent on text crops.
+//! The whole-page prompt stays frozen until that is decided as a
+//! default-path change; the region-native pipeline uses the template
+//! ordering (`ocrx_paddleocrvl::chat_template_prompt`).
 //! Constants stay private; consumers read through the pack registry.
 
 use super::PromptPack;
 
 /// The frozen prompt: chat-template scaffolding + official task tag. The
 /// runtime prepends the MTMD image marker (BeforePrompt placement), so the
-/// composed input is `<image>User: OCR:\nAssistant:\n` with the template's
-/// BOS added by the vocab.
+/// composed input is `<image>User: OCR:\nAssistant:\n`; the vocab adds no
+/// BOS (`add_bos_token` is 0), so the template's `<|begin_of_sentence|>`
+/// is absent on this path.
 const OCR_TAG_V1: &str = "User: OCR:\nAssistant:\n";
 
 /// Prompt identity/version carried into checkpoint compatibility (§7.1).

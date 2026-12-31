@@ -114,6 +114,25 @@ impl StructureRereadIdentity {
     }
 }
 
+/// Region-native pipeline plan D-8: the page-pipeline identity, present only
+/// when pages were produced by the region-native pipeline. Stored on
+/// `OcrIdentity` as `Option` — `None` serializes as an OMITTED field
+/// (whole-page products stay byte-identical), `Some` carries every input a
+/// region decode depends on (exact-equality compare on resume): the
+/// pipeline behavior version, the image token budget and placement, the
+/// region batch depth, and the layout model that found the regions.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PagePipelineIdentity {
+    pub version: String,
+    pub image_min_tokens: u32,
+    pub image_max_tokens: u32,
+    /// `before_prompt` / `in_prompt` (the inference API's spelling).
+    pub image_placement: String,
+    pub batch_depth: u32,
+    pub layout_model_id: String,
+    pub layout_assets_sha256: String,
+}
+
 /// OCR-side execution identity. `inference` is the full platform identity
 /// (stored for audit); matching consumes only the execution fields.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -177,6 +196,12 @@ pub struct OcrIdentity {
     pub table_routing_assets_sha256: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub table_routing_pipeline: String,
+    /// Region-native page pipeline identity (plan D-8) — see
+    /// [`PagePipelineIdentity`]. Omitted when `None`: whole-page products
+    /// stay byte-identical; a pipeline/budget/placement/batch-depth/layout
+    /// change invalidates region-native products on resume.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page_pipeline: Option<PagePipelineIdentity>,
 }
 
 /// Versioned structured scan compatibility (`schema_version = 1`).
@@ -277,6 +302,8 @@ pub struct ScanOcrSide {
     pub table_routing_model_id: String,
     pub table_routing_assets_sha256: String,
     pub table_routing_pipeline: String,
+    /// Region-native page pipeline identity — see [`OcrIdentity`].
+    pub page_pipeline: Option<PagePipelineIdentity>,
 }
 
 fn scan_side_matches(ocr: &OcrIdentity, side: &ScanOcrSide) -> bool {
@@ -301,6 +328,7 @@ fn scan_side_matches(ocr: &OcrIdentity, side: &ScanOcrSide) -> bool {
         && ocr.table_routing_model_id == side.table_routing_model_id
         && ocr.table_routing_assets_sha256 == side.table_routing_assets_sha256
         && ocr.table_routing_pipeline == side.table_routing_pipeline
+        && ocr.page_pipeline == side.page_pipeline
 }
 
 /// Phase 1 — static pre-comparison (RBLK-2/RBLK-4, prepare-free fast path).
@@ -371,6 +399,7 @@ pub fn ocr_final_compare(stored: &ScanCompatibility, identity: &InferenceIdentit
             table_routing_model_id: ocr.table_routing_model_id.clone(),
             table_routing_assets_sha256: ocr.table_routing_assets_sha256.clone(),
             table_routing_pipeline: ocr.table_routing_pipeline.clone(),
+            page_pipeline: ocr.page_pipeline.clone(),
         },
     ) && ocr.inference.backend == identity.backend
         && ocr.inference.batch_depth == identity.batch_depth
@@ -455,6 +484,7 @@ mod tests {
             table_routing_assets_sha256: String::new(),
             table_routing_pipeline: String::new(),
             table_structure_reread: None,
+            page_pipeline: None,
         }
     }
 
@@ -493,6 +523,7 @@ mod tests {
                 table_routing_assets_sha256: String::new(),
                 table_routing_pipeline: String::new(),
                 table_structure_reread: None,
+                page_pipeline: None,
             },
         )
     }
@@ -994,6 +1025,101 @@ mod tests {
                 .table_structure_reread
                 .is_none()
         );
+    }
+
+    fn region_native_pipeline() -> PagePipelineIdentity {
+        PagePipelineIdentity {
+            version: "region-native-v1".to_owned(),
+            image_min_tokens: 144,
+            image_max_tokens: 1280,
+            image_placement: "in_prompt".to_owned(),
+            batch_depth: 4,
+            layout_model_id: "PP-DocLayoutV4_onnx".to_owned(),
+            layout_assets_sha256: "abc".to_owned(),
+        }
+    }
+
+    #[test]
+    fn whole_page_products_omit_the_page_pipeline_field() {
+        // OFF byte-compatibility (D-8 skip_serializing_if): a whole-page
+        // product must NOT carry the field at all — byte-identical to
+        // pre-pipeline output. Region-native products DO carry it, round-trip
+        // preserved, and pre-pipeline products deserialize to None.
+        let current = identity("cpu", 8, "Q4_K_M");
+        let whole_page = stored(&current);
+        let json = serde_json::to_string(&whole_page).unwrap();
+        assert!(
+            !json.contains("page_pipeline"),
+            "whole-page identity must omit the field: {json}"
+        );
+        let mut on = stored(&current);
+        on.ocr.as_mut().unwrap().page_pipeline = Some(region_native_pipeline());
+        let json_on = serde_json::to_string(&on).unwrap();
+        assert!(json_on.contains("\"page_pipeline\":{\"version\":\"region-native-v1\""));
+        let parsed: ScanCompatibility = serde_json::from_str(&json_on).unwrap();
+        assert_eq!(
+            parsed.ocr.as_ref().unwrap().page_pipeline,
+            Some(region_native_pipeline())
+        );
+        let parsed_off: ScanCompatibility = serde_json::from_str(&json).unwrap();
+        assert!(parsed_off.ocr.as_ref().unwrap().page_pipeline.is_none());
+    }
+
+    #[test]
+    fn page_pipeline_identity_mismatch_vetoes_reuse_in_both_phases() {
+        // D-8: region-native products never mix with whole-page products or
+        // with another pipeline configuration — every identity field is an
+        // exact-equality compare in the pre-compare AND the final compare.
+        let current = identity("cpu", 8, "Q4_K_M");
+        let statik = StaticInferenceIdentity::from_execution(&current);
+        let mut stored_on = stored(&current);
+        stored_on.ocr.as_mut().unwrap().page_pipeline = Some(region_native_pipeline());
+        let mut side_on = side();
+        side_on.page_pipeline = Some(region_native_pipeline());
+        assert!(ocr_pre_compare(&stored_on, &statik, &side_on));
+        assert!(ocr_final_compare(&stored_on, &current));
+        // Region-native checkpoint x whole-page request, and the reverse.
+        assert!(!ocr_pre_compare(&stored_on, &statik, &side()));
+        assert!(!ocr_pre_compare(&stored(&current), &statik, &side_on));
+        // Any identity field difference vetoes.
+        let variants = [
+            PagePipelineIdentity {
+                version: "region-native-v2".to_owned(),
+                ..region_native_pipeline()
+            },
+            PagePipelineIdentity {
+                image_min_tokens: 0,
+                ..region_native_pipeline()
+            },
+            PagePipelineIdentity {
+                image_max_tokens: 1024,
+                ..region_native_pipeline()
+            },
+            PagePipelineIdentity {
+                image_placement: "before_prompt".to_owned(),
+                ..region_native_pipeline()
+            },
+            PagePipelineIdentity {
+                batch_depth: 1,
+                ..region_native_pipeline()
+            },
+            PagePipelineIdentity {
+                layout_model_id: "PP-DocLayoutV2".to_owned(),
+                ..region_native_pipeline()
+            },
+            PagePipelineIdentity {
+                layout_assets_sha256: "def".to_owned(),
+                ..region_native_pipeline()
+            },
+        ];
+        for variant in variants {
+            let mut other = stored(&current);
+            other.ocr.as_mut().unwrap().page_pipeline = Some(variant.clone());
+            assert!(!ocr_pre_compare(&other, &statik, &side_on), "{variant:?}");
+            let mut side_other = side();
+            side_other.page_pipeline = Some(variant);
+            assert!(!ocr_pre_compare(&stored_on, &statik, &side_other));
+        }
     }
 
     #[test]

@@ -145,6 +145,7 @@ fn assemble(
         warnings.push("empty_ocr_output".to_owned());
     }
     Ok(PageArtifactResult {
+        regions_json: String::new(),
         trigger_state_json: String::new(),
         png: None,
         markdown,
@@ -473,6 +474,7 @@ impl<'s> SessionRecognizer<'s> {
             warnings.push("invalid_image_link_dropped".to_owned());
         }
         Ok(PageArtifactResult {
+            regions_json: String::new(),
             trigger_state_json: String::new(),
             png: None,
             markdown,

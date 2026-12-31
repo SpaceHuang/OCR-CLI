@@ -152,6 +152,24 @@ impl RetrySampling {
     }
 }
 
+/// What the runtime does when a decode falls into a repetition loop (the
+/// runtime's ring detector, plan §3.2.1): stop early with the
+/// `repetition_loop` finish reason, or decode on to EOS or the output cap
+/// and leave the loop to the caller's truncation rule.
+///
+/// The frozen early stop was tuned on whole-page prose. An adapter whose
+/// region tasks legitimately repeat tokens — table cells, LaTeX spacing,
+/// ellipses — declares [`Self::Truncate`] in its capability profile
+/// (region-native page pipeline).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum RepetitionGuard {
+    /// The runtime stops a detected loop early (the whole-page default).
+    #[default]
+    EarlyStop,
+    /// No early stop: the decode ends at EOS or the output cap.
+    Truncate,
+}
+
 /// A generic, PDF-free inference task (plan §5.3).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TaskRequest {
@@ -164,6 +182,9 @@ pub struct TaskRequest {
     /// Ordered sampler chain for degeneration retries (Q1.2); `None` = pure
     /// greedy. The platform does not interpret its business meaning.
     pub retry_sampling: Option<RetrySampling>,
+    /// The repetition-loop policy of this decode:
+    /// [`RepetitionGuard::EarlyStop`] unless the task opts out.
+    pub repetition_guard: RepetitionGuard,
 }
 
 impl TaskRequest {
@@ -185,6 +206,7 @@ impl TaskRequest {
             generation,
             image_tokens_override: None,
             retry_sampling: None,
+            repetition_guard: RepetitionGuard::default(),
         };
         request.validate()?;
         Ok(request)
@@ -210,6 +232,14 @@ impl TaskRequest {
     #[must_use]
     pub fn with_retry_sampling(mut self, retry_sampling: RetrySampling) -> Self {
         self.retry_sampling = Some(retry_sampling);
+        self
+    }
+
+    /// Attaches the repetition-loop policy (a task whose output legitimately
+    /// repeats tokens opts out of the early stop).
+    #[must_use]
+    pub fn with_repetition_guard(mut self, guard: RepetitionGuard) -> Self {
+        self.repetition_guard = guard;
         self
     }
 
@@ -405,6 +435,7 @@ mod tests {
             generation: params(),
             image_tokens_override: None,
             retry_sampling: None,
+            repetition_guard: RepetitionGuard::default(),
         };
         assert!(matches!(
             duplicate.validate(),
@@ -452,6 +483,16 @@ mod tests {
         ));
         let spec = RetrySampling::new(1_150, 256).unwrap();
         assert!((spec.repeat_penalty() - 1.15).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_task_keeps_the_frozen_early_stop_unless_it_opts_out() {
+        let request = TaskRequest::new("prompt", vec![image("img")], params()).unwrap();
+        assert_eq!(request.repetition_guard, RepetitionGuard::EarlyStop);
+        let request = TaskRequest::new("prompt", vec![image("img")], params())
+            .unwrap()
+            .with_repetition_guard(RepetitionGuard::Truncate);
+        assert_eq!(request.repetition_guard, RepetitionGuard::Truncate);
     }
 
     #[test]

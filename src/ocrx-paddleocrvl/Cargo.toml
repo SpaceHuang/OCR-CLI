@@ -10,3 +10,4 @@ workspace = true
 
 [dependencies]
 ocrx-inference-api = { path = "../ocrx-inference-api" }
+ocrx-otsl = { path = "../ocrx-otsl" }

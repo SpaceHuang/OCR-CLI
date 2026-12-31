@@ -12,15 +12,93 @@ use ocrx_primitives::{CancellationToken, GenerationProgress};
 use crate::error::InferenceError;
 use crate::id::BackendId;
 use crate::identity::{AdapterIdentity, RuntimeIdentity};
-use crate::task::{DecodeEcho, GenerationParams, ImageInput, RetrySampling, TokenUsage};
+use crate::task::{
+    DecodeEcho, GenerationParams, ImageInput, RepetitionGuard, RetrySampling, TokenUsage,
+};
 
 /// Where the encoded images sit relative to the prompt.
 ///
 /// Ovis places the MTMD default image marker before the prompt; the adapter
 /// declares the placement and the backend inserts the runtime-native marker.
+/// A model whose chat template puts the image inside the prompt text
+/// (PaddleOCR-VL: `<BOS>User: <image>{task}\nAssistant:\n`) declares
+/// [`ImagePlacement::InPrompt`] instead and carries [`IMAGE_MARKER`] in the
+/// prompt bytes at the image position.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ImagePlacement {
     BeforePrompt,
+    /// The prompt text already carries [`IMAGE_MARKER`] where the image
+    /// belongs (exactly one marker per image); the backend puts the images
+    /// there and adds nothing.
+    InPrompt,
+}
+
+/// The MTMD chunk marker a prompt carries at each image position under
+/// [`ImagePlacement::InPrompt`] — the text llama.cpp's `mtmd_default_marker()`
+/// returns. The runtime asserts the two agree.
+pub const IMAGE_MARKER: &str = "<__media__>";
+
+/// Image token budget handed to the multimodal projector.
+///
+/// `Fixed` pins both projector limits to one number — every adapter's
+/// behavior before the region-native pipeline (the scan-level 1024/2048).
+/// `Range` states the model's own `[min, max]`, read from the projector
+/// metadata, so that a runtime upgrade which starts honoring the limits
+/// cannot silently resample every crop to the fixed number.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ImageBudget {
+    Fixed(u32),
+    Range { min_tokens: u32, max_tokens: u32 },
+}
+
+impl ImagePlacement {
+    /// Stable spelling for identity records (`before_prompt`/`in_prompt`).
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::BeforePrompt => "before_prompt",
+            Self::InPrompt => "in_prompt",
+        }
+    }
+}
+
+impl ImageBudget {
+    /// Builds a validated `[min, max]` range.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`InferenceError::InvalidTask`] when either bound is zero or
+    /// `min_tokens` exceeds `max_tokens`.
+    pub fn range(min_tokens: u32, max_tokens: u32) -> Result<Self, InferenceError> {
+        if min_tokens == 0 || min_tokens > max_tokens {
+            return Err(InferenceError::InvalidTask(format!(
+                "invalid image token range {min_tokens}..={max_tokens}"
+            )));
+        }
+        Ok(Self::Range {
+            min_tokens,
+            max_tokens,
+        })
+    }
+
+    /// The lower projector limit.
+    #[must_use]
+    pub const fn min_tokens(self) -> u32 {
+        match self {
+            Self::Fixed(tokens) => tokens,
+            Self::Range { min_tokens, .. } => min_tokens,
+        }
+    }
+
+    /// The upper projector limit; also the bound a window slot's context is
+    /// sized for.
+    #[must_use]
+    pub const fn max_tokens(self) -> u32 {
+        match self {
+            Self::Fixed(tokens) => tokens,
+            Self::Range { max_tokens, .. } => max_tokens,
+        }
+    }
 }
 
 /// Finish reason as observed natively by the backend (before adapter
@@ -58,6 +136,8 @@ pub struct EncodedTask {
     /// binds the decode grid / sampler chain from these.
     pub image_tokens_override: Option<u32>,
     pub retry_sampling: Option<RetrySampling>,
+    /// The repetition-loop policy of this decode, from the request.
+    pub repetition_guard: RepetitionGuard,
 }
 
 /// Raw backend output before protocol cleanup.
@@ -79,6 +159,15 @@ pub struct BackendOutput {
 /// Protocol adapter: encode generic requests, decode generic responses.
 pub trait ProtocolAdapter {
     fn identity(&self) -> &AdapterIdentity;
+
+    /// The adapter's declared capabilities (region-native pipeline plan
+    /// §3.3): page mode, region tasks, table wire format, image budget,
+    /// region batch depth. The default is the whole-page profile — every
+    /// adapter before the region-native pipeline needs no override, and the
+    /// scan branches on the data, never on the adapter id.
+    fn capability(&self) -> crate::capability::CapabilityProfile {
+        crate::capability::CapabilityProfile::default()
+    }
 
     /// Encodes a validated task request.
     ///
@@ -169,8 +258,9 @@ pub struct RuntimeLoadRequest {
     /// Single-stream context size (frozen default 20480); window contexts
     /// are created independently by the backend.
     pub context_size: u32,
-    /// Scan-level image token budget (frozen default 1024).
-    pub max_image_tokens: u32,
+    /// Image token budget handed to the projector (frozen default: the
+    /// scan-level fixed 1024).
+    pub image_budget: ImageBudget,
     /// Expected window depth for capacity planning (actual identity value).
     pub batch_depth: usize,
 }
@@ -247,6 +337,7 @@ mod tests {
                 generation: request.generation,
                 image_tokens_override: request.image_tokens_override,
                 retry_sampling: request.retry_sampling,
+                repetition_guard: request.repetition_guard,
             })
         }
 
@@ -310,6 +401,39 @@ mod tests {
         for forbidden in ["page", "pdf", "PageDocument", "bbox"] {
             assert!(!debug.contains(forbidden));
         }
+        // Adapters that declare nothing keep the whole-page default profile
+        // (and with it the scan-level fixed budget).
+        assert_eq!(
+            adapter.capability(),
+            crate::capability::CapabilityProfile::default()
+        );
+        assert_eq!(adapter.capability().image_budget, None);
+        assert_eq!(ImagePlacement::BeforePrompt.as_str(), "before_prompt");
+        assert_eq!(ImagePlacement::InPrompt.as_str(), "in_prompt");
+    }
+
+    #[test]
+    fn image_budget_exposes_both_limits_and_validates_ranges() {
+        assert_eq!(ImageBudget::Fixed(1024).min_tokens(), 1024);
+        assert_eq!(ImageBudget::Fixed(2048).max_tokens(), 2048);
+        let range = ImageBudget::range(144, 1280).unwrap();
+        assert_eq!(
+            range,
+            ImageBudget::Range {
+                min_tokens: 144,
+                max_tokens: 1280
+            }
+        );
+        assert_eq!(range.min_tokens(), 144);
+        assert_eq!(range.max_tokens(), 1280);
+        // A single-token range is fine; zero bounds and an inverted range are not.
+        assert!(ImageBudget::range(8, 8).is_ok());
+        assert!(ImageBudget::range(0, 1280).is_err());
+        assert!(ImageBudget::range(144, 0).is_err());
+        assert!(matches!(
+            ImageBudget::range(1280, 144),
+            Err(InferenceError::InvalidTask(_))
+        ));
     }
 
     #[test]
@@ -330,6 +454,7 @@ mod tests {
                     generation: params(),
                     image_tokens_override: None,
                     retry_sampling: None,
+                    repetition_guard: RepetitionGuard::EarlyStop,
                 },
                 &CancellationToken::new(),
                 &mut |_| {},
@@ -382,6 +507,7 @@ mod tests {
                 generation: params(),
                 image_tokens_override: None,
                 retry_sampling: None,
+                repetition_guard: RepetitionGuard::EarlyStop,
             },
             EncodedTask {
                 prompt: "b".into(),
@@ -390,6 +516,7 @@ mod tests {
                 generation: params(),
                 image_tokens_override: None,
                 retry_sampling: None,
+                repetition_guard: RepetitionGuard::EarlyStop,
             },
         ];
         let mut slots = Vec::new();

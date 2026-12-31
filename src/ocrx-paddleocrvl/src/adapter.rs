@@ -2,27 +2,60 @@
 //! target architecture. It owns how a generic task enters the PaddleOCR-VL
 //! protocol and how a backend output decodes back — nothing else.
 //!
-//! Protocol shape (spike 2026-12-08, `spike/vl18-load/out/spike-report.md`):
-//! the runtime composes the MTMD image marker before the prompt and the
-//! frozen prompt bytes carry the `User: …\nAssistant:\n` scaffolding the
-//! model was trained against (the bare task tag alone drops content). The
-//! decode side is a direct transcription channel — newline normalization
+//! Protocol shape: the prompt bytes carry the `User: …\nAssistant:\n`
+//! scaffolding the model was trained against (the bare task tag alone drops
+//! content; spike 2026-12-08). Two image placements exist:
+//!
+//! * `BeforePrompt` — the prompt has no image marker and the runtime puts
+//!   the image first: `<image>User: OCR:\nAssistant:\n`. The whole-page path
+//!   still uses it; changing that is a default-path decision of its own.
+//! * `InPrompt` — the model's own chat template: [`chat_template_prompt`]
+//!   renders `<|begin_of_sentence|>User: <__media__>{task}\nAssistant:\n`
+//!   and the image goes at the marker. On table crops this is 0.13 TEDS
+//!   better than image-first and reproduces the upstream engine byte for
+//!   byte (R0/E2 and E3, 2026-12-27).
+//!
+//! The decode side is a direct transcription channel — newline normalization
 //! only, no `<think>` stripping (no reasoning channel in this protocol).
 //! Task-tag routing (`Table Recognition:` cell tokens etc.) is scan
 //! business and never appears here.
 
 use ocrx_inference_api::{
-    AdapterId, AdapterIdentity, BackendOutput, EncodedTask, FinishReason, ImagePlacement,
-    InferenceError, NativeFinishReason, ProtocolAdapter, TaskRequest, TaskResponse,
+    AdapterId, AdapterIdentity, BackendOutput, CapabilityProfile, EncodedTask, FinishReason,
+    IMAGE_MARKER, ImageBudget, ImagePlacement, InferenceError, NativeFinishReason, ProtocolAdapter,
+    TaskRequest, TaskResponse,
 };
 
 /// Adapter identity (frozen display pair; mirrors the ovisocr2/3 family).
 pub const PADDLE_VL_ADAPTER_ID: &str = "paddleocr-vl";
 pub const PADDLE_VL_ADAPTER_VERSION: &str = "0.1.0";
 
-/// PaddleOCR-VL protocol adapter: images sit before the prompt (the backend
-/// inserts the runtime-native MTMD marker); decode normalizes newlines and
-/// passes the transcription through.
+/// The image token budget the model's projector metadata declares: mmproj
+/// `clip.vision.image_min_pixels` 112,896 and `clip.vision.image_max_pixels`
+/// 1,003,520 over the patch area 28 × 28 = 784. The pinned runtime reads the
+/// pixel limits itself and ignores custom token limits for this projector
+/// (R0/E0), so stating the range explicitly decodes exactly as before — and
+/// keeps doing so if a runtime upgrade starts honoring the limits.
+pub const IMAGE_BUDGET: ImageBudget = ImageBudget::Range {
+    min_tokens: 144,
+    max_tokens: 1280,
+};
+
+/// The model's chat template around a task tag, image included:
+/// `<|begin_of_sentence|>User: <__media__>{tag}\nAssistant:\n`.
+///
+/// mtmd wraps the image chunk in `<|IMAGE_START|>`/`<|IMAGE_END|>` itself
+/// for this projector, and the tokenizer adds no BOS (`add_bos_token` is 0),
+/// so the template's BOS is spelled out here and the image wrapper is not.
+#[must_use]
+pub fn chat_template_prompt(tag: &str) -> String {
+    format!("<|begin_of_sentence|>User: {IMAGE_MARKER}{tag}\nAssistant:\n")
+}
+
+/// PaddleOCR-VL protocol adapter: an in-prompt task's prompt is consumed
+/// verbatim, anything else gets the image in front (the backend inserts the
+/// runtime-native MTMD marker); decode normalizes newlines and passes the
+/// transcription through.
 #[derive(Debug, Clone)]
 pub struct PaddleVLProtocolAdapter {
     identity: AdapterIdentity,
@@ -57,9 +90,10 @@ impl ProtocolAdapter for PaddleVLProtocolAdapter {
         &self.identity
     }
 
-    /// Encodes one validated task. The PaddleOCR-VL protocol carries exactly
-    /// one image before the prompt; the prompt passes through
-    /// byte-identically.
+    /// Encodes one validated task. The protocol carries exactly one image;
+    /// the prompt passes through byte-identically and its content says where
+    /// the image goes — a prompt carrying one [`IMAGE_MARKER`] is an in-prompt
+    /// task (the chat template), any other prompt gets the image in front.
     ///
     /// # Panics
     ///
@@ -67,8 +101,8 @@ impl ProtocolAdapter for PaddleVLProtocolAdapter {
     ///
     /// # Errors
     ///
-    /// Returns [`InferenceError::InvalidTask`] for a multi-image request or
-    /// a non-PaddleVL image placement.
+    /// Returns [`InferenceError::InvalidTask`] for a multi-image request or a
+    /// prompt carrying more than one image marker.
     fn encode(&self, request: TaskRequest) -> Result<EncodedTask, InferenceError> {
         if request.images.len() != 1 {
             return Err(InferenceError::InvalidTask(format!(
@@ -76,14 +110,32 @@ impl ProtocolAdapter for PaddleVLProtocolAdapter {
                 request.images.len()
             )));
         }
+        let markers = request.prompt.matches(IMAGE_MARKER).count();
+        let image_placement = match markers {
+            0 => ImagePlacement::BeforePrompt,
+            1 => ImagePlacement::InPrompt,
+            _ => {
+                return Err(InferenceError::InvalidTask(format!(
+                    "paddleocr-vl protocol carries exactly one image marker per task, got {markers}"
+                )));
+            }
+        };
         Ok(EncodedTask {
             prompt: request.prompt,
             images: request.images,
-            image_placement: ImagePlacement::BeforePrompt,
+            image_placement,
             generation: request.generation,
             image_tokens_override: request.image_tokens_override,
             retry_sampling: request.retry_sampling,
+            repetition_guard: request.repetition_guard,
         })
+    }
+
+    /// The capability profile the model declares (region tasks, table wire
+    /// format, the projector's own 144–1280 token range
+    /// ([`IMAGE_BUDGET`])).
+    fn capability(&self) -> CapabilityProfile {
+        crate::capability::capability()
     }
 
     /// Decodes one backend output: normalize newlines → dual-text response
@@ -184,6 +236,44 @@ mod tests {
         let encoded = adapter.encode(retry).unwrap();
         assert_eq!(encoded.image_tokens_override, Some(2048));
         assert!(encoded.retry_sampling.is_some());
+    }
+
+    #[test]
+    fn encode_declares_in_prompt_placement_for_a_template_prompt() {
+        // The chat template carries the marker after "User: ": the task is
+        // in-prompt and the prompt still passes through byte-identically.
+        let adapter = adapter();
+        let template = chat_template_prompt("Table Recognition:");
+        assert_eq!(
+            template,
+            "<|begin_of_sentence|>User: <__media__>Table Recognition:\nAssistant:\n"
+        );
+        let encoded = adapter.encode(request(&template)).unwrap();
+        assert_eq!(encoded.prompt, template);
+        assert_eq!(encoded.image_placement, ImagePlacement::InPrompt);
+        assert_eq!(encoded.images.len(), 1);
+        // More than one marker is not a task this protocol can encode.
+        let doubled = request(&format!("{IMAGE_MARKER}{IMAGE_MARKER}p"));
+        assert!(matches!(
+            adapter.encode(doubled),
+            Err(InferenceError::InvalidTask(_))
+        ));
+    }
+
+    #[test]
+    fn capability_carries_the_range_the_projector_metadata_declares() {
+        // mmproj: image_min_pixels 112,896 / image_max_pixels 1,003,520 over
+        // the 28 x 28 patch area.
+        assert_eq!(112_896 / 784, 144);
+        assert_eq!(1_003_520 / 784, 1280);
+        assert_eq!(
+            adapter().capability().image_budget,
+            Some(ImageBudget::Range {
+                min_tokens: 144,
+                max_tokens: 1280
+            })
+        );
+        assert_eq!(IMAGE_BUDGET.max_tokens(), 1280);
     }
 
     #[test]
